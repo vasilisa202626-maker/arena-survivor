@@ -219,7 +219,6 @@ fn relic_index(kind: RelicKind) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::Weapon;
 
     #[test]
     fn checkpoint_roundtrip_preserves_build_and_progress() {
