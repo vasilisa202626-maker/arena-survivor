@@ -22,6 +22,7 @@ pub mod particles;
 pub mod rng;
 pub mod relics;
 pub mod gear;
+pub mod fusion;
 pub mod shop;
 pub mod bosses;
 pub mod run_save;

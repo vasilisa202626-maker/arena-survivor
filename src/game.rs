@@ -10,7 +10,7 @@ use crate::camera::Camera;
 use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
 use crate::relics::RelicKind;
-use crate::gear::GearKind;
+use crate::gear::{GearKind, ItemRarity};
 use crate::shop::IntermissionShop;
 use crate::bosses::BossArchetype;
 use crate::characters::CharacterKind;
@@ -407,7 +407,7 @@ pub enum Choice {
     Evolve(WeaponKind),
     EvolveAlt(WeaponKind),
     Passive(PassiveKind),
-    Gear(GearKind),
+    Gear(GearKind, u8),
     Gold(u32),
     Relic(RelicKind),
 }
@@ -418,7 +418,7 @@ impl Choice {
             Choice::Weapon(kind) => kind.name().to_string(),
             Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
             Choice::EvolveAlt(kind) => format!("АЛЬТ. ЭВОЛЮЦИЯ: {}", kind.alternate_evolved_name()),
-            Choice::Gear(kind) => format!("ЭКИПИРОВКА: {}", kind.name()),
+            Choice::Gear(kind, tier) => format!("{}: {}", ItemRarity::from_tier(tier).name().to_uppercase(), kind.name()),
             Choice::Passive(kind) => kind.name().to_string(),
             Choice::Gold(amount) => format!("+{amount} золота"),
             Choice::Relic(kind) => format!("РЕЛИКВИЯ: {}", kind.name()),
@@ -430,7 +430,7 @@ impl Choice {
             Choice::Weapon(kind) => kind.description().to_string(),
             Choice::Evolve(kind) => format!("{} -> {}: мощь и пробитие", kind.name(), kind.evolved_name()),
             Choice::EvolveAlt(kind) => format!("{} -> {}: особая специализация", kind.name(), kind.alternate_evolved_name()),
-            Choice::Gear(kind) => kind.description().to_string(),
+            Choice::Gear(kind, tier) => format!("{} | качество {}x", kind.description(), ItemRarity::from_tier(tier).multiplier()),
             Choice::Passive(kind) => kind.description().to_string(),
             Choice::Gold(_) => "потратьте на постоянные улучшения".to_string(),
             Choice::Relic(kind) => kind.description().to_string(),
@@ -745,6 +745,7 @@ pub struct Game {
     /// One-time run relics; never written to the meta save.
     pub relics: Vec<RelicKind>,
     pub gear: Vec<GearKind>,
+    pub gear_quality: Vec<u8>,
     pub shop: Option<IntermissionShop>,
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
@@ -824,6 +825,7 @@ impl Game {
             passives: Vec::new(),
             relics: Vec::new(),
             gear: Vec::new(),
+            gear_quality: Vec::new(),
             shop: None,
             shop_might_bonus: 0.0,
             shop_magnet_bonus: 0.0,
@@ -899,10 +901,15 @@ impl Game {
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         for relic in &self.relics { relic.apply(&mut stats); }
         crate::synergy::apply_relic_resonances(&self.relics, &mut stats);
-        for item in &self.gear { item.apply(&mut stats); }
+        for (index, item) in self.gear.iter().enumerate() {
+            item.apply(&mut stats);
+            item.apply_quality(ItemRarity::from_tier(*self.gear_quality.get(index).unwrap_or(&0)), &mut stats);
+        }
+        crate::gear::apply_gear_set(&self.gear, &mut stats);
         let weapon_kinds = self.weapons.iter().map(|weapon| weapon.kind).collect::<Vec<_>>();
         let passive_kinds = self.passives.iter().map(|passive| passive.kind).collect::<Vec<_>>();
         crate::gear::apply_gear_affinities(&self.gear, &weapon_kinds, &passive_kinds, &mut stats);
+        crate::fusion::apply_fusions(&self.weapons, &mut stats);
         stats.might += self.shop_might_bonus;
         stats.magnet += self.shop_magnet_bonus;
         stats.max_hp += self.shop_max_hp_bonus;
@@ -1167,12 +1174,13 @@ impl Game {
             }
             if summon_timer <= 0.0 {
                 summon_timer = if enemy.enraged { 3.0 } else { 5.0 };
-                let adds = if enemy.enraged { 4 } else { 2 };
+                let adds = if enemy.boss_archetype == Some(BossArchetype::Devourer) { if enemy.enraged { 6 } else { 3 } } else if enemy.enraged { 4 } else { 2 };
                 for _ in 0..adds {
                     let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
                     let pos =
                         arena_rect().clamp_point(enemy.pos + Vec2::from_angle(angle) * 70.0, 20.0);
-                    spawned.push(Enemy::new(EnemyKind::Runner, pos, 1.2, 1.0, 1.0));
+                    let add_kind = if enemy.boss_archetype == Some(BossArchetype::Devourer) { EnemyKind::Tank } else { EnemyKind::Runner };
+                    spawned.push(Enemy::new(add_kind, pos, 1.2, 1.0, 1.0));
                 }
             }
             // Залп: кольцо снарядов + один прицельный в игрока.
@@ -1208,8 +1216,8 @@ impl Game {
                         warn: 1.25,
                         damage: (22.0 + self.wave as f32 * 0.35) * self.difficulty.damage_mult(),
                     });
-                } else if enemy.boss_archetype == Some(BossArchetype::Broodmother) {
-                    let spread = if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
+                } else if matches!(enemy.boss_archetype, Some(BossArchetype::Broodmother | BossArchetype::Devourer)) {
+                    let spread = if enemy.boss_archetype == Some(BossArchetype::Devourer) { if enemy.boss_phase >= 3 { 158.0 } else { 132.0 } } else if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
                     for (dx, dy) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                         self.hazards.push(Hazard {
                             pos: arena_rect().clamp_point(player_pos + Vec2::new(dx * spread, dy * spread), 84.0),
@@ -1228,14 +1236,14 @@ impl Game {
                 self.events.push(GameEvent::Bomb);
                 self.camera.shake.add(0.2);
             }
-            if matches!(enemy.boss_archetype, Some(BossArchetype::Artillerist | BossArchetype::Harbinger)) && special_timer <= 0.0 {
+            if matches!(enemy.boss_archetype, Some(BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger)) && special_timer <= 0.0 {
                 let phase_factor = if enemy.boss_phase >= 3 { 0.78 } else if enemy.boss_phase == 2 { 0.90 } else { 1.0 };
                 special_timer = if enemy.boss_phase >= 3 { 5.2 } else if enemy.boss_phase == 2 { 6.8 } else { 8.5 };
                 let aim = player_pos - enemy.pos;
                 beams.push(BossBeam {
                     origin: enemy.pos, angle: aim.y.atan2(aim.x),
-                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { -1.05 * phase_factor } else { 0.82 * phase_factor },
-                    length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else { 42.0 },
+                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Stormcaller) { -1.55 * phase_factor } else if enemy.boss_archetype == Some(BossArchetype::Harbinger) { -1.05 * phase_factor } else { 0.82 * phase_factor },
+                    length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else if enemy.boss_archetype == Some(BossArchetype::Stormcaller) { 34.0 } else { 42.0 },
                     warn: 1.15, life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
                     damage: (17.0 + self.wave as f32 * 0.45) * self.difficulty.damage_mult(),
                 });
@@ -1290,6 +1298,11 @@ impl Game {
 
         let mut hits: Vec<Hit> = Vec::new();
         let mut new_bullets: Vec<Bullet> = Vec::new();
+        let fusions = crate::fusion::active_fusions(&self.weapons);
+        let storm_circuit = fusions.contains(&crate::fusion::FusionKind::StormCircuit);
+        let siege_engine = fusions.contains(&crate::fusion::FusionKind::SiegeEngine);
+        let solar_bastion = fusions.contains(&crate::fusion::FusionKind::SolarBastion);
+        let phantom_protocol = fusions.contains(&crate::fusion::FusionKind::PhantomProtocol);
 
         for weapon_index in 0..self.weapons.len() {
             let kind = self.weapons[weapon_index].kind;
@@ -1320,7 +1333,7 @@ impl Game {
                             vel: dir * (evolved_speed(evolved, 900.0, 780.0)),
                             damage,
                             life: 1.2,
-                            pierce: if evolved_alt { 7 } else if evolved { 3 } else { 0 },
+                            pierce: (if evolved_alt { 7 } else if evolved { 3 } else { 0 }) + if storm_circuit { 2 } else { 0 },
                             radius: if evolved { 6.0 } else { 4.0 },
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1348,7 +1361,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Shotgun => {
-                    let count = 3 + level / 2 + if evolved { 3 } else { 0 } + if evolved_alt { 2 } else { 0 };
+                    let count = 3 + level / 2 + if evolved { 3 } else { 0 } + if evolved_alt { 2 } else { 0 } + if siege_engine { 2 } else { 0 };
                     let spread = if evolved_alt { 0.68 } else { 0.45 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
@@ -1373,7 +1386,7 @@ impl Game {
                     self.muzzle_flash = 1.0;
                 }
                 WeaponKind::Knife => {
-                    let count = 2 + level / 3 + if evolved_alt { 3 } else { 0 };
+                    let count = 2 + level / 3 + if evolved_alt { 3 } else { 0 } + if phantom_protocol { 2 } else { 0 };
                     for index in 0..count {
                         let offset = (index as f32 - (count - 1) as f32 / 2.0) * 0.08;
                         let dir = aim_dir.rotated(offset);
@@ -1393,7 +1406,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Boomerang => {
-                    let count = (if evolved { 3 } else { 1 } + level / 5) + if evolved_alt { 2 } else { 0 };
+                    let count = (if evolved { 3 } else { 1 } + level / 5) + if evolved_alt { 2 } else { 0 } + if phantom_protocol { 1 } else { 0 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for index in 0..count {
@@ -1415,8 +1428,8 @@ impl Game {
                 }
                 WeaponKind::Mine => {
                     let count = if evolved { 2 } else { 1 } + level / 6;
-                    let radius = (60.0 + level as f32 * 4.0 + if evolved { 30.0 } else { 0.0 } + if evolved_alt { 42.0 } else { 0.0 }) * self.stats.area;
-                    let blast = damage * if evolved_alt { 1.75 } else if evolved { 1.4 } else { 1.0 };
+                    let radius = (60.0 + level as f32 * 4.0 + if evolved { 30.0 } else { 0.0 } + if evolved_alt { 42.0 } else { 0.0 } + if siege_engine { 38.0 } else { 0.0 }) * self.stats.area;
+                    let blast = damage * if siege_engine { 1.18 } else if evolved_alt { 1.75 } else if evolved { 1.4 } else { 1.0 };
                     for _ in 0..count {
                         if self.mines.len() < 14 {
                             self.mines.push(Mine {
@@ -1430,7 +1443,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Aura => {
-                    let radius = (aura_radius(level, evolved) + if evolved_alt { 42.0 } else { 0.0 }) * self.stats.area;
+                    let radius = (aura_radius(level, evolved) + if evolved_alt { 42.0 } else { 0.0 } + if solar_bastion { 32.0 } else { 0.0 }) * self.stats.area;
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for (entity, enemy) in self.enemies.iter() {
@@ -1446,7 +1459,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Lightning => {
-                    let strikes = 1 + level / 2 + if evolved { 2 } else { 0 } + if evolved_alt { 3 } else { 0 };
+                    let strikes = 1 + level / 2 + if evolved { 2 } else { 0 } + if evolved_alt { 3 } else { 0 } + if storm_circuit { 2 } else { 0 };
                     let mut targets: Vec<Entity> = Vec::new();
                     for (entity, enemy) in self.enemies.iter() {
                         if enemy.pos.dist(self.player.pos) <= 520.0 {
@@ -1499,8 +1512,8 @@ impl Game {
                 .map(|weapon| weapon.damage())
                 .unwrap_or(8.0)
                 * self.stats.might * self.momentum.damage_multiplier();
-            let radius = (70.0 + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 24.0 } else { 0.0 }) * self.stats.area;
-            let count = orbit_count(level, evolved) + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 2 } else { 0 };
+            let radius = (70.0 + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 24.0 } else { 0.0 } + if solar_bastion { 20.0 } else { 0.0 }) * self.stats.area;
+            let count = orbit_count(level, evolved) + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 2 } else { 0 } + if solar_bastion { 1 } else { 0 };
             for index in 0..count {
                 let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
                 let orb_pos = self.player.pos + Vec2::from_angle(angle) * radius;
@@ -1818,14 +1831,16 @@ impl Game {
                 if self.final_boss {
                     self.state = State::Victory;
                     self.events.push(GameEvent::Victory);
-                    self.earned_gold += self.gold_gain(150.0);
+                    let final_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 50.0, Difficulty::Nightmare => 120.0 };
+                    self.earned_gold += self.gold_gain(150.0 + final_bounty);
                 } else {
                     self.pickups.push(Pickup {
                         pos: pos + Vec2::new(30.0, 0.0),
                         kind: PickupKind::Chest,
                         collected: false,
                     });
-                    self.earned_gold += self.gold_gain(40.0);
+                    let difficulty_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 20.0, Difficulty::Nightmare => 55.0 };
+                    self.earned_gold += self.gold_gain(40.0 + difficulty_bounty);
                     self.enemies.clear();
                     self.bullets.clear();
                     self.enemy_bullets.clear();
@@ -2240,7 +2255,7 @@ impl Game {
             let mut available = GearKind::ALL.to_vec();
             available.retain(|kind| !self.gear.contains(kind));
             self.rng.shuffle(&mut available);
-            if let Some(kind) = available.first() { pool.push(Choice::Gear(*kind)); }
+            if let Some(kind) = available.first() { let rarity = ItemRarity::roll(self.stats.luck, self.rng.next_f32()) as u8; pool.push(Choice::Gear(*kind, rarity)); }
         }
         // Passives.
         for kind in PassiveKind::ALL {
@@ -2258,6 +2273,8 @@ impl Game {
     }
 
     fn apply_choice(&mut self, choice: Choice, meta: &MetaProgress) {
+        let previous_fusions = self.active_fusions();
+        let previous_gear_set = self.active_gear_set_name();
         match choice {
             Choice::Weapon(kind) => {
                 if let Some(weapon) = self.weapon_mut(kind) {
@@ -2283,13 +2300,22 @@ impl Game {
                 );
             }
             Choice::Passive(kind) => self.add_passive(kind),
-            Choice::Gear(kind) => { if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) { self.gear.push(kind); } },
+            Choice::Gear(kind, tier) => { if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) { self.gear.push(kind); self.gear_quality.push(tier.min(3)); } },
             Choice::Relic(kind) => {
                 if self.relics.len() < RelicKind::MAX_SLOTS && !self.relics.contains(&kind) {
                     self.relics.push(kind);
                 }
             }
             Choice::Gold(amount) => self.earned_gold += amount as u64,
+        }
+        for fusion in self.active_fusions().into_iter().filter(|fusion| !previous_fusions.contains(fusion)) {
+            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -72.0), format!("СЛИЯНИЕ: {}", fusion.name()), COLOR_CRIT, 2.0, 14.0);
+            self.camera.shake.add(0.35);
+        }
+        if previous_gear_set.is_none() {
+            if let Some(name) = self.active_gear_set_name() {
+                self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -92.0), format!("КОМПЛЕКТ: {}", name), Rgba::rgb(255, 205, 90), 2.0, 12.0);
+            }
         }
         self.recompute_stats(meta);
     }
@@ -2397,9 +2423,9 @@ impl Game {
             (1.0 + self.wave as f32 * 0.03) * self.difficulty.damage_mult() * profile.damage,
         );
         boss.boss_archetype = Some(archetype);
-        boss.volley_timer = match archetype { BossArchetype::Artillerist | BossArchetype::Harbinger => 2.4, _ => 4.0 };
-        boss.summon_timer = match archetype { BossArchetype::Broodmother | BossArchetype::Harbinger => 3.2, _ => 5.0 };
-        boss.hazard_timer = match archetype { BossArchetype::Warden => 2.5, BossArchetype::Harbinger => 1.8, _ => 3.0 };
+        boss.volley_timer = match archetype { BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger => 2.4, _ => 4.0 };
+        boss.summon_timer = match archetype { BossArchetype::Broodmother | BossArchetype::Devourer | BossArchetype::Harbinger => 3.2, _ => 5.0 };
+        boss.hazard_timer = match archetype { BossArchetype::Warden | BossArchetype::Devourer => 2.5, BossArchetype::Harbinger => 1.8, BossArchetype::Stormcaller => 2.1, _ => 3.0 };
         let entity = self.enemies.insert(boss);
         self.boss = Some(entity);
         self.events.push(GameEvent::BossSpawn);
@@ -2459,6 +2485,10 @@ impl Game {
     }
 
     /// Есть ли хотя бы одно эволюционировавшее оружие (для достижений).
+    pub fn active_fusions(&self) -> Vec<crate::fusion::FusionKind> { crate::fusion::active_fusions(&self.weapons) }
+
+    pub fn active_gear_set_name(&self) -> Option<&'static str> { let mut stats = self.stats.clone(); crate::gear::apply_gear_set(&self.gear, &mut stats) }
+
     pub fn has_evolved_weapon(&self) -> bool {
         self.weapons.iter().any(|weapon| weapon.evolved)
     }
@@ -2740,9 +2770,10 @@ mod tests {
     fn gear_choice_applies_stats_and_respects_two_slots() {
         let mut game = new_game(CharacterKind::Ranger, 102);
         let before = game.stats.might;
-        game.apply_choice(Choice::Gear(GearKind::WarDrum), &MetaProgress::default());
+        game.apply_choice(Choice::Gear(GearKind::WarDrum, 0), &MetaProgress::default());
         assert!(game.stats.might > before);
         assert_eq!(game.gear.len(), 1);
+        assert_eq!(game.gear_quality, vec![0]);
     }
 
     #[test]
