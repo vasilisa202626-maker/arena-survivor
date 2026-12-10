@@ -7,6 +7,7 @@
 //! repeatable stages with a final boss.
 
 use crate::camera::Camera;
+use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
 use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
@@ -715,6 +716,10 @@ pub struct Game {
     pub flash: f32,
     /// Kill-chain state is run-local and deliberately excluded from meta saves.
     pub momentum: KillMomentum,
+    /// Optional run objective; never persisted to the meta save.
+    pub contract: RunContract,
+    pub elite_kills: u32,
+    pub boss_kills: u32,
 }
 
 impl Game {
@@ -780,6 +785,9 @@ impl Game {
             xp_collected: 0.0,
             flash: 0.0,
             momentum: KillMomentum::default(),
+            contract: RunContract::for_seed(seed),
+            elite_kills: 0,
+            boss_kills: 0,
         };
         game.wave = 1;
         game.spawn_wave();
@@ -914,6 +922,24 @@ impl Game {
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
         self.update_director(dt);
+        if self.contract.update(
+            self.kills,
+            self.elite_kills,
+            self.boss_kills,
+            self.xp_collected,
+            self.elapsed,
+            self.has_evolved_weapon(),
+        ) {
+            self.earned_gold += self.contract.reward;
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -58.0),
+                format!("КОНТРАКТ ВЫПОЛНЕН! +{} золота", self.contract.reward),
+                COLOR_CRIT,
+                2.0,
+                16.0,
+            );
+            self.camera.shake.add(0.25);
+        }
         self.contact_damage(dt);
 
         if self.player.hp <= 0.0 {
@@ -1572,6 +1598,8 @@ impl Game {
     fn kill_enemy(&mut self, entity: Entity, pos: Vec2, kind: EnemyKind) {
         self.enemies.remove(entity);
         self.kills += 1;
+        if kind == EnemyKind::Elite { self.elite_kills += 1; }
+        if kind == EnemyKind::Boss { self.boss_kills += 1; }
         self.events.push(GameEvent::Kill);
         if self.momentum.on_kill() {
             let label = self.momentum.label().unwrap_or("РАЗГОН");
