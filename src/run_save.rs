@@ -3,7 +3,8 @@ use std::fs;
 use std::path::Path;
 
 use crate::characters::CharacterKind;
-use crate::game::{Difficulty, Game, PassiveKind, State, WeaponKind};
+use crate::game::{Difficulty, Game, PassiveKind, Pickup, PickupKind, State, WeaponKind};
+use crate::math::Vec2;
 use crate::meta::MetaProgress;
 use crate::relics::RelicKind;
 use crate::rng::Rng;
@@ -37,6 +38,7 @@ pub struct RunCheckpoint {
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
     pub shop_max_hp_bonus: f32,
+    pub pickups: Vec<(f32, f32, u8, f32)>,
 }
 
 impl RunCheckpoint {
@@ -65,6 +67,17 @@ impl RunCheckpoint {
             shop_might_bonus: game.shop_might_bonus,
             shop_magnet_bonus: game.shop_magnet_bonus,
             shop_max_hp_bonus: game.shop_max_hp_bonus,
+            pickups: game.pickups.iter().map(|pickup| {
+                let (kind, value) = match pickup.kind {
+                    PickupKind::Gem { value } => (0, value),
+                    PickupKind::Coin { gold } => (1, gold as f32),
+                    PickupKind::Medkit { heal } => (2, heal),
+                    PickupKind::Magnet => (3, 0.0),
+                    PickupKind::Bomb => (4, 0.0),
+                    PickupKind::Chest => (5, 0.0),
+                };
+                (pickup.pos.x, pickup.pos.y, kind, value)
+            }).collect(),
         }
     }
 
@@ -77,7 +90,18 @@ impl RunCheckpoint {
         game.enemy_bullets.clear();
         game.hazards.clear();
         game.mines.clear();
-        game.pickups.clear();
+        game.pickups = self.pickups.iter().map(|(x, y, kind, value)| Pickup {
+            pos: Vec2::new(*x, *y),
+            kind: match kind {
+                0 => PickupKind::Gem { value: *value },
+                1 => PickupKind::Coin { gold: (*value).max(0.0) as u32 },
+                2 => PickupKind::Medkit { heal: *value },
+                3 => PickupKind::Magnet,
+                4 => PickupKind::Bomb,
+                _ => PickupKind::Chest,
+            },
+            collected: false,
+        }).collect();
         game.weapons = self.weapons.iter().map(|(kind, level, evolved)| {
             let mut weapon = crate::game::Weapon::new(*kind);
             weapon.level = (*level).clamp(1, WeaponKind::MAX_LEVEL);
@@ -126,6 +150,9 @@ impl RunCheckpoint {
         for relic in &self.relics {
             out.push_str(&format!("relic={}\n", relic_index(*relic)));
         }
+        for (x, y, kind, value) in &self.pickups {
+            out.push_str(&format!("pickup={},{},{},{}\n", x, y, kind, value));
+        }
         out
     }
 
@@ -134,6 +161,7 @@ impl RunCheckpoint {
         let mut weapons = Vec::new();
         let mut passives = Vec::new();
         let mut relics = Vec::new();
+        let mut pickups = Vec::new();
         for line in text.lines() {
             if let Some((key, value)) = line.split_once('=') {
                 match key {
@@ -160,6 +188,17 @@ impl RunCheckpoint {
                         let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
                         relics.push(*RelicKind::ALL.get(index).ok_or("Реликвия: неизвестный тип")?);
                     }
+                    "pickup" => {
+                        let parts: Vec<_> = value.split(',').collect();
+                        if parts.len() == 4 {
+                            pickups.push((
+                                parts[0].parse().map_err(|_| "Пикап: X")?,
+                                parts[1].parse().map_err(|_| "Пикап: Y")?,
+                                parts[2].parse().map_err(|_| "Пикап: тип")?,
+                                parts[3].parse().map_err(|_| "Пикап: значение")?,
+                            ));
+                        }
+                    }
                     _ => { fields.insert(key, value); }
                 }
             }
@@ -184,7 +223,7 @@ impl RunCheckpoint {
             gold_collected:int("gold_collected")?, weapons, passives, relics,
             shop_might_bonus:number("shop_might_bonus")?,
             shop_magnet_bonus:number("shop_magnet_bonus")?,
-            shop_max_hp_bonus:number("shop_max_hp_bonus")?,
+            shop_max_hp_bonus:number("shop_max_hp_bonus")?, pickups,
         })
     }
 
@@ -230,6 +269,7 @@ mod tests {
             weapons: vec![(WeaponKind::Pistol, 5, true)], passives: vec![(PassiveKind::Might, 3)],
             relics: vec![RelicKind::EmberCore], shop_might_bonus: 0.08,
             shop_magnet_bonus: 0.0, shop_max_hp_bonus: 12.0,
+            pickups: vec![(3.0, 4.0, 0, 5.0)],
         };
         let restored = RunCheckpoint::from_text(&checkpoint.to_text()).unwrap();
         assert_eq!(restored, checkpoint);
