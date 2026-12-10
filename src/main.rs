@@ -773,10 +773,11 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
     };
     text_center(&format!("сложность: {} (Q / E) - {}", difficulty.name(), difficulty.description()), diff_y, 18.0, diff_color, screen);
     text_center("ENTER - начать | TAB - мета-прогрессия", diff_y + 30.0, 20.0, mq::WHITE, screen);
-    text_center(&format!("золото: {} | достижения: {}", meta.gold, meta.unlocked_count()), diff_y + 58.0, 17.0, color(COLOR_COIN), screen);
+    text_center(&format!("золото: {} | достижения: {}/14", meta.gold, meta.unlocked_count()), diff_y + 58.0, 17.0, color(COLOR_COIN), screen);
     if meta.records.runs > 0 {
         text_center(&format!("рекорд: волна {} | убийств {} | забегов {}", meta.records.best_wave, meta.records.best_kills, meta.records.runs), diff_y + 82.0, 15.0, mq::Color::new(0.62, 0.68, 0.78, 1.0), screen);
     }
+    text_center("долгие цели: слияния • легендарные находки • Кошмар • 10 забегов", diff_y + 105.0, 13.0, mq::Color::new(0.72, 0.62, 0.88, 1.0), screen);
     text_center("1-6 - герой | C - продолжить сохранённый забег | WASD - движение | Esc - пауза", screen.y - 16.0, 14.0, mq::Color::new(0.45, 0.52, 0.62, 1.0), screen);
 }
 
