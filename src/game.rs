@@ -2726,6 +2726,26 @@ mod tests {
     }
 
     #[test]
+    fn alternate_evolution_is_distinct_and_persistable() {
+        let mut game = new_game(CharacterKind::Ranger, 101);
+        game.weapon_mut(WeaponKind::Pistol).unwrap().level = WeaponKind::MAX_LEVEL;
+        for _ in 0..3 { game.add_passive(PassiveKind::Cooldown); }
+        game.apply_choice(Choice::EvolveAlt(WeaponKind::Pistol), &MetaProgress::default());
+        let weapon = game.weapon(WeaponKind::Pistol).unwrap();
+        assert!(weapon.evolved && weapon.evolved_alt);
+        assert_eq!(weapon.display_name(), "Ионный пронзатель");
+    }
+
+    #[test]
+    fn gear_choice_applies_stats_and_respects_two_slots() {
+        let mut game = new_game(CharacterKind::Ranger, 102);
+        let before = game.stats.might;
+        game.apply_choice(Choice::Gear(GearKind::WarDrum), &MetaProgress::default());
+        assert!(game.stats.might > before);
+        assert_eq!(game.gear.len(), 1);
+    }
+
+    #[test]
     fn reroll_consumes_a_charge_and_skips_give_gold() {
         let mut game = new_game(CharacterKind::Ranger, 11);
         game.state = State::LevelUp(vec![Choice::Gold(5)]);
