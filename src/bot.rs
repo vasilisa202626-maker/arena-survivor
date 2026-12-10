@@ -99,6 +99,11 @@ impl Bot {
             },
             State::GameOver | State::Victory => InputState::default(),
             State::LevelUp(choices) => self.decide_level_up(game, choices),
+            State::Shop => {
+                let buy = game.shop.as_ref().and_then(|shop| shop.offers.iter()
+                    .position(|offer| game.earned_gold >= offer.price as u64));
+                InputState { choose_upgrade: buy, skip: buy.is_none(), ..InputState::default() }
+            }
             State::Playing => self.decide_playing(game, rng),
         }
     }
