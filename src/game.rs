@@ -931,7 +931,11 @@ impl Game {
                 if input.skip || self.shop.as_ref().is_some_and(|shop| shop.offers.is_empty()) {
                     self.shop = None;
                     self.state = State::Playing;
-                    self.wave_timer = self.wave_timer.max(1.0);
+                    self.wave += 1;
+                    self.wave_timer = WAVE_INTERVAL;
+                    self.events.push(GameEvent::Wave);
+                    self.spawn_wave();
+                    if self.wave.is_multiple_of(BOSS_EVERY_N_WAVES) { self.spawn_boss(); }
                 }
                 return;
             }
@@ -991,6 +995,7 @@ impl Game {
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
         self.update_director(dt);
+        if self.state != State::Playing { return; }
         if self.contract.update(
             self.kills,
             self.elite_kills,
@@ -2194,14 +2199,12 @@ impl Game {
     fn update_director(&mut self, dt: f32) {
         self.wave_timer -= dt;
         let can_advance = self.wave < WAVES_TO_WIN || self.endless;
-        if self.wave_timer <= 0.0 && can_advance {
-            self.wave += 1;
-            self.wave_timer = WAVE_INTERVAL;
-            self.events.push(GameEvent::Wave);
-            self.spawn_wave();
-            if self.wave.is_multiple_of(BOSS_EVERY_N_WAVES) {
-                self.spawn_boss();
-            }
+        // A shop is a real intermission: never open it while a boss is still alive.
+        if self.wave_timer <= 0.0 && can_advance && self.boss.is_none() {
+            self.shop = Some(IntermissionShop::new(self.wave, self.stats.luck, self.stats.shop_discount, &mut self.rng));
+            self.state = State::Shop;
+            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -70.0), "ВОЛНА ЗАВЕРШЕНА: МАГАЗИН", COLOR_CRIT, 1.8, 10.0);
+            return;
         }
         self.elite_timer -= dt;
         if self.elite_timer <= 0.0 {
