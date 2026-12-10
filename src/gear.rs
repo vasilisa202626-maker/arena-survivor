@@ -103,4 +103,26 @@ mod tests {
         apply_gear_affinities(&[GearKind::WarDrum], &[WeaponKind::Shotgun], &[], &mut matched);
         assert!(matched.might > 1.0);
     }
+    #[test]
+    fn rarity_rolls_and_quality_scale_item_effects() {
+        assert_eq!(ItemRarity::roll(1.0, 0.0), ItemRarity::Legendary);
+        assert_eq!(ItemRarity::roll(1.0, 0.99), ItemRarity::Common);
+        let mut common = Stats::default();
+        GearKind::WarDrum.apply(&mut common);
+        GearKind::WarDrum.apply_quality(ItemRarity::Common, &mut common);
+        let mut legendary = Stats::default();
+        GearKind::WarDrum.apply(&mut legendary);
+        GearKind::WarDrum.apply_quality(ItemRarity::Legendary, &mut legendary);
+        assert!(legendary.might > common.might);
+    }
+
+    #[test]
+    fn matching_two_piece_gear_set_grants_a_distinct_bonus() {
+        let mut stats = Stats::default();
+        assert!(apply_gear_set(&[GearKind::WarDrum], &mut stats).is_none());
+        let name = apply_gear_set(&[GearKind::WarDrum, GearKind::PrismLens], &mut stats);
+        assert_eq!(name, Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ"));
+        assert!(stats.crit_chance > Stats::default().crit_chance);
+    }
+
 }
