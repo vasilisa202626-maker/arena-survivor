@@ -1,5 +1,8 @@
 # HANDOFF — Arena Survivor 4.0
 
+Репозиторий (публичный): <https://github.com/vasilisa202626-maker/arena-survivor>
+Релиз с готовым exe: <https://github.com/vasilisa202626-maker/arena-survivor/releases/tag/v4.0.0>
+
 Передача проекта агенту-разработчику. Всё, что нужно, чтобы продолжить без вопросов.
 
 ## Состояние
