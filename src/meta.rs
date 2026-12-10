@@ -128,10 +128,16 @@ pub enum Achievement {
     Rich,
     BossSlayer,
     RelicMaster,
+    FirstFusion,
+    FusionCollector,
+    LegendaryFind,
+    NightmareVictor,
+    ApexHunter,
+    VeteranTen,
 }
 
 impl Achievement {
-    pub const ALL: [Achievement; 8] = [
+    pub const ALL: [Achievement; 14] = [
         Achievement::FirstVictory,
         Achievement::Wave10,
         Achievement::Kills100,
@@ -140,6 +146,12 @@ impl Achievement {
         Achievement::Rich,
         Achievement::BossSlayer,
         Achievement::RelicMaster,
+        Achievement::FirstFusion,
+        Achievement::FusionCollector,
+        Achievement::LegendaryFind,
+        Achievement::NightmareVictor,
+        Achievement::ApexHunter,
+        Achievement::VeteranTen,
     ];
 
     pub fn index(self) -> usize {
@@ -156,6 +168,12 @@ impl Achievement {
             Achievement::Rich => "500 золота",
             Achievement::BossSlayer => "Охотник на боссов",
             Achievement::RelicMaster => "Коллекционер реликвий",
+            Achievement::FirstFusion => "Слияние стихий",
+            Achievement::FusionCollector => "Архитектор билдов",
+            Achievement::LegendaryFind => "Легендарная добыча",
+            Achievement::NightmareVictor => "Покоритель кошмара",
+            Achievement::ApexHunter => "Вершина охоты",
+            Achievement::VeteranTen => "Ветеран арены",
         }
     }
 
@@ -169,6 +187,12 @@ impl Achievement {
             Achievement::Rich => "накопите 500 золота",
             Achievement::BossSlayer => "победите трёх боссов за забег",
             Achievement::RelicMaster => "соберите три реликвии за забег",
+            Achievement::FirstFusion => "соберите первую комбинированную эволюцию",
+            Achievement::FusionCollector => "активируйте три разных слияния за забег",
+            Achievement::LegendaryFind => "получите легендарную экипировку",
+            Achievement::NightmareVictor => "победите финального босса на Кошмаре",
+            Achievement::ApexHunter => "победите шесть боссов за один забег",
+            Achievement::VeteranTen => "завершите десять забегов",
         }
     }
 
@@ -182,6 +206,12 @@ impl Achievement {
             Achievement::Rich => "ach_rich",
             Achievement::BossSlayer => "ach_boss_slayer",
             Achievement::RelicMaster => "ach_relic_master",
+            Achievement::FirstFusion => "ach_first_fusion",
+            Achievement::FusionCollector => "ach_fusion_collector",
+            Achievement::LegendaryFind => "ach_legendary_find",
+            Achievement::NightmareVictor => "ach_nightmare_victor",
+            Achievement::ApexHunter => "ach_apex_hunter",
+            Achievement::VeteranTen => "ach_veteran_ten",
         }
     }
 
@@ -240,7 +270,7 @@ pub struct MetaProgress {
     pub records: Records,
     /// Последняя выбранная сложность (индекс в `Difficulty::ALL`).
     pub difficulty: u8,
-    pub achievements: [bool; 8],
+    pub achievements: [bool; 14],
     /// Звук выключен игроком.
     pub muted: bool,
 }
@@ -312,6 +342,25 @@ impl MetaProgress {
             (Achievement::Rich, self.gold >= 500),
             (Achievement::BossSlayer, boss_kills >= 3),
             (Achievement::RelicMaster, relic_count >= 3),
+        ];
+        let mut unlocked = Vec::new();
+        for (achievement, reached) in conditions {
+            if reached && !self.unlocked(achievement) {
+                self.achievements[achievement.index()] = true;
+                unlocked.push(achievement);
+            }
+        }
+        unlocked
+    }
+
+    pub fn evaluate_long_term_achievements(&mut self, victory: bool, difficulty: u8, boss_kills: u32, fusion_count: usize, legendary_gear: bool) -> Vec<Achievement> {
+        let conditions = [
+            (Achievement::FirstFusion, fusion_count >= 1),
+            (Achievement::FusionCollector, fusion_count >= 3),
+            (Achievement::LegendaryFind, legendary_gear),
+            (Achievement::NightmareVictor, victory && difficulty == 2),
+            (Achievement::ApexHunter, boss_kills >= 6),
+            (Achievement::VeteranTen, self.records.runs >= 10),
         ];
         let mut unlocked = Vec::new();
         for (achievement, reached) in conditions {
