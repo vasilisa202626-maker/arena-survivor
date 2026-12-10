@@ -7,7 +7,7 @@ use arena::bot::Bot;
 use arena::biomes;
 use arena::characters::CharacterKind;
 use arena::game::{
-    Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
+    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
     WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::math::{Rgba, Vec2};
@@ -1408,13 +1408,20 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             }
         }
         if enemy.kind == EnemyKind::Elite {
-            mq::draw_circle_lines(
-                pos.x,
-                pos.y,
-                radius * 1.5,
-                2.5,
-                mq::Color::new(1.0, 0.65, 0.2, 0.7),
-            );
+            let affix_color = match enemy.affix {
+                Some(EliteAffix::Swift) => mq::Color::new(0.30, 0.85, 1.0, 0.9),
+                Some(EliteAffix::Bulwark) => mq::Color::new(0.75, 0.78, 0.88, 0.95),
+                Some(EliteAffix::Ravager) => mq::Color::new(1.0, 0.28, 0.22, 0.95),
+                None => mq::Color::new(1.0, 0.65, 0.2, 0.7),
+            };
+            mq::draw_circle_lines(pos.x, pos.y, radius * 1.5, 2.5, affix_color);
+            let pip = match enemy.affix {
+                Some(EliteAffix::Swift) => 3,
+                Some(EliteAffix::Bulwark) => 4,
+                Some(EliteAffix::Ravager) => 5,
+                None => 2,
+            };
+            mq::draw_poly(pos.x, pos.y - radius - 5.0, pip, 4.0 * scale, 0.0, affix_color);
         }
         mq::draw_circle(
             pos.x,
