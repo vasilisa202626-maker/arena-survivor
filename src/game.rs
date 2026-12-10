@@ -267,6 +267,10 @@ impl WeaponKind {
 
     pub const MAX_LEVEL: u32 = 8;
 
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             WeaponKind::Pistol => "Пистолет",
@@ -815,6 +819,8 @@ pub struct InputState {
     pub toggle_pause: bool,
     /// Нажатие активной способности (рывок).
     pub ability: bool,
+    /// ЛКМ удерживается: стрелять по курсору, а не по авто-цели.
+    pub shoot: bool,
 }
 
 type BossTimers = (Entity, f32, f32, f32, f32, f32, f32, Vec2);
@@ -893,6 +899,10 @@ pub struct Game {
     pub dash_dir: Vec2,
     /// Сколько золота забега потрачено в магазинах.
     pub gold_spent: u64,
+    /// Фактическое направление последнего выстрела (для поворота оружия).
+    pub aim_dir: Vec2,
+    /// Постоянное мастерство оружия, скопированное из профиля.
+    pub weapon_mastery: [u8; 8],
 }
 
 impl Game {
@@ -981,6 +991,8 @@ impl Game {
             dash_timer: 0.0,
             dash_dir: Vec2::new(1.0, 0.0),
             gold_spent: 0,
+            aim_dir: Vec2::new(1.0, 0.0),
+            weapon_mastery: meta.weapon_levels,
         };
         game.wave = 1;
         game.spawn_wave();
@@ -1289,6 +1301,11 @@ impl Game {
             ),
             &mut self.rng,
         );
+    }
+
+    /// Множитель урона от постоянного мастерства оружия (+4% за уровень).
+    pub fn weapon_mastery_mult(&self, kind: WeaponKind) -> f32 {
+        1.0 + self.weapon_mastery[kind.index()] as f32 * 0.04
     }
 
     /// Готов ли рывок (для HUD).
@@ -1608,7 +1625,7 @@ impl Game {
     // -------------------------------------------------------------- weapons
 
     fn update_weapons(&mut self, dt: f32, input: &InputState, meta: &MetaProgress) {
-        let aim_dir = {
+        let cursor_dir = {
             let direction = (input.aim - self.player.pos).normalized();
             if direction.len_sq() < 1e-6 {
                 Vec2::new(1.0, 0.0)
@@ -1616,6 +1633,19 @@ impl Game {
                 direction
             }
         };
+        // ЛКМ — ручной огонь по курсору; без ЛКМ оружие само выбирает ближайшую цель.
+        let auto_target = if input.shoot {
+            None
+        } else {
+            self.nearest_enemy(self.player.pos, 820.0)
+        };
+        let aim_dir = match auto_target.and_then(|target| self.enemies.get(target)) {
+            Some(enemy) if enemy.pos.dist_sq(self.player.pos) > 1e-4 => {
+                (enemy.pos - self.player.pos).normalized()
+            }
+            _ => cursor_dir,
+        };
+        self.aim_dir = aim_dir;
 
         let mut hits: Vec<Hit> = Vec::new();
         let mut new_bullets: Vec<Bullet> = Vec::new();
@@ -1632,7 +1662,8 @@ impl Game {
             let level = self.weapons[weapon_index].level;
             let damage = self.weapons[weapon_index].damage()
                 * self.stats.might
-                * self.momentum.damage_multiplier();
+                * self.momentum.damage_multiplier()
+                * self.weapon_mastery_mult(kind);
             let cooldown = (self.weapons[weapon_index].cooldown()
                 * self.stats.cooldown
                 * self.momentum.cooldown_multiplier())
@@ -1645,7 +1676,7 @@ impl Game {
 
             match kind {
                 WeaponKind::Pistol => {
-                    if let Some(target) = self.nearest_enemy(self.player.pos, 820.0) {
+                    if let Some(target) = auto_target {
                         let pos = self
                             .enemies
                             .get(target)
@@ -3322,6 +3353,7 @@ mod tests {
             restart: false,
             toggle_pause: false,
             ability: false,
+            shoot: false,
         }
     }
 
@@ -4289,5 +4321,72 @@ mod tests {
         );
         assert_eq!(game.gold_spent, cost as u64);
         assert_eq!(game.earned_gold, before - cost as u64);
+    }
+
+    #[test]
+    fn left_mouse_aims_at_cursor_instead_of_auto_target() {
+        let mut game = new_game(CharacterKind::Ranger, 91);
+        game.enemies.clear();
+        game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            game.player.pos + Vec2::new(300.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.weapons[0].timer = 0.0;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                aim: game.player.pos + Vec2::new(-200.0, 0.0),
+                shoot: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert!(game.aim_dir.x < -0.9, "при ЛКМ оружие смотрит по курсору");
+        assert!(
+            game.bullets.iter().any(|bullet| bullet.vel.x < 0.0),
+            "выстрел уходит в сторону курсора"
+        );
+    }
+
+    #[test]
+    fn without_left_mouse_weapon_auto_targets_nearest_enemy() {
+        let mut game = new_game(CharacterKind::Ranger, 92);
+        game.enemies.clear();
+        game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            game.player.pos + Vec2::new(300.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.weapons[0].timer = 0.0;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                aim: game.player.pos + Vec2::new(-200.0, 0.0),
+                shoot: false,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert!(game.aim_dir.x > 0.9, "без ЛКМ работает авто-цель");
+    }
+
+    #[test]
+    fn weapon_mastery_boosts_damage_multiplier() {
+        let meta = MetaProgress {
+            weapon_levels: {
+                let mut levels = [0u8; 8];
+                levels[0] = 5;
+                levels
+            },
+            ..Default::default()
+        };
+        let game = Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 93);
+        assert!((game.weapon_mastery_mult(WeaponKind::Pistol) - 1.2).abs() < 1e-6);
+        assert!((game.weapon_mastery_mult(WeaponKind::Shotgun) - 1.0).abs() < 1e-6);
     }
 }

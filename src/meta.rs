@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::game::Stats;
+use crate::game::{Stats, WeaponKind};
 
 /// Постоянные улучшения и экономика между волнами.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -275,7 +275,12 @@ pub struct MetaProgress {
     pub muted: bool,
     /// Permanent trophies from the two hidden bosses (bits 0 and 1).
     pub secret_boss_mask: u8,
+    /// Постоянное мастерство оружия (0..WEAPON_MAX_LEVEL).
+    pub weapon_levels: [u8; 8],
 }
+
+/// Максимальный постоянный уровень мастерства оружия.
+pub const WEAPON_MAX_LEVEL: u8 = 5;
 
 impl MetaProgress {
     pub fn level(&self, upgrade: MetaUpgrade) -> u32 {
@@ -304,6 +309,33 @@ impl MetaProgress {
         }
         self.gold -= cost;
         self.levels[upgrade.index()] += 1;
+        Ok(())
+    }
+
+    pub fn weapon_level(&self, kind: WeaponKind) -> u8 {
+        self.weapon_levels[kind.index()]
+    }
+
+    /// Стоимость следующего уровня мастерства оружия (None — максимум).
+    pub fn weapon_upgrade_cost(&self, kind: WeaponKind) -> Option<u64> {
+        let level = self.weapon_level(kind);
+        if level >= WEAPON_MAX_LEVEL {
+            None
+        } else {
+            Some(120 + level as u64 * 180)
+        }
+    }
+
+    /// Купить уровень мастерства оружия за золото профиля.
+    pub fn upgrade_weapon(&mut self, kind: WeaponKind) -> Result<(), String> {
+        let Some(cost) = self.weapon_upgrade_cost(kind) else {
+            return Err(format!("{} уже максимального уровня", kind.name()));
+        };
+        if self.gold < cost {
+            return Err(format!("нужно {cost} золота, есть {}", self.gold));
+        }
+        self.gold -= cost;
+        self.weapon_levels[kind.index()] += 1;
         Ok(())
     }
 
@@ -402,6 +434,13 @@ impl MetaProgress {
         for upgrade in MetaUpgrade::ALL {
             text.push_str(&format!("{}={}\n", upgrade.key(), self.level(upgrade)));
         }
+        for kind in WeaponKind::ALL {
+            text.push_str(&format!(
+                "weapon_{}={}\n",
+                kind.index(),
+                self.weapon_level(kind)
+            ));
+        }
         for achievement in Achievement::ALL {
             text.push_str(&format!(
                 "{}={}\n",
@@ -439,7 +478,15 @@ impl MetaProgress {
                 "best_level" => progress.records.best_level = value.parse().unwrap_or(0),
                 "best_gold" => progress.records.best_gold = value.parse().unwrap_or(0),
                 other => {
-                    if let Some(upgrade) = MetaUpgrade::from_key(other) {
+                    if let Some(index) = other
+                        .strip_prefix("weapon_")
+                        .and_then(|suffix| suffix.parse::<usize>().ok())
+                    {
+                        if index < WeaponKind::ALL.len() {
+                            progress.weapon_levels[index] =
+                                value.parse().unwrap_or(0).min(WEAPON_MAX_LEVEL);
+                        }
+                    } else if let Some(upgrade) = MetaUpgrade::from_key(other) {
                         progress.levels[upgrade.index()] =
                             value.parse().unwrap_or(0).min(MetaUpgrade::MAX_LEVEL);
                     } else if let Some(achievement) = Achievement::from_key(other) {
@@ -642,5 +689,37 @@ mod tests {
         let evolved = progress.evaluate_achievements(true, 15, 600, true, 0, 0);
         assert_eq!(evolved.len(), 3, "победа, 500 убийств, эволюция");
         assert_eq!(progress.unlocked_count(), 5);
+    }
+
+    #[test]
+    fn weapon_mastery_costs_and_caps() {
+        let mut meta = MetaProgress::default();
+        let kind = WeaponKind::Pistol;
+        assert_eq!(meta.weapon_level(kind), 0);
+        assert_eq!(meta.weapon_upgrade_cost(kind), Some(120));
+        meta.gold = 10_000;
+        meta.upgrade_weapon(kind).expect("первый уровень");
+        assert_eq!(meta.weapon_level(kind), 1);
+        assert_eq!(meta.weapon_upgrade_cost(kind), Some(300));
+        for _ in 0..10 {
+            let _ = meta.upgrade_weapon(kind);
+        }
+        assert_eq!(meta.weapon_level(kind), crate::meta::WEAPON_MAX_LEVEL);
+        assert_eq!(meta.weapon_upgrade_cost(kind), None);
+        assert!(meta.upgrade_weapon(kind).is_err());
+    }
+
+    #[test]
+    fn weapon_mastery_is_saved_and_loaded() {
+        let mut meta = MetaProgress {
+            gold: 55,
+            ..Default::default()
+        };
+        meta.weapon_levels[2] = 3;
+        meta.weapon_levels[7] = 1;
+        let restored = MetaProgress::from_text(&meta.to_text());
+        assert_eq!(restored.weapon_levels[2], 3);
+        assert_eq!(restored.weapon_levels[7], 1);
+        assert_eq!(restored.gold, 55);
     }
 }

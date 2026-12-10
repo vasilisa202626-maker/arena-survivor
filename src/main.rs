@@ -14,7 +14,7 @@ use arena::game::{
 use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
 use arena::menu;
-use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
+use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
 use arena::profile::{ProfileSummary, TROPHY_NAMES};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.15: Dominion Profiles".to_owned(),
+        window_title: "Arena Survivor 5.16: Weapon Command".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -547,6 +547,26 @@ async fn main() {
                 }
             }
             Screen::Profile { origin } => {
+                if let Some(digit) = pressed_digit() {
+                    if digit < WeaponKind::ALL.len() {
+                        let kind = WeaponKind::ALL[digit];
+                        match meta.upgrade_weapon(kind) {
+                            Ok(()) => {
+                                save_meta(&meta, save_path.as_deref());
+                                toasts.push((
+                                    format!(
+                                        "{}: мастерство {}/{}",
+                                        kind.name(),
+                                        meta.weapon_level(kind),
+                                        WEAPON_MAX_LEVEL
+                                    ),
+                                    2.5,
+                                ));
+                            }
+                            Err(error) => toasts.push((error, 2.8)),
+                        }
+                    }
+                }
                 if mq::is_key_pressed(mq::KeyCode::Escape) || pressed_enter() {
                     screen = match *origin {
                         MenuOrigin::Main => Screen::MainMenu { selected: 1 },
@@ -957,6 +977,7 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
         restart: mq::is_key_pressed(mq::KeyCode::R),
         toggle_pause: mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::P),
         ability: mq::is_key_pressed(mq::KeyCode::Space),
+        shoot: mq::is_mouse_button_down(mq::MouseButton::Left),
     }
 }
 
@@ -1220,42 +1241,272 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
     );
 }
 
+fn draw_weapon_glyph(kind: WeaponKind, center: Vec2, size: f32, tint: mq::Color) {
+    match kind {
+        WeaponKind::Pistol => {
+            mq::draw_line(
+                center.x - size * 0.5,
+                center.y,
+                center.x + size * 0.55,
+                center.y,
+                3.0,
+                tint,
+            );
+            mq::draw_rectangle(
+                center.x - size * 0.5,
+                center.y - size * 0.28,
+                size * 0.34,
+                size * 0.56,
+                tint,
+            );
+        }
+        WeaponKind::Shotgun => {
+            for offset in [-0.18f32, 0.18] {
+                mq::draw_line(
+                    center.x - size * 0.5,
+                    center.y + size * offset,
+                    center.x + size * 0.6,
+                    center.y + size * offset,
+                    2.6,
+                    tint,
+                );
+            }
+        }
+        WeaponKind::Orbit => {
+            mq::draw_circle_lines(center.x, center.y, size * 0.5, 1.8, tint);
+            for angle in [0.0f32, 2.1, 4.2] {
+                mq::draw_circle(
+                    center.x + angle.cos() * size * 0.5,
+                    center.y + angle.sin() * size * 0.5,
+                    size * 0.17,
+                    tint,
+                );
+            }
+        }
+        WeaponKind::Aura => {
+            mq::draw_circle_lines(center.x, center.y, size * 0.55, 2.2, tint);
+            mq::draw_circle_lines(center.x, center.y, size * 0.30, 1.5, tint);
+        }
+        WeaponKind::Knife => {
+            for offset in [-0.22f32, 0.22] {
+                mq::draw_triangle(
+                    mq::vec2(center.x + size * 0.62, center.y + size * offset),
+                    mq::vec2(
+                        center.x - size * 0.15,
+                        center.y + size * offset - size * 0.18,
+                    ),
+                    mq::vec2(
+                        center.x - size * 0.15,
+                        center.y + size * offset + size * 0.18,
+                    ),
+                    tint,
+                );
+            }
+        }
+        WeaponKind::Lightning => {
+            let points = [
+                (0.55, -0.35),
+                (0.12, -0.05),
+                (0.32, 0.02),
+                (-0.12, 0.38),
+                (-0.02, 0.10),
+                (-0.45, 0.06),
+            ];
+            for pair in points.windows(2) {
+                mq::draw_line(
+                    center.x + pair[0].0 * size,
+                    center.y + pair[0].1 * size,
+                    center.x + pair[1].0 * size,
+                    center.y + pair[1].1 * size,
+                    2.5,
+                    tint,
+                );
+            }
+        }
+        WeaponKind::Boomerang => {
+            mq::draw_line(
+                center.x - size * 0.42,
+                center.y + size * 0.30,
+                center.x,
+                center.y - size * 0.42,
+                3.0,
+                tint,
+            );
+            mq::draw_line(
+                center.x,
+                center.y - size * 0.42,
+                center.x + size * 0.42,
+                center.y + size * 0.30,
+                3.0,
+                tint,
+            );
+        }
+        WeaponKind::Mine => {
+            mq::draw_rectangle(
+                center.x - size * 0.38,
+                center.y - size * 0.38,
+                size * 0.76,
+                size * 0.76,
+                tint,
+            );
+            mq::draw_circle(
+                center.x,
+                center.y,
+                size * 0.15,
+                mq::Color::new(1.0, 0.4, 0.3, 1.0),
+            );
+        }
+    }
+}
+
+fn draw_hero_icon(character: CharacterKind, center: Vec2, size: f32, time: f32) {
+    let accent = color(character.starting_weapon().color());
+    let body = color(COLOR_PLAYER);
+    mq::draw_circle(
+        center.x,
+        center.y,
+        size * 0.62,
+        mq::Color::new(0.04, 0.06, 0.10, 0.9),
+    );
+    mq::draw_circle_lines(center.x, center.y, size * 0.62, 1.8, accent);
+    let pulse = 1.0 + (time * 2.2).sin() * 0.03;
+    mq::draw_circle(center.x, center.y, size * 0.34 * pulse, body);
+    match character {
+        CharacterKind::Ranger => {
+            // Капюшон и лук.
+            mq::draw_triangle(
+                mq::vec2(center.x, center.y - size * 0.62),
+                mq::vec2(center.x - size * 0.34, center.y + size * 0.1),
+                mq::vec2(center.x + size * 0.34, center.y + size * 0.1),
+                shade(body, 0.65, 1.0),
+            );
+            mq::draw_line(
+                center.x + size * 0.36,
+                center.y - size * 0.34,
+                center.x + size * 0.36,
+                center.y + size * 0.34,
+                2.2,
+                accent,
+            );
+        }
+        CharacterKind::Juggernaut => {
+            // Широкие плечи и щит.
+            mq::draw_circle(
+                center.x - size * 0.36,
+                center.y + size * 0.05,
+                size * 0.20,
+                shade(body, 0.7, 1.0),
+            );
+            mq::draw_circle(
+                center.x + size * 0.36,
+                center.y + size * 0.05,
+                size * 0.20,
+                shade(body, 0.7, 1.0),
+            );
+            mq::draw_rectangle(
+                center.x + size * 0.2,
+                center.y - size * 0.3,
+                size * 0.34,
+                size * 0.6,
+                accent,
+            );
+        }
+        CharacterKind::Oracle => {
+            // Мантия и нимб.
+            mq::draw_triangle(
+                mq::vec2(center.x, center.y - size * 0.1),
+                mq::vec2(center.x - size * 0.46, center.y + size * 0.55),
+                mq::vec2(center.x + size * 0.46, center.y + size * 0.55),
+                shade(body, 0.8, 1.0),
+            );
+            mq::draw_circle_lines(center.x, center.y - size * 0.36, size * 0.28, 2.0, accent);
+        }
+        CharacterKind::Arcanist => {
+            // Остроконечная шляпа и сфера.
+            mq::draw_triangle(
+                mq::vec2(center.x, center.y - size * 0.72),
+                mq::vec2(center.x - size * 0.4, center.y - size * 0.1),
+                mq::vec2(center.x + size * 0.4, center.y - size * 0.1),
+                accent,
+            );
+            mq::draw_circle(
+                center.x + size * 0.42,
+                center.y + size * 0.22,
+                size * 0.14,
+                accent,
+            );
+        }
+        CharacterKind::Vanguard => {
+            // Шлем и копьё.
+            mq::draw_circle_lines(center.x, center.y, size * 0.34, 2.0, accent);
+            mq::draw_line(
+                center.x - size * 0.55,
+                center.y + size * 0.4,
+                center.x + size * 0.55,
+                center.y - size * 0.42,
+                2.8,
+                shade(body, 1.2, 1.0),
+            );
+        }
+        CharacterKind::Engineer => {
+            // Очки и гаечный ключ.
+            mq::draw_circle_lines(
+                center.x - size * 0.16,
+                center.y - size * 0.12,
+                size * 0.14,
+                2.0,
+                accent,
+            );
+            mq::draw_circle_lines(
+                center.x + size * 0.16,
+                center.y - size * 0.12,
+                size * 0.14,
+                2.0,
+                accent,
+            );
+            mq::draw_line(
+                center.x + size * 0.40,
+                center.y + size * 0.34,
+                center.x + size * 0.62,
+                center.y + size * 0.10,
+                3.0,
+                shade(body, 0.8, 1.0),
+            );
+        }
+    }
+}
+
 fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
     let time = mq::get_time() as f32;
     draw_menu_background(screen, time);
     let summary = ProfileSummary::from_meta(meta);
-    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
+    let left_x = screen.x * 0.06;
+    let left_w = screen.x * 0.42;
+    let top = screen.y * 0.13;
 
-    mq::draw_text(
-        "ПРОФИЛЬ ИГРОКА",
-        screen.x * 0.06,
-        screen.y * 0.10,
-        40.0,
-        mq::WHITE,
-    );
+    mq::draw_text("ПРОФИЛЬ ИГРОКА", left_x, screen.y * 0.09, 38.0, mq::WHITE);
     mq::draw_text(
         format!("локальный профиль • версия {}", env!("CARGO_PKG_VERSION")),
-        screen.x * 0.062,
-        screen.y * 0.10 + 24.0,
+        left_x + 2.0,
+        screen.y * 0.09 + 22.0,
         14.0,
         mq::Color::new(0.52, 0.62, 0.72, 1.0),
     );
 
-    let left_x = screen.x * 0.06;
-    let left_w = screen.x * 0.42;
-    let top = screen.y * 0.19;
+    // Сводка.
+    let summary_h = 258.0;
     panel(
         left_x,
         top,
         left_w,
-        330.0,
+        summary_h,
         mq::Color::new(0.30, 0.42, 0.50, 1.0),
     );
     mq::draw_text(
         "СВОДКА",
         left_x + 18.0,
-        top + 28.0,
-        16.0,
+        top + 26.0,
+        15.0,
         mq::Color::new(0.75, 0.85, 0.92, 1.0),
     );
     let rows = [
@@ -1287,50 +1538,50 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         ),
     ];
     for (index, (label, value)) in rows.iter().enumerate() {
-        let y = top + 58.0 + index as f32 * 26.0;
+        let y = top + 44.0 + index as f32 * 22.0;
         mq::draw_text(
             *label,
             left_x + 18.0,
             y,
-            15.0,
+            14.0,
             mq::Color::new(0.58, 0.66, 0.76, 1.0),
         );
-        let size = mq::measure_text(value, None, 16, 1.0);
+        let size = mq::measure_text(value, None, 15, 1.0);
         mq::draw_text(
             value,
             left_x + left_w - size.width - 18.0,
             y,
-            16.0,
+            15.0,
             mq::WHITE,
         );
     }
     mq::draw_text(
         summary.next_goal(),
         left_x + 18.0,
-        top + 300.0,
-        14.0,
+        top + summary_h - 18.0,
+        13.0,
         mq::Color::new(0.90, 0.78, 0.40, 1.0),
     );
 
-    // Трофеи и мастерская под сводкой.
-    let sub_y = top + 348.0;
+    // Трофеи.
+    let trophy_y = top + summary_h + 16.0;
     panel(
         left_x,
-        sub_y,
+        trophy_y,
         left_w,
-        116.0,
+        76.0,
         mq::Color::new(0.34, 0.32, 0.48, 1.0),
     );
     mq::draw_text(
         "ТРОФЕИ ТАЙНЫХ БОССОВ",
         left_x + 18.0,
-        sub_y + 26.0,
-        14.0,
+        trophy_y + 22.0,
+        13.0,
         mq::Color::new(0.78, 0.74, 0.92, 1.0),
     );
     for (index, name) in TROPHY_NAMES.iter().enumerate() {
         let unlocked = summary.has_trophy(index);
-        let color = if unlocked {
+        let tint = if unlocked {
             mq::Color::new(1.0, 0.82, 0.35, 1.0)
         } else {
             mq::Color::new(0.42, 0.46, 0.54, 1.0)
@@ -1338,41 +1589,134 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         mq::draw_text(
             if unlocked { "[x]" } else { "[ ]" },
             left_x + 18.0,
-            sub_y + 56.0 + index as f32 * 28.0,
-            16.0,
-            color,
+            trophy_y + 44.0 + index as f32 * 22.0,
+            14.0,
+            tint,
         );
         mq::draw_text(
             *name,
-            left_x + 58.0,
-            sub_y + 56.0 + index as f32 * 28.0,
-            15.0,
-            color,
+            left_x + 56.0,
+            trophy_y + 44.0 + index as f32 * 22.0,
+            14.0,
+            tint,
         );
+    }
+
+    // Арсенал: постоянная прокачка оружия.
+    let arms_y = trophy_y + 76.0 + 16.0;
+    let arms_h = (screen.y - 60.0 - arms_y).max(130.0);
+    panel(
+        left_x,
+        arms_y,
+        left_w,
+        arms_h,
+        mq::Color::new(0.40, 0.36, 0.26, 1.0),
+    );
+    mq::draw_text(
+        "АРСЕНАЛ",
+        left_x + 18.0,
+        arms_y + 22.0,
+        14.0,
+        mq::Color::new(0.95, 0.84, 0.60, 1.0),
+    );
+    let gold_text = format!("золото: {}", meta.gold);
+    let gold_size = mq::measure_text(&gold_text, None, 14, 1.0);
+    mq::draw_text(
+        &gold_text,
+        left_x + left_w - gold_size.width - 18.0,
+        arms_y + 22.0,
+        14.0,
+        color(COLOR_COIN),
+    );
+    progress_bar(
+        left_x + 18.0,
+        arms_y + 30.0,
+        left_w - 36.0,
+        6.0,
+        summary.weapon_percent() as f32 / 100.0,
+        mq::Color::new(0.95, 0.74, 0.30, 1.0),
+    );
+    let column_w = (left_w - 36.0) / 2.0;
+    for (index, kind) in WeaponKind::ALL.iter().enumerate() {
+        let col = index % 2;
+        let row = index / 2;
+        let x = left_x + 18.0 + col as f32 * column_w;
+        let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
+        let y = arms_y + 40.0 + row as f32 * row_height;
+        let level = meta.weapon_level(*kind);
+        let tint = color(kind.color());
+        mq::draw_circle(x + 8.0, y + 8.0, 8.0, shade(tint, 1.0, 0.30));
+        draw_weapon_glyph(*kind, Vec2::new(x + 8.0, y + 8.0), 16.0, tint);
+        mq::draw_text(
+            format!("{}. {}", index + 1, kind.name()),
+            x + 22.0,
+            y + 8.0,
+            11.5,
+            mq::Color::new(0.80, 0.84, 0.90, 1.0),
+        );
+        let level_text = format!("{level}/{}", WEAPON_MAX_LEVEL);
+        let level_size = mq::measure_text(&level_text, None, 12, 1.0);
+        mq::draw_text(
+            &level_text,
+            x + column_w - level_size.width - 46.0,
+            y + 8.0,
+            11.5,
+            if level > 0 {
+                mq::Color::new(1.0, 0.86, 0.40, 1.0)
+            } else {
+                mq::Color::new(0.48, 0.52, 0.60, 1.0)
+            },
+        );
+        if let Some(cost) = meta.weapon_upgrade_cost(*kind) {
+            let cost_text = cost.to_string();
+            let cost_size = mq::measure_text(&cost_text, None, 12, 1.0);
+            let affordable = meta.gold >= cost;
+            mq::draw_text(
+                &cost_text,
+                x + column_w - cost_size.width - 8.0,
+                y + 8.0,
+                11.5,
+                if affordable {
+                    color(COLOR_COIN)
+                } else {
+                    mq::Color::new(0.42, 0.46, 0.52, 1.0)
+                },
+            );
+        } else {
+            let max_size = mq::measure_text("MAX", None, 12, 1.0);
+            mq::draw_text(
+                "MAX",
+                x + column_w - max_size.width - 8.0,
+                y + 8.0,
+                11.5,
+                mq::Color::new(0.55, 0.85, 0.60, 1.0),
+            );
+        }
     }
 
     // Правая колонка: достижения и мастерская.
     let right_x = screen.x * 0.52;
     let right_w = screen.x * 0.42;
+    let right_h = (screen.y - 44.0 - top).max(420.0);
     panel(
         right_x,
         top,
         right_w,
-        470.0,
+        right_h,
         mq::Color::new(0.30, 0.44, 0.40, 1.0),
     );
     mq::draw_text(
         "ДОСТИЖЕНИЯ",
         right_x + 18.0,
-        top + 28.0,
-        16.0,
+        top + 26.0,
+        15.0,
         mq::Color::new(0.75, 0.90, 0.82, 1.0),
     );
     progress_bar(
         right_x + 18.0,
-        top + 38.0,
+        top + 34.0,
         right_w - 36.0,
-        8.0,
+        6.0,
         summary.achievement_percent() as f32 / 100.0,
         mq::Color::new(0.35, 0.86, 0.72, 1.0),
     );
@@ -1380,37 +1724,36 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         let col = index % 2;
         let row = index / 2;
         let x = right_x + 18.0 + col as f32 * (right_w / 2.0 - 10.0);
-        let y = top + 68.0 + row as f32 * 34.0;
+        let y = top + 58.0 + row as f32 * 29.0;
         let unlocked = meta.unlocked(*achievement);
-        let color = if unlocked {
+        let tint = if unlocked {
             mq::Color::new(0.72, 0.95, 0.84, 1.0)
         } else {
             mq::Color::new(0.44, 0.50, 0.58, 1.0)
         };
-        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 14.0, color);
-        mq::draw_text(achievement.name(), x + 34.0, y, 13.0, color);
+        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 13.0, tint);
+        mq::draw_text(achievement.name(), x + 32.0, y, 12.0, tint);
     }
     mq::draw_text(
         "МАСТЕРСКАЯ",
         right_x + 18.0,
-        top + 330.0,
-        16.0,
+        top + right_h - 118.0,
+        14.0,
         mq::Color::new(0.90, 0.84, 0.66, 1.0),
     );
     progress_bar(
         right_x + 18.0,
-        top + 340.0,
+        top + right_h - 108.0,
         right_w - 36.0,
-        8.0,
+        6.0,
         summary.upgrade_percent() as f32 / 100.0,
         mq::Color::new(0.95, 0.74, 0.30, 1.0),
     );
-    let names = MetaUpgrade::ALL;
-    for (index, upgrade) in names.iter().enumerate() {
+    for (index, upgrade) in MetaUpgrade::ALL.iter().enumerate() {
         let col = index % 5;
         let row = index / 5;
         let x = right_x + 18.0 + col as f32 * ((right_w - 36.0) / 5.0);
-        let y = top + 374.0 + row as f32 * 44.0;
+        let y = top + right_h - 76.0 + row as f32 * 38.0;
         let level = meta.level(*upgrade);
         mq::draw_text(
             format!("{}", level),
@@ -1426,20 +1769,38 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         mq::draw_text(
             upgrade.name(),
             x,
-            y + 18.0,
-            11.0,
+            y + 17.0,
+            10.0,
             mq::Color::new(0.62, 0.68, 0.76, 1.0),
         );
     }
 
     mq::draw_text(
-        "ESC — назад | TAB — мастерская | M — звук",
-        screen.x * 0.06,
+        "1-8 — улучшить оружие | ESC — назад | TAB — мастерская | M — звук",
+        left_x,
         screen.y - 22.0,
-        15.0,
+        14.0,
         mq::Color::new(0.48, 0.56, 0.66, 1.0),
     );
-    let _ = accent;
+}
+
+fn draw_text_clipped(text: &str, x: f32, y: f32, size: f32, color: mq::Color, max_width: f32) {
+    let width = mq::measure_text(text, None, size as u16, 1.0).width;
+    if width <= max_width {
+        mq::draw_text(text, x, y, size, color);
+        return;
+    }
+    let mut clipped = String::new();
+    for character in text.chars() {
+        let mut probe = clipped.clone();
+        probe.push(character);
+        if mq::measure_text(format!("{probe}..."), None, size as u16, 1.0).width > max_width {
+            break;
+        }
+        clipped.push(character);
+    }
+    clipped.push_str("...");
+    mq::draw_text(&clipped, x, y, size, color);
 }
 
 fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, screen: mq::Vec2) {
@@ -1461,17 +1822,17 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
     );
 
     let card_width = 232.0;
-    let card_height = 176.0;
+    let card_height = 168.0;
     let gap = 14.0;
     let total = card_width * 3.0 + gap * 2.0;
     let start_x = (screen.x - total) / 2.0;
-    let start_y = screen.y * 0.19;
+    let start_y = screen.y * 0.17;
 
     for (index, character) in CharacterKind::ALL.iter().enumerate() {
         let col = index % 3;
         let row = index / 3;
         let x = start_x + col as f32 * (card_width + gap);
-        let y = start_y + row as f32 * (card_height + 12.0);
+        let y = start_y + row as f32 * (card_height + 10.0);
         let active = index == selected;
         let unlocked = character.is_unlocked(meta);
         let border = if !unlocked {
@@ -1496,6 +1857,12 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
             if active { 3.0 } else { 1.5 },
             border,
         );
+        draw_hero_icon(
+            *character,
+            Vec2::new(x + card_width - 30.0, y + 24.0),
+            26.0,
+            mq::get_time() as f32 + index as f32,
+        );
         mq::draw_text(format!("{}", index + 1), x + 12.0, y + 26.0, 20.0, border);
         mq::draw_text(
             character.name(),
@@ -1504,17 +1871,18 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
             20.0,
             if unlocked { mq::WHITE } else { border },
         );
-        mq::draw_text(
+        draw_text_clipped(
             character.tagline(),
             x + 12.0,
-            y + 53.0,
+            y + 48.0,
             14.0,
             mq::Color::new(0.62, 0.70, 0.80, 1.0),
+            card_width - 64.0,
         );
         mq::draw_text(
             format!("старт: {}", character.starting_weapon().name()),
             x + 12.0,
-            y + 81.0,
+            y + 70.0,
             15.0,
             color(character.starting_weapon().color()),
         );
@@ -1529,7 +1897,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
                 stats.might * 100.0
             ),
             x + 12.0,
-            y + 107.0,
+            y + 93.0,
             13.0,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
@@ -1537,16 +1905,17 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         mq::draw_text(
             signature.name,
             x + 12.0,
-            y + 132.0,
+            y + 115.0,
             13.0,
             mq::Color::new(0.40, 0.88, 0.78, 1.0),
         );
-        mq::draw_text(
+        draw_text_clipped(
             signature.description,
             x + 12.0,
-            y + 151.0,
+            y + 133.0,
             11.0,
             mq::Color::new(0.62, 0.70, 0.80, 1.0),
+            card_width - 24.0,
         );
         if !unlocked {
             let requirement = match character {
@@ -1555,17 +1924,18 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
                 CharacterKind::Engineer => "открытие: 3 реликвии",
                 _ => "",
             };
-            mq::draw_text(
+            draw_text_clipped(
                 requirement,
                 x + 12.0,
-                y + 169.0,
+                y + 151.0,
                 12.0,
                 mq::Color::new(0.95, 0.68, 0.35, 1.0),
+                card_width - 24.0,
             );
         }
     }
 
-    let diff_y = start_y + card_height * 2.0 + 44.0;
+    let diff_y = start_y + card_height * 2.0 + 10.0 + 30.0;
     let diff_color = match difficulty {
         Difficulty::Normal => mq::Color::new(0.30, 0.85, 0.80, 1.0),
         Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
@@ -2178,6 +2548,22 @@ fn draw_arena(game: &Game, screen: Vec2) {
         color_alpha(biome.grid, 0.10),
     );
 
+    // Медленно дрейфующая пыль арены.
+    let time = mq::get_time() as f32;
+    for mote in 0..42 {
+        let seed = mote as f32;
+        let wx = (seed * 137.3).sin() * ARENA_HALF.x * 0.92;
+        let wy = (seed * 71.7 + time * 0.05).cos() * ARENA_HALF.y * 0.92;
+        let mote_pos = screen_pos(&game.camera, Vec2::new(wx, wy), screen);
+        let pulse = (time * 1.6 + seed * 2.3).sin() * 0.5 + 0.5;
+        mq::draw_circle(
+            mote_pos.x,
+            mote_pos.y,
+            (1.0 + pulse * 1.6) * scale.max(0.6),
+            color_alpha(biome.border, 0.05 + pulse * 0.10),
+        );
+    }
+
     let step = 100.0;
     let mut x = -ARENA_HALF.x;
     let mut index = 0;
@@ -2282,7 +2668,9 @@ fn draw_pickups(game: &Game, screen: Vec2) {
     let scale = game.camera.scale(screen);
     let time = mq::get_time() as f32;
     for pickup in &game.pickups {
-        let pos = screen_pos(&game.camera, pickup.pos, screen);
+        let base = screen_pos(&game.camera, pickup.pos, screen);
+        let bob = (time * 3.0 + pickup.pos.x * 0.02).sin() * 2.5;
+        let pos = mq::vec2(base.x, base.y + bob);
         match pickup.kind {
             PickupKind::Gem { .. } => {
                 mq::draw_poly(pos.x, pos.y, 4, 6.5 * scale, time * 2.0, color(COLOR_GEM));
@@ -2599,8 +2987,19 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             color(enemy.kind.color())
         };
         let dir = safe_dir(Vec2::new(player.x - pos.x, player.y - pos.y));
+        let phase = enemy.pos.x * 0.013 + enemy.pos.y * 0.017;
+        let hop = match enemy.kind {
+            EnemyKind::Runner
+            | EnemyKind::FrostWisp
+            | EnemyKind::Chaser
+            | EnemyKind::EmberHound
+            | EnemyKind::CrimsonDuelist => (time * 8.0 + phase).sin().abs() * 3.0 * scale,
+            EnemyKind::Boss => (time * 2.2 + phase).sin() * 2.5 * scale,
+            _ => 0.0,
+        };
 
         draw_shadow(pos, radius, 0.28 * scale.min(1.5));
+        let pos = Vec2::new(pos.x, pos.y - hop);
 
         if enemy.kind == EnemyKind::Boss {
             mq::draw_circle(
@@ -2653,7 +3052,12 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             );
         }
 
-        draw_enemy_model(pos, radius, enemy.kind, dir, body, time);
+        let breathe = if enemy.kind == EnemyKind::Boss || enemy.kind == EnemyKind::Elite {
+            1.0 + (time * 2.6 + phase).sin() * 0.025
+        } else {
+            1.0
+        };
+        draw_enemy_model(pos, radius * breathe, enemy.kind, dir, body, time);
 
         if enemy.hp < enemy.max_hp {
             let fraction = (enemy.hp / enemy.max_hp).clamp(0.0, 1.0);
@@ -2673,24 +3077,26 @@ fn draw_enemies(game: &Game, screen: Vec2) {
 
 fn draw_orbs(game: &Game, screen: Vec2) {
     let scale = game.camera.scale(screen);
-    for orb in game.orbit_positions() {
-        let pos = screen_pos(&game.camera, orb, screen);
+    let time = mq::get_time() as f32;
+    for (index, orb) in game.orbit_positions().iter().enumerate() {
+        let pos = screen_pos(&game.camera, *orb, screen);
+        let pulse = 1.0 + (time * 4.0 + index as f32 * 1.1).sin() * 0.15;
         mq::draw_circle(
             pos.x,
             pos.y,
-            16.0 * scale,
+            16.0 * scale * pulse,
             mq::Color::new(0.38, 0.65, 0.98, 0.16),
         );
         mq::draw_circle(
             pos.x,
             pos.y,
-            9.0 * scale,
+            9.0 * scale * pulse,
             mq::Color::new(0.42, 0.70, 1.0, 0.55),
         );
         mq::draw_circle(
             pos.x,
             pos.y,
-            5.0 * scale,
+            5.0 * scale * pulse,
             mq::Color::new(0.80, 0.92, 1.0, 1.0),
         );
     }
@@ -2715,11 +3121,16 @@ fn draw_player(game: &Game, screen: Vec2) {
     let body_c = color(COLOR_PLAYER);
     let time = mq::get_time() as f32;
 
-    let mouse = Vec2::new(mq::mouse_position().0, mq::mouse_position().1);
-    let aim = safe_dir(Vec2::new(mouse.x - pos.x, mouse.y - pos.y));
+    // Оружие всегда смотрит туда, куда реально ушёл последний выстрел:
+    // по курсору при ЛКМ, иначе — по автоматически выбранной цели.
+    let aim = safe_dir(Vec2::new(game.aim_dir.x, game.aim_dir.y));
     let back = Vec2::new(-aim.x, -aim.y);
 
     draw_shadow(pos, radius, 0.30);
+    // Покачивание корпуса и развевающийся плащ.
+    let bob = (time * 9.0).sin() * radius * 0.05;
+    let sway = (time * 6.0).sin() * radius * 0.18;
+    let pos = pos + Vec2::new(0.0, bob);
 
     if game.dash_timer > 0.0 {
         let dash_dir = safe_dir(Vec2::new(game.dash_dir.x, game.dash_dir.y));
@@ -2745,8 +3156,8 @@ fn draw_player(game: &Game, screen: Vec2) {
     let perp = Vec2::new(-aim.y, aim.x);
     draw_triangle(
         pos + back * radius * 0.2,
-        pos + back * radius * 1.5 + perp * radius * 0.95,
-        pos + back * radius * 1.5 - perp * radius * 0.95,
+        pos + back * radius * 1.5 + perp * (radius * 0.95 + sway),
+        pos + back * radius * 1.5 - perp * (radius * 0.95 - sway),
         fade(shade(accent, 0.55, 1.0), 0.9 * blink),
     );
 
@@ -2820,7 +3231,8 @@ fn draw_player(game: &Game, screen: Vec2) {
         .first()
         .map(|weapon| weapon.kind)
         .unwrap_or(WeaponKind::Pistol);
-    let hand = pos + aim * radius * 0.25 + perp * radius * 0.66;
+    let kick = game.muzzle_flash.min(1.0) * radius * 0.28;
+    let hand = pos + aim * radius * 0.25 + perp * radius * 0.66 - aim * kick;
     let muzzle = hand + aim * radius * 1.05;
     match weapon {
         WeaponKind::Pistol => {
@@ -2926,6 +3338,24 @@ fn draw_player(game: &Game, screen: Vec2) {
             muzzle.y,
             6.0 + game.muzzle_flash * 9.0,
             color_alpha(Rgba::rgb(253, 224, 71), game.muzzle_flash * 0.8),
+        );
+        mq::draw_circle_lines(
+            muzzle.x,
+            muzzle.y,
+            4.0 + game.muzzle_flash * 12.0,
+            1.5,
+            fade(mq::WHITE, game.muzzle_flash * 0.6),
+        );
+    }
+    // Пульс готовности рывка вокруг игрока.
+    if game.ability_ready() {
+        let pulse = (time * 3.0).sin() * 0.5 + 0.5;
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            radius * (1.5 + pulse * 0.25),
+            1.0,
+            fade(mq::Color::new(0.35, 0.95, 0.80, 1.0), 0.10 + pulse * 0.10),
         );
     }
 }
@@ -3496,7 +3926,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         dim,
     );
 
-    let hint = "WASD - движение | мышь - прицел | Esc - пауза";
+    let hint = "WASD - движение | мышь/ЛКМ - прицел | Space - рывок | Esc - пауза";
     let hint_size = mq::measure_text(hint, None, 15, 1.0);
     mq::draw_text(
         hint,

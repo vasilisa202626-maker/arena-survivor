@@ -26,6 +26,8 @@ pub struct ProfileSummary {
     pub upgrades_total: u32,
     pub heroes: u32,
     pub heroes_total: u32,
+    pub weapon_levels: u32,
+    pub weapon_total: u32,
 }
 
 impl ProfileSummary {
@@ -38,6 +40,13 @@ impl ProfileSummary {
             .iter()
             .filter(|character| character.is_unlocked(meta))
             .count() as u32;
+        let weapon_levels = meta
+            .weapon_levels
+            .iter()
+            .map(|level| *level as u32)
+            .sum::<u32>();
+        let weapon_total =
+            crate::game::WeaponKind::ALL.len() as u32 * crate::meta::WEAPON_MAX_LEVEL as u32;
         Self {
             gold: meta.gold,
             runs: meta.records.runs,
@@ -53,6 +62,8 @@ impl ProfileSummary {
             upgrades_total,
             heroes,
             heroes_total: CharacterKind::ALL.len() as u32,
+            weapon_levels,
+            weapon_total,
         }
     }
 
@@ -64,6 +75,11 @@ impl ProfileSummary {
     /// Процент прокачки мастерской (0–100).
     pub fn upgrade_percent(&self) -> u32 {
         percent(self.upgrades, self.upgrades_total)
+    }
+
+    /// Процент прокачки арсенала (0–100).
+    pub fn weapon_percent(&self) -> u32 {
+        percent(self.weapon_levels, self.weapon_total)
     }
 
     pub fn has_trophy(&self, index: usize) -> bool {
@@ -78,6 +94,9 @@ impl ProfileSummary {
         }
         if self.trophies < TROPHY_NAMES.len() as u32 {
             return "тайные боссы: оба трофея".to_string();
+        }
+        if self.weapon_levels < self.weapon_total {
+            return "арсенал: прокачайте оружие в профиле".to_string();
         }
         if self.upgrades < self.upgrades_total {
             return "мастерская: максимальный уровень".to_string();
@@ -107,6 +126,8 @@ mod tests {
         assert_eq!(summary.achievements_total, Achievement::ALL.len() as u32);
         assert_eq!(summary.heroes_total, CharacterKind::ALL.len() as u32);
         assert_eq!(summary.trophies, 0);
+        assert_eq!(summary.weapon_levels, 0);
+        assert!(summary.weapon_total > 0);
         assert_eq!(summary.achievement_percent(), 0);
         assert_eq!(summary.upgrade_percent(), 0);
     }
@@ -124,6 +145,7 @@ mod tests {
         meta.achievements[Achievement::FirstVictory.index()] = true;
         meta.achievements[Achievement::Wave10.index()] = true;
         meta.secret_boss_mask = 0b11;
+        meta.weapon_levels[0] = 2;
 
         let summary = ProfileSummary::from_meta(&meta);
         assert_eq!(summary.gold, 480);
@@ -133,6 +155,7 @@ mod tests {
         assert_eq!(summary.achievement_percent(), 14);
         assert_eq!(summary.upgrades, 5);
         assert_eq!(summary.trophies, 2);
+        assert_eq!(summary.weapon_levels, 2);
         assert!(summary.has_trophy(0));
         assert!(summary.has_trophy(1));
         assert!(!summary.has_trophy(2));
@@ -155,6 +178,7 @@ mod tests {
 
         meta.secret_boss_mask = 0b11;
         meta.levels.fill(MetaUpgrade::MAX_LEVEL);
+        meta.weapon_levels.fill(crate::meta::WEAPON_MAX_LEVEL);
         assert!(ProfileSummary::from_meta(&meta)
             .next_goal()
             .contains("Кошмар"));

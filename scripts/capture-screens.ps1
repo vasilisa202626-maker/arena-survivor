@@ -65,13 +65,8 @@ $captured = 0
 function Capture-Demo {
     param([string]$Demo)
 
-    if ($Demo -eq "title") {
-        $process = Start-Process -FilePath $exe -PassThru `
-            -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
-    } else {
-        $process = Start-Process -FilePath $exe -ArgumentList @("--demo", $Demo) -PassThru `
-            -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
-    }
+    $process = Start-Process -FilePath $exe -ArgumentList @("--demo", $Demo) -PassThru `
+        -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
 
     for ($i = 0; $i -lt 120; $i++) {
         Start-Sleep -Milliseconds 150
