@@ -1604,6 +1604,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .map(|archetype| archetype.profile().name)
             .unwrap_or("БОСС");
         mq::draw_text(boss_name, x, 72.0, 15.0, mq::Color::new(1.0, 0.55, 0.55, 1.0));
+        if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
+            let phase = match enemy.boss_phase { 1 => "ФАЗА I", 2 => "ФАЗА II — ЯРОСТЬ", _ => "ФАЗА III — КАТАКЛИЗМ" };
+            let phase_color = if enemy.boss_phase >= 3 { mq::Color::new(1.0, 0.28, 0.22, 1.0) } else if enemy.boss_phase == 2 { mq::Color::new(1.0, 0.68, 0.24, 1.0) } else { mq::Color::new(0.75, 0.78, 0.86, 1.0) };
+            let phase_size = mq::measure_text(phase, None, 12, 1.0);
+            mq::draw_text(phase, x + bar_width - phase_size.width, 72.0, 12.0, phase_color);
+        }
     }
 
     // Счётчики.
