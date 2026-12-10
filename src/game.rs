@@ -1333,7 +1333,7 @@ impl Game {
                             vel: dir * (evolved_speed(evolved, 900.0, 780.0)),
                             damage,
                             life: 1.2,
-                            pierce: if evolved_alt { 7 } else if evolved { 3 } else { 0 } + if storm_circuit { 2 } else { 0 },
+                            pierce: (if evolved_alt { 7 } else if evolved { 3 } else { 0 }) + if storm_circuit { 2 } else { 0 },
                             radius: if evolved { 6.0 } else { 4.0 },
                             color: kind.color(),
                             hit: Vec::new(),
