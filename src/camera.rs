@@ -2,7 +2,7 @@
 
 use crate::math::{clamp, Vec2};
 
-/// Trauma-based shake: hits add trauma, it decays, the offset is trauma² so
+/// Trauma-based shake: hits add trauma, it decays, the offset is trauma^2 so
 /// small taps barely move the view.
 #[derive(Debug, Clone, Default)]
 pub struct ScreenShake {

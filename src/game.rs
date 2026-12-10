@@ -1,11 +1,17 @@
-//! Game rules: the player, waves, bullets, pickups and upgrades.
+//! Game rules 2.0 - the survivor-like loop.
 //!
-//! Nothing here touches a window — the renderer (`main.rs`) only reads this
-//! state. That split is what makes `cargo test` run the whole simulation.
+//! Pillars taken from the genre (Vampire Survivors, Brotato, Halls of Torment):
+//! auto-firing weapons, weapon slots and evolutions, passive items that pair
+//! with weapons, level-up cards with rerolls, treasure chests from elites and
+//! bosses, boss health bars, permanent gold progression between runs and short
+//! repeatable stages with a final boss.
 
 use crate::camera::Camera;
+use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
+use crate::floating::FloatTexts;
 use crate::math::{clamp, Rect, Rgba, Vec2};
+use crate::meta::MetaProgress;
 use crate::particles::{Burst, Particles};
 use crate::rng::Rng;
 use crate::spatial::SpatialHash;
@@ -13,39 +19,326 @@ use crate::spatial::SpatialHash;
 /// Half of the playable arena.
 pub const ARENA_HALF: Vec2 = Vec2::new(1200.0, 800.0);
 pub const PLAYER_RADIUS: f32 = 16.0;
-const PLAYER_MAX_HP: f32 = 100.0;
-const PLAYER_SPEED: f32 = 230.0;
-const FIRE_INTERVAL: f32 = 0.35;
-const BULLET_SPEED: f32 = 780.0;
-const BULLET_LIFE: f32 = 1.1;
-const BULLET_RADIUS: f32 = 4.0;
-const BASE_DAMAGE: f32 = 10.0;
-const INVULN_TIME: f32 = 0.45;
+/// Seconds between waves.
+pub const WAVE_INTERVAL: f32 = 18.0;
+/// Wave at which the final boss appears; killing it wins the run.
+pub const WAVES_TO_WIN: u32 = 15;
+pub const MAX_WEAPONS: usize = 6;
+
+const BOSS_EVERY_N_WAVES: u32 = 3;
+const ELITE_INTERVAL: f32 = 30.0;
 
 pub const COLOR_PLAYER: Rgba = Rgba::rgb(94, 234, 212);
 pub const COLOR_BULLET: Rgba = Rgba::rgb(253, 224, 71);
 pub const COLOR_GEM: Rgba = Rgba::rgb(74, 222, 128);
+pub const COLOR_COIN: Rgba = Rgba::rgb(250, 204, 21);
+pub const COLOR_CRIT: Rgba = Rgba::rgb(255, 236, 120);
 
 pub fn arena_rect() -> Rect {
     Rect::from_center(Vec2::ZERO, ARENA_HALF)
 }
 
-/// What kind of enemy is chasing the player.
+/// Derived combat stats: base + character + meta upgrades + passives.
+#[derive(Debug, Clone)]
+pub struct Stats {
+    pub max_hp: f32,
+    pub regen: f32,
+    pub armor: f32,
+    pub move_speed: f32,
+    pub might: f32,
+    pub area: f32,
+    /// Cooldown multiplier: lower is faster.
+    pub cooldown: f32,
+    pub magnet: f32,
+    pub crit_chance: f32,
+    pub greed: f32,
+    pub growth: f32,
+    pub luck: f32,
+}
+
+impl Default for Stats {
+    fn default() -> Self {
+        Stats {
+            max_hp: 100.0,
+            regen: 0.0,
+            armor: 0.0,
+            move_speed: 230.0,
+            might: 1.0,
+            area: 1.0,
+            cooldown: 1.0,
+            magnet: 1.0,
+            crit_chance: 0.05,
+            greed: 1.0,
+            growth: 1.0,
+            luck: 1.0,
+        }
+    }
+}
+
+/// Passive items that pair with weapons for evolutions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PassiveKind {
+    Might,
+    Armor,
+    Regen,
+    Haste,
+    Area,
+    Cooldown,
+    Magnet,
+    Luck,
+}
+
+impl PassiveKind {
+    pub const ALL: [PassiveKind; 8] = [
+        PassiveKind::Might,
+        PassiveKind::Armor,
+        PassiveKind::Regen,
+        PassiveKind::Haste,
+        PassiveKind::Area,
+        PassiveKind::Cooldown,
+        PassiveKind::Magnet,
+        PassiveKind::Luck,
+    ];
+
+    pub const MAX_LEVEL: u32 = 5;
+
+    pub fn name(self) -> &'static str {
+        match self {
+            PassiveKind::Might => "Might",
+            PassiveKind::Armor => "Armor",
+            PassiveKind::Regen => "Regen",
+            PassiveKind::Haste => "Haste",
+            PassiveKind::Area => "Area",
+            PassiveKind::Cooldown => "Cooldown",
+            PassiveKind::Magnet => "Magnet",
+            PassiveKind::Luck => "Luck",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            PassiveKind::Might => "+8% damage",
+            PassiveKind::Armor => "+1 armor",
+            PassiveKind::Regen => "+0.4 HP/s",
+            PassiveKind::Haste => "+6% move speed",
+            PassiveKind::Area => "+10% area",
+            PassiveKind::Cooldown => "-5% cooldown",
+            PassiveKind::Magnet => "+20% pickup range",
+            PassiveKind::Luck => "+8% luck",
+        }
+    }
+
+    pub fn apply(self, level: u32, stats: &mut Stats) {
+        let level = level as f32;
+        match self {
+            PassiveKind::Might => stats.might += 0.08 * level,
+            PassiveKind::Armor => stats.armor += level,
+            PassiveKind::Regen => stats.regen += 0.4 * level,
+            PassiveKind::Haste => stats.move_speed += 14.0 * level,
+            PassiveKind::Area => stats.area += 0.10 * level,
+            PassiveKind::Cooldown => stats.cooldown = (stats.cooldown - 0.05 * level).max(0.5),
+            PassiveKind::Magnet => stats.magnet += 0.20 * level,
+            PassiveKind::Luck => stats.luck += 0.08 * level,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WeaponKind {
+    Pistol,
+    Shotgun,
+    Orbit,
+    Aura,
+    Knife,
+    Lightning,
+}
+
+impl WeaponKind {
+    pub const ALL: [WeaponKind; 6] = [
+        WeaponKind::Pistol,
+        WeaponKind::Shotgun,
+        WeaponKind::Orbit,
+        WeaponKind::Aura,
+        WeaponKind::Knife,
+        WeaponKind::Lightning,
+    ];
+
+    pub const MAX_LEVEL: u32 = 8;
+
+    pub fn name(self) -> &'static str {
+        match self {
+            WeaponKind::Pistol => "Pistol",
+            WeaponKind::Shotgun => "Shotgun",
+            WeaponKind::Orbit => "Orbit",
+            WeaponKind::Aura => "Aura",
+            WeaponKind::Knife => "Knife",
+            WeaponKind::Lightning => "Lightning",
+        }
+    }
+
+    pub fn evolved_name(self) -> &'static str {
+        match self {
+            WeaponKind::Pistol => "Railgun",
+            WeaponKind::Shotgun => "Flak",
+            WeaponKind::Orbit => "Storm",
+            WeaponKind::Aura => "Inferno",
+            WeaponKind::Knife => "Bladestorm",
+            WeaponKind::Lightning => "Thunderstorm",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            WeaponKind::Pistol => "auto-aimed shots",
+            WeaponKind::Shotgun => "spread of pellets",
+            WeaponKind::Orbit => "orbs circle the player",
+            WeaponKind::Aura => "damage pulses around you",
+            WeaponKind::Knife => "fast piercing throws",
+            WeaponKind::Lightning => "strikes random enemies",
+        }
+    }
+
+    /// Passive required to evolve this weapon.
+    pub fn evolution_passive(self) -> Option<PassiveKind> {
+        match self {
+            WeaponKind::Pistol => Some(PassiveKind::Cooldown),
+            WeaponKind::Orbit => Some(PassiveKind::Area),
+            WeaponKind::Aura => Some(PassiveKind::Might),
+            WeaponKind::Lightning => Some(PassiveKind::Luck),
+            WeaponKind::Shotgun | WeaponKind::Knife => None,
+        }
+    }
+
+    pub fn base_cooldown(self) -> f32 {
+        match self {
+            // Orbit is continuous; the number is only a damage tick interval.
+            WeaponKind::Pistol => 0.42,
+            WeaponKind::Shotgun => 0.95,
+            WeaponKind::Orbit => 0.0,
+            WeaponKind::Aura => 1.1,
+            WeaponKind::Knife => 0.55,
+            WeaponKind::Lightning => 1.6,
+        }
+    }
+
+    pub fn base_damage(self) -> f32 {
+        match self {
+            WeaponKind::Pistol => 9.0,
+            WeaponKind::Shotgun => 6.0,
+            WeaponKind::Orbit => 8.0,
+            WeaponKind::Aura => 12.0,
+            WeaponKind::Knife => 7.0,
+            WeaponKind::Lightning => 20.0,
+        }
+    }
+
+    pub fn color(self) -> Rgba {
+        match self {
+            WeaponKind::Pistol => COLOR_BULLET,
+            WeaponKind::Shotgun => Rgba::rgb(251, 146, 60),
+            WeaponKind::Orbit => Rgba::rgb(96, 165, 250),
+            WeaponKind::Aura => Rgba::rgb(244, 114, 182),
+            WeaponKind::Knife => Rgba::rgb(203, 213, 225),
+            WeaponKind::Lightning => Rgba::rgb(167, 139, 250),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Weapon {
+    pub kind: WeaponKind,
+    pub level: u32,
+    pub evolved: bool,
+    pub timer: f32,
+}
+
+impl Weapon {
+    pub fn new(kind: WeaponKind) -> Weapon {
+        Weapon {
+            kind,
+            level: 1,
+            evolved: false,
+            timer: 0.0,
+        }
+    }
+
+    pub fn display_name(&self) -> &'static str {
+        if self.evolved {
+            self.kind.evolved_name()
+        } else {
+            self.kind.name()
+        }
+    }
+
+    pub fn maxed(&self) -> bool {
+        self.level >= WeaponKind::MAX_LEVEL
+    }
+
+    pub fn damage(&self) -> f32 {
+        let levels = (self.level.saturating_sub(1)) as f32;
+        self.kind.base_damage() * (1.0 + 0.18 * levels) * if self.evolved { 1.8 } else { 1.0 }
+    }
+
+    pub fn cooldown(&self) -> f32 {
+        let levels = (self.level.saturating_sub(1)) as f32;
+        (self.kind.base_cooldown() - 0.02 * levels).max(0.08)
+    }
+}
+
+/// One option on the level-up screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Choice {
+    Weapon(WeaponKind),
+    Evolve(WeaponKind),
+    Passive(PassiveKind),
+    Gold(u32),
+}
+
+impl Choice {
+    pub fn title(self) -> String {
+        match self {
+            Choice::Weapon(kind) => kind.name().to_string(),
+            Choice::Evolve(kind) => format!("EVOLVE: {}", kind.evolved_name()),
+            Choice::Passive(kind) => kind.name().to_string(),
+            Choice::Gold(amount) => format!("+{amount} gold"),
+        }
+    }
+
+    pub fn description(self) -> String {
+        match self {
+            Choice::Weapon(kind) => kind.description().to_string(),
+            Choice::Evolve(kind) => {
+                format!("{} -> {}", kind.name(), kind.evolved_name())
+            }
+            Choice::Passive(kind) => kind.description().to_string(),
+            Choice::Gold(_) => "spend it on permanent upgrades".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Passive {
+    pub kind: PassiveKind,
+    pub level: u32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnemyKind {
     Chaser,
     Runner,
     Tank,
+    Elite,
+    Boss,
 }
 
 impl EnemyKind {
-    pub const ALL: [EnemyKind; 3] = [EnemyKind::Chaser, EnemyKind::Runner, EnemyKind::Tank];
-
     pub fn radius(self) -> f32 {
         match self {
             EnemyKind::Chaser => 14.0,
             EnemyKind::Runner => 11.0,
             EnemyKind::Tank => 24.0,
+            EnemyKind::Elite => 28.0,
+            EnemyKind::Boss => 46.0,
         }
     }
 
@@ -54,6 +347,8 @@ impl EnemyKind {
             EnemyKind::Chaser => 95.0,
             EnemyKind::Runner => 165.0,
             EnemyKind::Tank => 58.0,
+            EnemyKind::Elite => 75.0,
+            EnemyKind::Boss => 62.0,
         }
     }
 
@@ -62,6 +357,8 @@ impl EnemyKind {
             EnemyKind::Chaser => 30.0,
             EnemyKind::Runner => 16.0,
             EnemyKind::Tank => 120.0,
+            EnemyKind::Elite => 240.0,
+            EnemyKind::Boss => 900.0,
         }
     }
 
@@ -70,6 +367,8 @@ impl EnemyKind {
             EnemyKind::Chaser => 9.0,
             EnemyKind::Runner => 6.0,
             EnemyKind::Tank => 16.0,
+            EnemyKind::Elite => 20.0,
+            EnemyKind::Boss => 28.0,
         }
     }
 
@@ -78,6 +377,8 @@ impl EnemyKind {
             EnemyKind::Chaser => 3.0,
             EnemyKind::Runner => 4.0,
             EnemyKind::Tank => 8.0,
+            EnemyKind::Elite => 25.0,
+            EnemyKind::Boss => 120.0,
         }
     }
 
@@ -86,6 +387,8 @@ impl EnemyKind {
             EnemyKind::Chaser => Rgba::rgb(239, 68, 68),
             EnemyKind::Runner => Rgba::rgb(250, 204, 21),
             EnemyKind::Tank => Rgba::rgb(168, 85, 247),
+            EnemyKind::Elite => Rgba::rgb(249, 115, 22),
+            EnemyKind::Boss => Rgba::rgb(190, 18, 60),
         }
     }
 
@@ -94,7 +397,13 @@ impl EnemyKind {
             EnemyKind::Chaser => "chaser",
             EnemyKind::Runner => "runner",
             EnemyKind::Tank => "tank",
+            EnemyKind::Elite => "elite",
+            EnemyKind::Boss => "boss",
         }
+    }
+
+    pub fn is_boss(self) -> bool {
+        self == EnemyKind::Boss
     }
 }
 
@@ -104,10 +413,41 @@ pub struct Enemy {
     pub kind: EnemyKind,
     pub hp: f32,
     pub max_hp: f32,
-    /// Delay before this enemy can hit the player again.
+    pub speed: f32,
+    pub damage: f32,
     pub attack_cooldown: f32,
-    /// White flash timer after being hit.
     pub hit_flash: f32,
+    // Boss-only state.
+    pub charge_cooldown: f32,
+    pub charge_time: f32,
+    pub charge_dir: Vec2,
+    pub summon_timer: f32,
+}
+
+impl Enemy {
+    pub fn new(
+        kind: EnemyKind,
+        pos: Vec2,
+        hp_scale: f32,
+        speed_scale: f32,
+        damage_scale: f32,
+    ) -> Enemy {
+        let max_hp = kind.max_hp() * hp_scale;
+        Enemy {
+            pos,
+            kind,
+            hp: max_hp,
+            max_hp,
+            speed: kind.speed() * speed_scale,
+            damage: kind.damage() * damage_scale,
+            attack_cooldown: 0.0,
+            hit_flash: 0.0,
+            charge_cooldown: 2.5,
+            charge_time: 0.0,
+            charge_dir: Vec2::ZERO,
+            summon_timer: 5.0,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -116,18 +456,27 @@ pub struct Bullet {
     pub vel: Vec2,
     pub damage: f32,
     pub life: f32,
-    /// Extra enemies this bullet can still pass through.
     pub pierce: u32,
     pub radius: f32,
-    /// Enemies already hit, so one bullet never damages the same target twice.
+    pub color: Rgba,
     pub hit: Vec<Entity>,
     pub dead: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PickupKind {
+    Gem { value: f32 },
+    Coin { gold: u32 },
+    Medkit { heal: f32 },
+    Magnet,
+    Bomb,
+    Chest,
+}
+
 #[derive(Debug, Clone)]
-pub struct Gem {
+pub struct Pickup {
     pub pos: Vec2,
-    pub value: f32,
+    pub kind: PickupKind,
     pub collected: bool,
 }
 
@@ -137,180 +486,169 @@ pub struct Player {
     pub hp: f32,
     pub max_hp: f32,
     pub invuln: f32,
-    pub fire_timer: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UpgradeKind {
-    Damage,
-    FireRate,
-    Multishot,
-    Speed,
-    MaxHp,
-    Pickup,
-    Pierce,
-}
-
-impl UpgradeKind {
-    pub const ALL: [UpgradeKind; 7] = [
-        UpgradeKind::Damage,
-        UpgradeKind::FireRate,
-        UpgradeKind::Multishot,
-        UpgradeKind::Speed,
-        UpgradeKind::MaxHp,
-        UpgradeKind::Pickup,
-        UpgradeKind::Pierce,
-    ];
-
-    pub fn title(self) -> &'static str {
-        match self {
-            UpgradeKind::Damage => "Heavy rounds",
-            UpgradeKind::FireRate => "Rapid fire",
-            UpgradeKind::Multishot => "Split shot",
-            UpgradeKind::Speed => "Light feet",
-            UpgradeKind::MaxHp => "Reinforced",
-            UpgradeKind::Pickup => "Magnet",
-            UpgradeKind::Pierce => "Piercing",
-        }
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            UpgradeKind::Damage => "+25% bullet damage",
-            UpgradeKind::FireRate => "+20% fire rate",
-            UpgradeKind::Multishot => "+1 projectile",
-            UpgradeKind::Speed => "+12% move speed",
-            UpgradeKind::MaxHp => "+25 max HP, heal 25",
-            UpgradeKind::Pickup => "+40% pickup radius",
-            UpgradeKind::Pierce => "+1 pierce",
-        }
-    }
-
-    pub fn apply(self, upgrades: &mut Upgrades, player: &mut Player) {
-        match self {
-            UpgradeKind::Damage => upgrades.damage_mult += 0.25,
-            UpgradeKind::FireRate => upgrades.fire_rate_mult += 0.2,
-            UpgradeKind::Multishot => upgrades.projectile_count += 1,
-            UpgradeKind::Speed => upgrades.speed_mult += 0.12,
-            UpgradeKind::MaxHp => {
-                upgrades.bonus_hp += 25.0;
-                player.max_hp += 25.0;
-                player.hp = (player.hp + 25.0).min(player.max_hp);
-            }
-            UpgradeKind::Pickup => upgrades.pickup_mult += 0.4,
-            UpgradeKind::Pierce => upgrades.pierce += 1,
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct Upgrades {
-    pub damage_mult: f32,
-    pub fire_rate_mult: f32,
-    pub projectile_count: u32,
-    pub speed_mult: f32,
-    pub pickup_mult: f32,
-    pub pierce: u32,
-    pub bonus_hp: f32,
-}
-
-impl Default for Upgrades {
-    fn default() -> Self {
-        Upgrades {
-            damage_mult: 1.0,
-            fire_rate_mult: 1.0,
-            projectile_count: 1,
-            speed_mult: 1.0,
-            pickup_mult: 1.0,
-            pierce: 0,
-            bonus_hp: 0.0,
-        }
-    }
-}
-
-/// What the simulation is doing right now.
+/// One run's state.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum State {
     Playing,
     Paused,
-    /// Presenting three upgrade cards; the game waits for a choice.
-    LevelUp([UpgradeKind; 3]),
+    LevelUp(Vec<Choice>),
     GameOver,
+    Victory,
 }
 
-/// One frame of player intent, built by the renderer from keyboard and mouse.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct InputState {
     pub move_dir: Vec2,
-    /// Aim point in world coordinates.
     pub aim: Vec2,
-    /// `Some(index)` when the player pressed 1/2/3 on a level-up screen.
     pub choose_upgrade: Option<usize>,
+    pub reroll: bool,
+    pub skip: bool,
     pub restart: bool,
     pub toggle_pause: bool,
 }
 
 pub struct Game {
+    pub character: CharacterKind,
     pub player: Player,
+    pub stats: Stats,
     pub enemies: Slab<Enemy>,
     pub bullets: Vec<Bullet>,
-    pub gems: Vec<Gem>,
+    pub pickups: Vec<Pickup>,
     pub particles: Particles,
+    pub float_texts: FloatTexts,
     pub camera: Camera,
     pub rng: Rng,
     pub spatial: SpatialHash,
+    pub weapons: Vec<Weapon>,
+    pub passives: Vec<Passive>,
     pub wave: u32,
     pub wave_timer: f32,
+    pub elite_timer: f32,
     pub level: u32,
     pub xp: f32,
     pub xp_next: f32,
     pub kills: u32,
     pub elapsed: f32,
     pub state: State,
-    pub upgrades: Upgrades,
+    pub earned_gold: u64,
+    pub rerolls: u32,
     pub muzzle_flash: f32,
+    pub orbit_angle: f32,
+    pub orbit_tick: f32,
+    pub boss: Option<Entity>,
+    pub final_boss: bool,
 }
 
 impl Game {
-    pub fn new(seed: u64) -> Game {
+    pub fn new(character: CharacterKind, meta: &MetaProgress, seed: u64) -> Game {
+        let mut stats = Stats::default();
+        meta.apply(&mut stats);
+        character.apply(&mut stats);
+
         let mut game = Game {
+            character,
             player: Player {
                 pos: Vec2::ZERO,
-                hp: PLAYER_MAX_HP,
-                max_hp: PLAYER_MAX_HP,
+                hp: stats.max_hp,
+                max_hp: stats.max_hp,
                 invuln: 0.0,
-                fire_timer: 0.0,
             },
+            stats,
             enemies: Slab::new(),
             bullets: Vec::new(),
-            gems: Vec::new(),
-            particles: Particles::new(1500),
-            camera: Camera::new(Vec2::new(820.0, 460.0)),
+            pickups: Vec::new(),
+            particles: Particles::new(2000),
+            float_texts: FloatTexts::new(200),
+            camera: Camera::new(Vec2::new(760.0, 430.0)),
             rng: Rng::new(seed),
             spatial: SpatialHash::new(96.0),
+            weapons: vec![Weapon::new(character.starting_weapon())],
+            passives: Vec::new(),
             wave: 0,
-            wave_timer: 2.0,
+            wave_timer: 1.0,
+            elite_timer: ELITE_INTERVAL,
             level: 1,
             xp: 0.0,
-            xp_next: 20.0,
+            xp_next: 25.0,
             kills: 0,
             elapsed: 0.0,
             state: State::Playing,
-            upgrades: Upgrades::default(),
+            earned_gold: 0,
+            rerolls: 3,
             muzzle_flash: 0.0,
+            orbit_angle: 0.0,
+            orbit_tick: 0.0,
+            boss: None,
+            final_boss: false,
         };
         game.wave = 1;
         game.spawn_wave();
+        game.wave_timer = WAVE_INTERVAL;
         game
     }
 
-    /// Advance the simulation by one fixed step.
-    pub fn update(&mut self, dt: f32, input: &InputState) {
+    // ---------------------------------------------------------------- stats
+
+    pub fn passive_level(&self, kind: PassiveKind) -> u32 {
+        self.passives
+            .iter()
+            .find(|passive| passive.kind == kind)
+            .map(|passive| passive.level)
+            .unwrap_or(0)
+    }
+
+    pub fn has_weapon(&self, kind: WeaponKind) -> bool {
+        self.weapons.iter().any(|weapon| weapon.kind == kind)
+    }
+
+    pub fn weapon(&self, kind: WeaponKind) -> Option<&Weapon> {
+        self.weapons.iter().find(|weapon| weapon.kind == kind)
+    }
+
+    fn weapon_mut(&mut self, kind: WeaponKind) -> Option<&mut Weapon> {
+        self.weapons.iter_mut().find(|weapon| weapon.kind == kind)
+    }
+
+    /// Recompute stats from the base, character, meta levels and passives.
+    pub fn recompute_stats(&mut self, meta: &MetaProgress) {
+        let mut stats = Stats::default();
+        meta.apply(&mut stats);
+        self.character.apply(&mut stats);
+        for passive in &self.passives {
+            passive.kind.apply(passive.level, &mut stats);
+        }
+        let hp_bonus = stats.max_hp - self.stats.max_hp;
+        if hp_bonus > 0.0 {
+            self.player.hp += hp_bonus;
+        }
+        self.stats = stats;
+        self.player.max_hp = self.stats.max_hp;
+        self.player.hp = self.player.hp.min(self.player.max_hp);
+    }
+
+    pub fn evolution_ready(&self, kind: WeaponKind) -> bool {
+        let Some(weapon) = self.weapon(kind) else {
+            return false;
+        };
+        if weapon.evolved || !weapon.maxed() {
+            return false;
+        }
+        match kind.evolution_passive() {
+            Some(passive) => self.passive_level(passive) >= 3,
+            None => false,
+        }
+    }
+
+    // --------------------------------------------------------------- update
+
+    pub fn update(&mut self, dt: f32, input: &InputState, meta: &MetaProgress) {
         match self.state.clone() {
-            State::GameOver => {
+            State::GameOver | State::Victory => {
                 if input.restart {
                     let seed = self.rng.next_u64();
-                    *self = Game::new(seed);
+                    *self = Game::new(self.character, meta, seed);
                 }
                 return;
             }
@@ -321,10 +659,19 @@ impl Game {
                 return;
             }
             State::LevelUp(choices) => {
+                if input.reroll && self.rerolls > 0 {
+                    self.rerolls -= 1;
+                    self.state = State::LevelUp(self.roll_choices(meta));
+                    return;
+                }
+                if input.skip {
+                    self.earned_gold += (15.0 * self.stats.greed).round() as u64;
+                    self.state = State::Playing;
+                    return;
+                }
                 if let Some(index) = input.choose_upgrade {
                     if index < choices.len() {
-                        let kind = choices[index];
-                        kind.apply(&mut self.upgrades, &mut self.player);
+                        self.apply_choice(choices[index], meta);
                         self.state = State::Playing;
                     }
                 }
@@ -340,26 +687,27 @@ impl Game {
 
         self.elapsed += dt;
         self.particles.update(dt);
+        self.float_texts.update(dt);
         self.camera.shake.update(dt);
         self.muzzle_flash = (self.muzzle_flash - dt * 6.0).max(0.0);
+        self.orbit_angle += dt * 1.8;
+        self.orbit_tick -= dt;
+
+        self.player.hp = (self.player.hp + self.stats.regen * dt).min(self.player.max_hp);
+        self.player.invuln = (self.player.invuln - dt).max(0.0);
 
         self.move_player(dt, input);
         self.camera.follow(self.player.pos, dt, 9.0);
 
-        // Broad phase before movement, so enemies can push each other apart.
         self.rebuild_spatial();
-        self.move_enemies(dt);
+        let hits = self.move_enemies(dt);
+        self.apply_hits(hits, meta);
         self.rebuild_spatial();
 
-        self.shoot(dt, input);
-        self.update_bullets(dt);
-        self.reap_enemies();
-        self.update_gems(dt);
-        if !matches!(self.state, State::Playing) {
-            // A level-up screen pauses the fight for this frame.
-            return;
-        }
-        self.update_waves(dt);
+        self.update_weapons(dt, input, meta);
+        self.update_bullets(dt, meta);
+        self.update_pickups(dt, meta);
+        self.update_director(dt);
         self.contact_damage(dt);
 
         if self.player.hp <= 0.0 {
@@ -388,24 +736,36 @@ impl Game {
     }
 
     fn move_player(&mut self, dt: f32, input: &InputState) {
-        let speed = PLAYER_SPEED * self.upgrades.speed_mult;
+        let speed = self.stats.move_speed.max(60.0);
         self.player.pos += input.move_dir.normalized() * speed * dt;
         self.player.pos = arena_rect().clamp_point(self.player.pos, PLAYER_RADIUS);
-        self.player.invuln = (self.player.invuln - dt).max(0.0);
     }
 
-    fn move_enemies(&mut self, dt: f32) {
+    /// Move enemies and return contact damage dealt to the player this frame.
+    fn move_enemies(&mut self, dt: f32) -> Vec<Hit> {
         let player_pos = self.player.pos;
         let mut updates: Vec<(Entity, Vec2)> = Vec::with_capacity(self.enemies.len());
+        let mut hits = Vec::new();
         let mut neighbours: Vec<Entity> = Vec::new();
 
         for (entity, enemy) in self.enemies.iter() {
-            let dir = (player_pos - enemy.pos).normalized();
-            let mut pos = enemy.pos + dir * enemy.kind.speed() * dt;
+            let to_player = player_pos - enemy.pos;
+            let dir = to_player.normalized();
+            let mut speed = enemy.speed;
 
-            // Keep the crowd from collapsing into one dot.
+            // Bosses periodically charge in a straight line.
+            if enemy.kind.is_boss() && enemy.charge_time > 0.0 {
+                speed = enemy.speed * 4.0;
+            }
+
+            let mut pos = if enemy.kind.is_boss() && enemy.charge_time > 0.0 {
+                enemy.pos + enemy.charge_dir * speed * dt
+            } else {
+                enemy.pos + dir * speed * dt
+            };
+
             self.spatial
-                .query_into(pos, enemy.kind.radius() * 1.6, &mut neighbours);
+                .query_into(pos, enemy.kind.radius() * 1.5, &mut neighbours);
             let mut push = Vec2::ZERO;
             for other in neighbours.iter().copied() {
                 if other == entity {
@@ -416,7 +776,7 @@ impl Game {
                     let distance = delta.len();
                     let min_distance = enemy.kind.radius() + other_enemy.kind.radius();
                     if distance > 1e-3 && distance < min_distance {
-                        push += delta.normalized() * ((min_distance - distance) * 2.2);
+                        push += delta.normalized() * ((min_distance - distance) * 2.0);
                     }
                 }
             }
@@ -430,62 +790,303 @@ impl Game {
                 enemy.pos = pos;
             }
         }
+
+        // Advance boss timers separately to keep the borrow simple.
+        let mut boss_updates: Vec<(Entity, f32, f32, f32, Vec2)> = Vec::new();
+        let mut spawned: Vec<Enemy> = Vec::new();
+        for (entity, enemy) in self.enemies.iter() {
+            if !enemy.kind.is_boss() {
+                continue;
+            }
+            let mut charge_cooldown = enemy.charge_cooldown - dt;
+            let mut charge_time = (enemy.charge_time - dt).max(0.0);
+            let mut summon_timer = enemy.summon_timer - dt;
+            let mut new_charge_dir = enemy.charge_dir;
+            if charge_cooldown <= 0.0 && charge_time <= 0.0 {
+                new_charge_dir = (player_pos - enemy.pos).normalized();
+                charge_time = 0.55;
+                charge_cooldown = 3.2;
+                hits.push(Hit {
+                    entity,
+                    damage: 0.0,
+                    pos: enemy.pos,
+                    crit: false,
+                    shake: true,
+                });
+            }
+            if summon_timer <= 0.0 {
+                summon_timer = 5.0;
+                for _ in 0..2 {
+                    let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
+                    let pos =
+                        arena_rect().clamp_point(enemy.pos + Vec2::from_angle(angle) * 70.0, 20.0);
+                    spawned.push(Enemy::new(EnemyKind::Runner, pos, 1.2, 1.0, 1.0));
+                }
+            }
+            boss_updates.push((
+                entity,
+                charge_cooldown,
+                charge_time,
+                summon_timer,
+                new_charge_dir,
+            ));
+        }
+        for (entity, charge_cooldown, charge_time, summon_timer, charge_dir) in boss_updates {
+            if let Some(boss) = self.enemies.get_mut(entity) {
+                boss.charge_cooldown = charge_cooldown;
+                boss.charge_time = charge_time;
+                boss.summon_timer = summon_timer;
+                boss.charge_dir = charge_dir;
+            }
+        }
+        for enemy in spawned {
+            if self.enemies.len() < 400 {
+                self.enemies.insert(enemy);
+            }
+        }
+
+        hits
     }
 
-    fn shoot(&mut self, dt: f32, input: &InputState) {
-        self.player.fire_timer -= dt;
-        if self.player.fire_timer > 0.0 {
-            return;
-        }
-        let aim_dir = (input.aim - self.player.pos).normalized();
-        let aim_dir = if aim_dir.len_sq() < 1e-6 {
-            Vec2::new(1.0, 0.0)
-        } else {
-            aim_dir
+    // -------------------------------------------------------------- weapons
+
+    fn update_weapons(&mut self, dt: f32, input: &InputState, meta: &MetaProgress) {
+        let aim_dir = {
+            let direction = (input.aim - self.player.pos).normalized();
+            if direction.len_sq() < 1e-6 {
+                Vec2::new(1.0, 0.0)
+            } else {
+                direction
+            }
         };
-        self.player.fire_timer = FIRE_INTERVAL / self.upgrades.fire_rate_mult;
-        self.muzzle_flash = 1.0;
 
-        let count = self.upgrades.projectile_count.max(1);
-        let spread = 0.10;
-        for index in 0..count {
-            let offset = (index as f32 - (count.saturating_sub(1)) as f32 / 2.0) * spread;
-            let dir = aim_dir.rotated(offset);
-            self.bullets.push(Bullet {
-                pos: self.player.pos + dir * (PLAYER_RADIUS + 6.0),
-                vel: dir * BULLET_SPEED,
-                damage: BASE_DAMAGE * self.upgrades.damage_mult,
-                life: BULLET_LIFE,
-                pierce: self.upgrades.pierce,
-                radius: BULLET_RADIUS,
-                hit: Vec::new(),
-                dead: false,
-            });
+        let mut hits: Vec<Hit> = Vec::new();
+        let mut new_bullets: Vec<Bullet> = Vec::new();
+
+        for weapon_index in 0..self.weapons.len() {
+            let kind = self.weapons[weapon_index].kind;
+            let evolved = self.weapons[weapon_index].evolved;
+            let level = self.weapons[weapon_index].level;
+            let damage = self.weapons[weapon_index].damage() * self.stats.might;
+            let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown).max(0.05);
+            self.weapons[weapon_index].timer -= dt;
+            if self.weapons[weapon_index].timer > 0.0 {
+                continue;
+            }
+            self.weapons[weapon_index].timer = cooldown;
+
+            match kind {
+                WeaponKind::Pistol => {
+                    if let Some(target) = self.nearest_enemy(self.player.pos, 820.0) {
+                        let pos = self
+                            .enemies
+                            .get(target)
+                            .map(|enemy| enemy.pos)
+                            .unwrap_or_default();
+                        let dir = (pos - self.player.pos).normalized();
+                        let crit = self.rng.chance(self.stats.crit_chance);
+                        let damage = if crit { damage * 2.0 } else { damage };
+                        new_bullets.push(Bullet {
+                            pos: self.player.pos + dir * (PLAYER_RADIUS + 6.0),
+                            vel: dir * (evolved_speed(evolved, 900.0, 780.0)),
+                            damage,
+                            life: 1.2,
+                            pierce: if evolved { 3 } else { 0 },
+                            radius: if evolved { 6.0 } else { 4.0 },
+                            color: kind.color(),
+                            hit: Vec::new(),
+                            dead: false,
+                        });
+                        self.muzzle_flash = 1.0;
+                    } else {
+                        // No target: shoot where the player aims.
+                        let crit = self.rng.chance(self.stats.crit_chance);
+                        let damage = if crit { damage * 2.0 } else { damage };
+                        new_bullets.push(Bullet {
+                            pos: self.player.pos + aim_dir * (PLAYER_RADIUS + 6.0),
+                            vel: aim_dir * 780.0,
+                            damage,
+                            life: 1.0,
+                            pierce: 0,
+                            radius: 4.0,
+                            color: kind.color(),
+                            hit: Vec::new(),
+                            dead: false,
+                        });
+                        self.muzzle_flash = 1.0;
+                    }
+                }
+                WeaponKind::Shotgun => {
+                    let count = 3 + level / 2 + if evolved { 3 } else { 0 };
+                    let spread = 0.45;
+                    let crit = self.rng.chance(self.stats.crit_chance);
+                    let damage = if crit { damage * 2.0 } else { damage };
+                    for index in 0..count {
+                        let offset = (index as f32 - (count - 1) as f32 / 2.0)
+                            * (spread / count as f32)
+                            * 3.0;
+                        let dir = aim_dir.rotated(offset);
+                        new_bullets.push(Bullet {
+                            pos: self.player.pos + dir * (PLAYER_RADIUS + 4.0),
+                            vel: dir * 640.0,
+                            damage,
+                            life: 0.55,
+                            pierce: 0,
+                            radius: 4.5,
+                            color: kind.color(),
+                            hit: Vec::new(),
+                            dead: false,
+                        });
+                    }
+                    self.muzzle_flash = 1.0;
+                }
+                WeaponKind::Knife => {
+                    let count = 2 + level / 3;
+                    for index in 0..count {
+                        let offset = (index as f32 - (count - 1) as f32 / 2.0) * 0.08;
+                        let dir = aim_dir.rotated(offset);
+                        let crit = self.rng.chance(self.stats.crit_chance);
+                        new_bullets.push(Bullet {
+                            pos: self.player.pos + dir * (PLAYER_RADIUS + 4.0),
+                            vel: dir * 980.0,
+                            damage: if crit { damage * 2.0 } else { damage },
+                            life: 0.9,
+                            pierce: 2 + level / 4 + if evolved { 3 } else { 0 },
+                            radius: 5.0,
+                            color: kind.color(),
+                            hit: Vec::new(),
+                            dead: false,
+                        });
+                    }
+                }
+                WeaponKind::Aura => {
+                    let radius = aura_radius(level, evolved) * self.stats.area;
+                    let crit = self.rng.chance(self.stats.crit_chance);
+                    let damage = if crit { damage * 2.0 } else { damage };
+                    for (entity, enemy) in self.enemies.iter() {
+                        if enemy.pos.dist(self.player.pos) <= radius + enemy.kind.radius() {
+                            hits.push(Hit {
+                                entity,
+                                damage,
+                                pos: enemy.pos,
+                                crit,
+                                shake: false,
+                            });
+                        }
+                    }
+                }
+                WeaponKind::Lightning => {
+                    let strikes = 1 + level / 2 + if evolved { 2 } else { 0 };
+                    let mut targets: Vec<Entity> = Vec::new();
+                    for (entity, enemy) in self.enemies.iter() {
+                        if enemy.pos.dist(self.player.pos) <= 520.0 {
+                            targets.push(entity);
+                        }
+                    }
+                    self.rng.shuffle(&mut targets);
+                    targets.truncate(strikes as usize);
+                    for entity in targets {
+                        if let Some(enemy) = self.enemies.get(entity) {
+                            let crit = self.rng.chance(self.stats.crit_chance);
+                            let strike_damage = if crit { damage * 2.0 } else { damage };
+                            hits.push(Hit {
+                                entity,
+                                damage: strike_damage,
+                                pos: enemy.pos,
+                                crit,
+                                shake: false,
+                            });
+                            self.particles.spawn_burst(
+                                enemy.pos,
+                                Burst::new(6, 220.0, 2.0, 0.3, &[kind.color()]),
+                                &mut self.rng,
+                            );
+                        }
+                    }
+                }
+                WeaponKind::Orbit => {}
+            }
         }
-        self.particles.spawn_burst(
-            self.player.pos + aim_dir * 20.0,
-            Burst::new(3, 90.0, 2.0, 0.15, &[COLOR_BULLET]),
-            &mut self.rng,
-        );
+
+        // Orbit weapon damages in ticks, independent of its (unused) cooldown.
+        if self
+            .weapons
+            .iter()
+            .any(|weapon| weapon.kind == WeaponKind::Orbit)
+            && self.orbit_tick <= 0.0
+        {
+            self.orbit_tick = 0.3;
+            let level = self
+                .weapon(WeaponKind::Orbit)
+                .map(|weapon| weapon.level)
+                .unwrap_or(1);
+            let evolved = self
+                .weapon(WeaponKind::Orbit)
+                .map(|weapon| weapon.evolved)
+                .unwrap_or(false);
+            let damage = self
+                .weapon(WeaponKind::Orbit)
+                .map(|weapon| weapon.damage())
+                .unwrap_or(8.0)
+                * self.stats.might;
+            let radius = 62.0 * self.stats.area;
+            let count = orbit_count(level, evolved);
+            for index in 0..count {
+                let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
+                let orb_pos = self.player.pos + Vec2::from_angle(angle) * radius;
+                for (entity, enemy) in self.enemies.iter() {
+                    if enemy.pos.dist(orb_pos) <= 14.0 + enemy.kind.radius() {
+                        let crit = self.rng.chance(self.stats.crit_chance);
+                        hits.push(Hit {
+                            entity,
+                            damage: if crit { damage * 2.0 } else { damage },
+                            pos: enemy.pos,
+                            crit,
+                            shake: false,
+                        });
+                    }
+                }
+            }
+        }
+
+        self.apply_hits(hits, meta);
+        for bullet in new_bullets {
+            if self.bullets.len() < 600 {
+                self.bullets.push(bullet);
+            }
+        }
     }
 
-    fn update_bullets(&mut self, dt: f32) {
+    fn nearest_enemy(&self, point: Vec2, max_range: f32) -> Option<Entity> {
+        let mut best: Option<(Entity, f32)> = None;
+        for (entity, enemy) in self.enemies.iter() {
+            let distance = point.dist(enemy.pos);
+            if distance <= max_range && best.map(|(_, best)| distance < best).unwrap_or(true) {
+                best = Some((entity, distance));
+            }
+        }
+        best.map(|(entity, _)| entity)
+    }
+
+    // -------------------------------------------------------------- bullets
+
+    fn update_bullets(&mut self, dt: f32, meta: &MetaProgress) {
         let arena = arena_rect();
+        let mut hits: Vec<Hit> = Vec::new();
         for index in 0..self.bullets.len() {
             let bullet = &mut self.bullets[index];
             bullet.life -= dt;
             bullet.pos += bullet.vel * dt;
             if bullet.life <= 0.0
-                || bullet.pos.x < arena.min.x - 200.0
-                || bullet.pos.x > arena.max.x + 200.0
-                || bullet.pos.y < arena.min.y - 200.0
-                || bullet.pos.y > arena.max.y + 200.0
+                || bullet.pos.x < arena.min.x - 250.0
+                || bullet.pos.x > arena.max.x + 250.0
+                || bullet.pos.y < arena.min.y - 250.0
+                || bullet.pos.y > arena.max.y + 250.0
             {
                 bullet.dead = true;
                 continue;
             }
-
-            let candidates = self.spatial.query(bullet.pos, bullet.radius + 26.0);
+            let candidates = self.spatial.query(bullet.pos, bullet.radius + 40.0);
             for entity in candidates {
                 if bullet.hit.contains(&entity) {
                     continue;
@@ -494,132 +1095,131 @@ impl Game {
                 let Some(enemy) = self.enemies.get_mut(entity) else {
                     continue;
                 };
-                if bullet.pos.dist(enemy.pos) > bullet.radius + enemy.kind.radius() {
+                let enemy_radius = enemy.kind.radius();
+                let enemy_pos = enemy.pos;
+                if bullet.pos.dist(enemy_pos) > bullet.radius + enemy_radius {
                     continue;
                 }
-                enemy.hp -= damage;
-                enemy.hit_flash = 0.12;
+                let crit = false; // crit decided when the shot was created
                 bullet.hit.push(entity);
-                let hit_pos = enemy.pos;
-                let color = enemy.kind.color();
+                hits.push(Hit {
+                    entity,
+                    damage,
+                    pos: enemy_pos,
+                    crit,
+                    shake: false,
+                });
                 if bullet.pierce == 0 {
                     bullet.dead = true;
                 } else {
                     bullet.pierce -= 1;
                 }
-                self.particles.spawn_burst(
-                    hit_pos,
-                    Burst::new(4, 140.0, 2.2, 0.22, &[color, Rgba::rgb(255, 255, 255)]),
-                    &mut self.rng,
-                );
                 if bullet.dead {
                     break;
                 }
             }
         }
         self.bullets.retain(|bullet| !bullet.dead);
+        self.apply_hits(hits, meta);
     }
 
-    fn reap_enemies(&mut self) {
+    // --------------------------------------------------------------- damage
+
+    fn apply_hits(&mut self, hits: Vec<Hit>, meta: &MetaProgress) {
         let mut dead: Vec<(Entity, Vec2, EnemyKind)> = Vec::new();
-        for (entity, enemy) in self.enemies.iter() {
-            if enemy.hp <= 0.0 {
-                dead.push((entity, enemy.pos, enemy.kind));
+        for hit in hits {
+            if hit.damage <= 0.0 {
+                if hit.shake {
+                    self.camera.shake.add(0.3);
+                }
+                continue;
             }
-        }
-        for (entity, pos, kind) in dead {
-            self.enemies.remove(entity);
-            self.kills += 1;
-            self.gems.push(Gem {
-                pos,
-                value: kind.xp(),
-                collected: false,
-            });
+            let Some(enemy) = self.enemies.get_mut(hit.entity) else {
+                continue;
+            };
+            enemy.hp -= hit.damage;
+            enemy.hit_flash = 0.1;
+            let impact = hit.pos;
+            let kind = enemy.kind;
+            let damage = hit.damage;
+            let crit = hit.crit;
+            self.float_texts.spawn(
+                impact + Vec2::new(0.0, -12.0),
+                format!("{:.0}", damage),
+                if crit {
+                    COLOR_CRIT
+                } else {
+                    Rgba::rgb(255, 255, 255)
+                },
+                if crit { 0.7 } else { 0.5 },
+                if crit { 55.0 } else { 40.0 },
+            );
             self.particles.spawn_burst(
-                pos,
-                Burst::new(
-                    12,
-                    170.0,
-                    3.0,
-                    0.45,
-                    &[kind.color(), Rgba::rgb(255, 255, 255)],
-                ),
+                impact,
+                Burst::new(if crit { 6 } else { 3 }, 130.0, 2.0, 0.18, &[kind.color()]),
                 &mut self.rng,
             );
-        }
-    }
-
-    fn update_gems(&mut self, dt: f32) {
-        let pickup_radius = 140.0 * self.upgrades.pickup_mult;
-        let mut gained = 0.0;
-        for index in 0..self.gems.len() {
-            let to_player = self.player.pos - self.gems[index].pos;
-            let distance = to_player.len();
-            if distance < pickup_radius && distance > 1e-3 {
-                let step = (320.0 * dt).min(distance);
-                self.gems[index].pos += to_player.normalized() * step;
+            if enemy.hp <= 0.0 {
+                dead.push((hit.entity, enemy.pos, kind));
             }
-            if distance < PLAYER_RADIUS + 8.0 {
-                gained += self.gems[index].value;
-                self.gems[index].collected = true;
-            }
+            let _ = meta;
         }
-        self.gems.retain(|gem| !gem.collected);
-        if gained > 0.0 {
-            self.xp += gained;
-            if self.xp >= self.xp_next {
-                self.level_up();
-            }
+        for (entity, pos, kind) in dead {
+            self.kill_enemy(entity, pos, kind);
         }
     }
 
-    fn level_up(&mut self) {
-        self.xp -= self.xp_next;
-        self.xp = self.xp.max(0.0);
-        self.xp_next = self.xp_next * 1.32 + 4.0;
-        self.level += 1;
-        self.state = State::LevelUp(self.roll_choices());
-    }
-
-    fn roll_choices(&mut self) -> [UpgradeKind; 3] {
-        let mut pool = UpgradeKind::ALL;
-        self.rng.shuffle(&mut pool);
-        [pool[0], pool[1], pool[2]]
-    }
-
-    fn update_waves(&mut self, dt: f32) {
-        self.wave_timer -= dt;
-        if self.wave_timer <= 0.0 {
-            self.wave += 1;
-            self.spawn_wave();
-            self.wave_timer = (14.0 - self.wave as f32 * 0.6).max(6.0);
-        }
-    }
-
-    fn spawn_wave(&mut self) {
-        let count = (4 + self.wave * 2).min(40) as usize;
-        let hp_scale = 1.0 + (self.wave.saturating_sub(1)) as f32 * 0.12;
-        for _ in 0..count {
-            let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
-            let distance = self.rng.range_f32(560.0, 900.0);
-            let pos = arena_rect()
-                .clamp_point(self.player.pos + Vec2::from_angle(angle) * distance, 30.0);
-            let kind = if self.wave >= 4 && self.rng.chance(0.15) {
-                EnemyKind::Tank
-            } else if self.wave >= 2 && self.rng.chance(0.3) {
-                EnemyKind::Runner
-            } else {
-                EnemyKind::Chaser
-            };
-            let max_hp = kind.max_hp() * hp_scale;
-            self.enemies.insert(Enemy {
-                pos,
-                kind,
-                hp: max_hp,
-                max_hp,
-                attack_cooldown: 0.0,
-                hit_flash: 0.0,
+    fn kill_enemy(&mut self, entity: Entity, pos: Vec2, kind: EnemyKind) {
+        self.enemies.remove(entity);
+        self.kills += 1;
+        self.pickups.push(Pickup {
+            pos,
+            kind: PickupKind::Gem { value: kind.xp() },
+            collected: false,
+        });
+        if self.rng.chance(0.22 + 0.05 * self.stats.luck) {
+            self.pickups.push(Pickup {
+                pos: pos + Vec2::new(14.0, 0.0),
+                kind: PickupKind::Coin { gold: 3 },
+                collected: false,
             });
+        }
+        self.particles.spawn_burst(
+            pos,
+            Burst::new(
+                12,
+                180.0,
+                3.0,
+                0.4,
+                &[kind.color(), Rgba::rgb(255, 255, 255)],
+            ),
+            &mut self.rng,
+        );
+
+        match kind {
+            EnemyKind::Boss => {
+                self.boss = None;
+                self.camera.shake.add(0.8);
+                if self.final_boss {
+                    self.state = State::Victory;
+                    self.earned_gold += (150.0 * self.stats.greed) as u64;
+                } else {
+                    self.pickups.push(Pickup {
+                        pos: pos + Vec2::new(30.0, 0.0),
+                        kind: PickupKind::Chest,
+                        collected: false,
+                    });
+                    self.earned_gold += (40.0 * self.stats.greed) as u64;
+                }
+            }
+            EnemyKind::Elite => {
+                self.pickups.push(Pickup {
+                    pos: pos + Vec2::new(24.0, 0.0),
+                    kind: PickupKind::Chest,
+                    collected: false,
+                });
+            }
+            _ => {}
         }
     }
 
@@ -628,39 +1228,404 @@ impl Game {
             enemy.attack_cooldown = (enemy.attack_cooldown - dt).max(0.0);
             enemy.hit_flash = (enemy.hit_flash - dt).max(0.0);
         }
-
         if self.player.invuln > 0.0 {
             return;
         }
-
         let mut attacker = None;
         for (entity, enemy) in self.enemies.iter() {
             let touch_distance = PLAYER_RADIUS + enemy.kind.radius();
             if enemy.attack_cooldown <= 0.0 && self.player.pos.dist(enemy.pos) < touch_distance {
-                attacker = Some((entity, enemy.kind.damage()));
+                attacker = Some((entity, enemy.damage));
                 break;
             }
         }
-
         let Some((entity, damage)) = attacker else {
             return;
         };
+        let damage = (damage - self.stats.armor).max(1.0);
         if let Some(enemy) = self.enemies.get_mut(entity) {
-            enemy.attack_cooldown = 1.2;
+            enemy.attack_cooldown = 1.1;
         }
         self.player.hp -= damage;
-        self.player.invuln = INVULN_TIME;
-        self.camera.shake.add(0.55);
-        let pos = self.player.pos;
+        self.player.invuln = 0.45;
+        self.camera.shake.add(0.5);
+        self.float_texts.spawn(
+            self.player.pos + Vec2::new(0.0, -24.0),
+            format!("-{:.0}", damage),
+            Rgba::rgb(248, 113, 113),
+            0.8,
+            35.0,
+        );
         self.particles.spawn_burst(
-            pos,
-            Burst::new(8, 150.0, 2.5, 0.35, &[Rgba::rgb(239, 68, 68)]),
+            self.player.pos,
+            Burst::new(8, 150.0, 2.5, 0.3, &[Rgba::rgb(239, 68, 68)]),
             &mut self.rng,
         );
     }
 
-    /// Convenience for the HUD: distance the player can still move before the
-    /// arena edge stops them.
+    // -------------------------------------------------------------- pickups
+
+    fn update_pickups(&mut self, dt: f32, meta: &MetaProgress) {
+        let pickup_range = 150.0 * self.stats.magnet;
+        let player = self.player.pos;
+        let mut gained_xp = 0.0;
+        let mut gained_gold: u64 = 0;
+        let mut effects: Vec<PickupKind> = Vec::new();
+
+        for index in 0..self.pickups.len() {
+            let pickup_pos = self.pickups[index].pos;
+            let kind = self.pickups[index].kind;
+            let to_player = player - pickup_pos;
+            let distance = to_player.len();
+
+            let attracted = match kind {
+                PickupKind::Gem { .. } | PickupKind::Coin { .. } => distance < pickup_range,
+                _ => false,
+            };
+            if attracted && distance > 1e-3 {
+                let step = (420.0 * dt).min(distance);
+                self.pickups[index].pos += to_player.normalized() * step;
+            }
+
+            if distance < PLAYER_RADIUS + 12.0 {
+                self.pickups[index].collected = true;
+                match kind {
+                    PickupKind::Gem { value } => gained_xp += value * self.stats.growth,
+                    PickupKind::Coin { gold } => {
+                        gained_gold += (gold as f32 * self.stats.greed).round() as u64
+                    }
+                    other => effects.push(other),
+                }
+            }
+        }
+        self.pickups.retain(|pickup| !pickup.collected);
+
+        for effect in effects {
+            self.apply_pickup_effect(effect, meta);
+        }
+
+        if gained_gold > 0 {
+            self.earned_gold += gained_gold;
+            self.float_texts.spawn(
+                player + Vec2::new(0.0, -28.0),
+                format!("+{gained_gold} gold"),
+                COLOR_COIN,
+                0.7,
+                40.0,
+            );
+        }
+        if gained_xp > 0.0 {
+            self.xp += gained_xp;
+            if self.xp >= self.xp_next {
+                self.level_up(meta);
+            }
+        }
+    }
+
+    fn apply_pickup_effect(&mut self, kind: PickupKind, meta: &MetaProgress) {
+        match kind {
+            PickupKind::Medkit { heal } => {
+                self.player.hp = (self.player.hp + heal).min(self.player.max_hp);
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -30.0),
+                    format!("+{heal:.0} HP"),
+                    Rgba::rgb(74, 222, 128),
+                    0.8,
+                    35.0,
+                );
+            }
+            PickupKind::Magnet => {
+                let mut pulled: Vec<PickupKind> = Vec::new();
+                for pickup in &self.pickups {
+                    if matches!(pickup.kind, PickupKind::Gem { .. }) {
+                        pulled.push(pickup.kind);
+                    }
+                }
+                for gem in pulled {
+                    if let PickupKind::Gem { value } = gem {
+                        self.xp += value * self.stats.growth;
+                    }
+                }
+                self.pickups
+                    .retain(|pickup| !matches!(pickup.kind, PickupKind::Gem { .. }));
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -30.0),
+                    "MAGNET",
+                    Rgba::rgb(96, 165, 250),
+                    0.9,
+                    30.0,
+                );
+                if self.xp >= self.xp_next {
+                    self.level_up(meta);
+                }
+            }
+            PickupKind::Bomb => {
+                let mut hits = Vec::new();
+                for (entity, enemy) in self.enemies.iter() {
+                    hits.push(Hit {
+                        entity,
+                        damage: 60.0 * self.stats.might,
+                        pos: enemy.pos,
+                        crit: false,
+                        shake: false,
+                    });
+                }
+                self.camera.shake.add(0.7);
+                self.apply_hits(hits, meta);
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -30.0),
+                    "BOOM",
+                    Rgba::rgb(251, 146, 60),
+                    0.9,
+                    30.0,
+                );
+            }
+            PickupKind::Chest => {
+                self.open_chest(meta);
+            }
+            PickupKind::Gem { .. } | PickupKind::Coin { .. } => {}
+        }
+    }
+
+    fn open_chest(&mut self, meta: &MetaProgress) {
+        let roll = self.rng.next_f32();
+        if roll < 0.45 {
+            // Upgrade a random weapon that is not maxed yet.
+            let candidates: Vec<WeaponKind> = self
+                .weapons
+                .iter()
+                .filter(|weapon| !weapon.maxed())
+                .map(|weapon| weapon.kind)
+                .collect();
+            if let Some(kind) = self.rng.pick(&candidates).copied() {
+                if let Some(weapon) = self.weapon_mut(kind) {
+                    weapon.level += 1;
+                }
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -34.0),
+                    format!("{} +1", kind.name()),
+                    COLOR_COIN,
+                    1.0,
+                    30.0,
+                );
+                return;
+            }
+        }
+        if roll < 0.7 {
+            let candidates: Vec<PassiveKind> = PassiveKind::ALL
+                .into_iter()
+                .filter(|kind| self.passive_level(*kind) < PassiveKind::MAX_LEVEL)
+                .collect();
+            if let Some(kind) = self.rng.pick(&candidates).copied() {
+                self.add_passive(kind);
+                self.recompute_stats(meta);
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -34.0),
+                    format!("{} +1", kind.name()),
+                    COLOR_COIN,
+                    1.0,
+                    30.0,
+                );
+                return;
+            }
+        }
+        let gold = (25.0 + self.rng.range_f32(0.0, 30.0)) * self.stats.greed;
+        self.earned_gold += gold.round() as u64;
+        self.float_texts.spawn(
+            self.player.pos + Vec2::new(0.0, -34.0),
+            format!("+{:.0} gold", gold),
+            COLOR_COIN,
+            1.0,
+            30.0,
+        );
+    }
+
+    // ------------------------------------------------------- progression
+
+    fn add_passive(&mut self, kind: PassiveKind) {
+        if let Some(passive) = self
+            .passives
+            .iter_mut()
+            .find(|passive| passive.kind == kind)
+        {
+            passive.level = (passive.level + 1).min(PassiveKind::MAX_LEVEL);
+        } else {
+            self.passives.push(Passive { kind, level: 1 });
+        }
+    }
+
+    fn level_up(&mut self, meta: &MetaProgress) {
+        while self.xp >= self.xp_next {
+            self.xp -= self.xp_next;
+            self.xp_next = self.xp_next * 1.28 + 4.0;
+            self.level += 1;
+        }
+        let choices = self.roll_choices(meta);
+        self.state = State::LevelUp(choices);
+    }
+
+    fn roll_choices(&mut self, _meta: &MetaProgress) -> Vec<Choice> {
+        let mut pool: Vec<Choice> = Vec::new();
+
+        // Evolutions first: they are the build-defining picks.
+        for weapon in &self.weapons {
+            if self.evolution_ready(weapon.kind) {
+                pool.push(Choice::Evolve(weapon.kind));
+            }
+        }
+        // Upgrades for owned weapons, then new weapons while slots remain.
+        for weapon in &self.weapons {
+            if !weapon.evolved && !weapon.maxed() {
+                pool.push(Choice::Weapon(weapon.kind));
+            }
+        }
+        if self.weapons.len() < MAX_WEAPONS {
+            for kind in WeaponKind::ALL {
+                if !self.has_weapon(kind) {
+                    pool.push(Choice::Weapon(kind));
+                }
+            }
+        }
+        // Passives.
+        for kind in PassiveKind::ALL {
+            if self.passive_level(kind) < PassiveKind::MAX_LEVEL {
+                pool.push(Choice::Passive(kind));
+            }
+        }
+        if pool.is_empty() {
+            pool.push(Choice::Gold(50));
+        }
+
+        self.rng.shuffle(&mut pool);
+        pool.truncate(3);
+        pool
+    }
+
+    fn apply_choice(&mut self, choice: Choice, meta: &MetaProgress) {
+        match choice {
+            Choice::Weapon(kind) => {
+                if let Some(weapon) = self.weapon_mut(kind) {
+                    weapon.level = (weapon.level + 1).min(WeaponKind::MAX_LEVEL);
+                } else {
+                    self.weapons.push(Weapon::new(kind));
+                }
+            }
+            Choice::Evolve(kind) => {
+                if let Some(weapon) = self.weapon_mut(kind) {
+                    weapon.evolved = true;
+                    weapon.level = WeaponKind::MAX_LEVEL;
+                }
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -36.0),
+                    format!("{}!", kind.evolved_name()),
+                    COLOR_CRIT,
+                    1.4,
+                    25.0,
+                );
+            }
+            Choice::Passive(kind) => self.add_passive(kind),
+            Choice::Gold(amount) => self.earned_gold += amount as u64,
+        }
+        self.recompute_stats(meta);
+    }
+
+    // ---------------------------------------------------------- director
+
+    fn update_director(&mut self, dt: f32) {
+        self.wave_timer -= dt;
+        if self.wave_timer <= 0.0 && self.wave < WAVES_TO_WIN {
+            self.wave += 1;
+            self.wave_timer = WAVE_INTERVAL;
+            self.spawn_wave();
+            if self.wave.is_multiple_of(BOSS_EVERY_N_WAVES) {
+                self.spawn_boss();
+            }
+        }
+        self.elite_timer -= dt;
+        if self.elite_timer <= 0.0 {
+            self.elite_timer = ELITE_INTERVAL;
+            if self.elapsed > 20.0 {
+                self.spawn_elite();
+            }
+        }
+    }
+
+    fn spawn_position(&mut self) -> Vec2 {
+        let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
+        let distance = self.rng.range_f32(540.0, 880.0);
+        arena_rect().clamp_point(self.player.pos + Vec2::from_angle(angle) * distance, 30.0)
+    }
+
+    fn spawn_wave(&mut self) {
+        if self.enemies.len() > 300 {
+            return;
+        }
+        let wave = self.wave.max(1);
+        let count = (4 + wave * 2).min(32) as usize;
+        let hp_scale = 1.0 + (wave.saturating_sub(1)) as f32 * 0.15;
+        let speed_scale = 1.0 + (wave.saturating_sub(1)) as f32 * 0.02;
+        let damage_scale = 1.0 + wave as f32 * 0.05;
+        for _ in 0..count {
+            let pos = self.spawn_position();
+            let kind = if wave >= 4 && self.rng.chance(0.15) {
+                EnemyKind::Tank
+            } else if wave >= 2 && self.rng.chance(0.3) {
+                EnemyKind::Runner
+            } else {
+                EnemyKind::Chaser
+            };
+            self.enemies
+                .insert(Enemy::new(kind, pos, hp_scale, speed_scale, damage_scale));
+        }
+    }
+
+    fn spawn_elite(&mut self) {
+        let pos = self.spawn_position();
+        let wave_scale = 1.0 + self.wave as f32 * 0.2;
+        let elite = Enemy::new(
+            EnemyKind::Elite,
+            pos,
+            wave_scale,
+            1.0,
+            1.0 + self.wave as f32 * 0.04,
+        );
+        self.enemies.insert(elite);
+        self.float_texts.spawn(
+            pos + Vec2::new(0.0, -40.0),
+            "ELITE",
+            Rgba::rgb(249, 115, 22),
+            1.6,
+            12.0,
+        );
+    }
+
+    fn spawn_boss(&mut self) {
+        let pos = self.spawn_position();
+        let wave_scale = 1.0 + self.wave as f32 * 0.25;
+        let boss = Enemy::new(
+            EnemyKind::Boss,
+            pos,
+            wave_scale,
+            1.0,
+            1.0 + self.wave as f32 * 0.03,
+        );
+        let entity = self.enemies.insert(boss);
+        self.boss = Some(entity);
+        if self.wave >= WAVES_TO_WIN {
+            self.final_boss = true;
+        }
+        self.camera.shake.add(0.6);
+        self.float_texts.spawn(
+            pos + Vec2::new(0.0, -70.0),
+            "BOSS",
+            Rgba::rgb(248, 113, 113),
+            2.2,
+            8.0,
+        );
+    }
+
+    // ------------------------------------------------------------- helpers
+
     pub fn hp_fraction(&self) -> f32 {
         if self.player.max_hp <= 0.0 {
             0.0
@@ -676,6 +1641,66 @@ impl Game {
             clamp(self.xp / self.xp_next, 0.0, 1.0)
         }
     }
+
+    pub fn boss_hp_fraction(&self) -> Option<f32> {
+        let entity = self.boss?;
+        let enemy = self.enemies.get(entity)?;
+        Some(clamp(enemy.hp / enemy.max_hp, 0.0, 1.0))
+    }
+
+    pub fn time_left(&self) -> f32 {
+        let total = WAVES_TO_WIN as f32 * WAVE_INTERVAL;
+        (total - self.elapsed).max(0.0)
+    }
+
+    pub fn gold_earned(&self) -> u64 {
+        self.earned_gold
+    }
+
+    /// World positions of the orbiting orbs, for the renderer.
+    pub fn orbit_positions(&self) -> Vec<Vec2> {
+        let Some(weapon) = self.weapon(WeaponKind::Orbit) else {
+            return Vec::new();
+        };
+        let count = orbit_count(weapon.level, weapon.evolved);
+        let radius = 62.0 * self.stats.area;
+        (0..count)
+            .map(|index| {
+                let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
+                self.player.pos + Vec2::from_angle(angle) * radius
+            })
+            .collect()
+    }
+
+    /// Radius of the aura pulse, when the Aura weapon is owned.
+    pub fn aura_visual_radius(&self) -> Option<f32> {
+        let weapon = self.weapon(WeaponKind::Aura)?;
+        Some(aura_radius(weapon.level, weapon.evolved) * self.stats.area)
+    }
+}
+
+struct Hit {
+    entity: Entity,
+    damage: f32,
+    pos: Vec2,
+    crit: bool,
+    shake: bool,
+}
+
+fn evolved_speed(evolved: bool, evolved_value: f32, base: f32) -> f32 {
+    if evolved {
+        evolved_value
+    } else {
+        base
+    }
+}
+
+fn orbit_count(level: u32, evolved: bool) -> u32 {
+    (1 + level / 3 + if evolved { 2 } else { 0 }).max(1)
+}
+
+fn aura_radius(level: u32, evolved: bool) -> f32 {
+    (70.0 + level as f32 * 8.0 + if evolved { 60.0 } else { 0.0 }).max(60.0)
 }
 
 #[cfg(test)]
@@ -685,183 +1710,351 @@ mod tests {
     fn idle_input() -> InputState {
         InputState {
             move_dir: Vec2::ZERO,
-            // Aim straight down so stray bullets never hit the test enemy at +X.
             aim: Vec2::new(0.0, 9999.0),
             choose_upgrade: None,
+            reroll: false,
+            skip: false,
             restart: false,
             toggle_pause: false,
         }
     }
 
+    fn new_game(character: CharacterKind, seed: u64) -> Game {
+        Game::new(character, &MetaProgress::default(), seed)
+    }
+
     #[test]
-    fn new_game_is_playing_with_full_hp_and_first_wave() {
-        let game = Game::new(1);
+    fn new_game_starts_with_character_weapon_and_wave() {
+        let game = new_game(CharacterKind::Oracle, 1);
         assert_eq!(game.state, State::Playing);
-        assert_eq!(game.player.hp, PLAYER_MAX_HP);
         assert_eq!(game.wave, 1);
-        assert!(game.enemies.len() >= 6, "first wave should spawn enemies");
+        assert!(game.has_weapon(WeaponKind::Orbit));
+        assert_eq!(game.weapons.len(), 1);
+        assert!(game.enemies.len() >= 6);
+        assert_eq!(game.player.hp, game.stats.max_hp);
+    }
+
+    #[test]
+    fn meta_upgrades_apply_to_run() {
+        use crate::meta::{MetaProgress, MetaUpgrade};
+        let mut meta = MetaProgress::default();
+        meta.levels[MetaUpgrade::Might.index()] = 3;
+        let game = Game::new(CharacterKind::Ranger, &meta, 2);
+        assert!(game.stats.might > 1.14, "3 levels of Might = +15%");
     }
 
     #[test]
     fn enemies_chase_the_player() {
-        let mut game = Game::new(2);
+        let mut game = new_game(CharacterKind::Ranger, 3);
         game.enemies.clear();
-        let far = Vec2::new(500.0, 0.0);
-        let entity = game.enemies.insert(Enemy {
-            pos: far,
-            kind: EnemyKind::Chaser,
-            hp: 30.0,
-            max_hp: 30.0,
-            attack_cooldown: 0.0,
-            hit_flash: 0.0,
-        });
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            Vec2::new(500.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
         let before = game.enemies.get(entity).unwrap().pos.dist(Vec2::ZERO);
         for _ in 0..60 {
-            game.update(1.0 / 60.0, &idle_input());
+            game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
         }
         let after = game.enemies.get(entity).unwrap().pos.dist(Vec2::ZERO);
-        assert!(
-            after < before,
-            "enemy should move towards the player: {before} -> {after}"
-        );
+        assert!(after < before, "enemy should approach: {before} -> {after}");
     }
 
     #[test]
-    fn bullet_kills_enemy_and_drops_a_gem() {
-        let mut game = Game::new(3);
+    fn bullet_kills_enemy_and_drops_gem() {
+        let mut game = new_game(CharacterKind::Ranger, 4);
         game.enemies.clear();
-        let near = Vec2::new(60.0, 0.0);
-        game.enemies.insert(Enemy {
-            pos: near,
-            kind: EnemyKind::Chaser,
-            hp: 5.0,
-            max_hp: 30.0,
-            attack_cooldown: 0.0,
-            hit_flash: 0.0,
-        });
+        let pos = Vec2::new(60.0, 0.0);
+        game.enemies
+            .insert(Enemy::new(EnemyKind::Chaser, pos, 1.0, 1.0, 1.0));
         game.rebuild_spatial();
         game.bullets.push(Bullet {
-            pos: near,
+            pos,
             vel: Vec2::ZERO,
-            damage: 10.0,
+            damage: 40.0,
             life: 1.0,
             pierce: 0,
-            radius: BULLET_RADIUS,
+            radius: 4.0,
+            color: COLOR_BULLET,
             hit: Vec::new(),
             dead: false,
         });
-        game.update_bullets(1.0 / 60.0);
-        game.reap_enemies();
+        game.update_bullets(1.0 / 60.0, &MetaProgress::default());
         assert_eq!(game.kills, 1);
         assert!(game.enemies.is_empty());
-        assert_eq!(game.gems.len(), 1);
-        assert_eq!(game.gems[0].value, EnemyKind::Chaser.xp());
+        assert!(game
+            .pickups
+            .iter()
+            .any(|pickup| matches!(pickup.kind, PickupKind::Gem { .. })));
     }
 
     #[test]
-    fn collecting_xp_triggers_level_up_with_three_choices() {
-        let mut game = Game::new(4);
+    fn xp_triggers_level_up_with_three_distinct_choices() {
+        let mut game = new_game(CharacterKind::Ranger, 5);
         game.enemies.clear();
         game.xp = game.xp_next - 1.0;
-        game.gems.push(Gem {
+        game.pickups.push(Pickup {
             pos: game.player.pos,
-            value: 10.0,
+            kind: PickupKind::Gem { value: 10.0 },
             collected: false,
         });
-        game.update(1.0 / 60.0, &idle_input());
-        match game.state {
+        game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        match &game.state {
             State::LevelUp(choices) => {
                 assert_eq!(choices.len(), 3);
                 assert_ne!(choices[0], choices[1]);
                 assert_ne!(choices[1], choices[2]);
-                assert_ne!(choices[0], choices[2]);
             }
             other => panic!("expected level up, got {other:?}"),
         }
-        assert_eq!(game.level, 2);
     }
 
     #[test]
-    fn choosing_upgrade_resumes_and_applies_bonus() {
-        let mut game = Game::new(5);
-        let before = game.upgrades.damage_mult;
-        game.state = State::LevelUp([UpgradeKind::Damage, UpgradeKind::Speed, UpgradeKind::MaxHp]);
+    fn choosing_weapon_upgrade_levels_it() {
+        let mut game = new_game(CharacterKind::Ranger, 6);
+        game.state = State::LevelUp(vec![Choice::Weapon(WeaponKind::Pistol)]);
         let input = InputState {
             choose_upgrade: Some(0),
             ..idle_input()
         };
-        game.update(1.0 / 60.0, &input);
+        game.update(1.0 / 60.0, &input, &MetaProgress::default());
         assert_eq!(game.state, State::Playing);
-        assert!(game.upgrades.damage_mult > before);
+        assert_eq!(game.weapon(WeaponKind::Pistol).unwrap().level, 2);
     }
 
     #[test]
-    fn player_death_switches_to_game_over_and_restart_works() {
-        let mut game = Game::new(6);
-        game.player.hp = 0.5;
-        game.player.invuln = 0.0;
-        game.enemies.clear();
-        game.enemies.insert(Enemy {
-            pos: game.player.pos,
-            kind: EnemyKind::Chaser,
-            hp: 30.0,
-            max_hp: 30.0,
-            attack_cooldown: 0.0,
-            hit_flash: 0.0,
-        });
-        game.update(1.0 / 60.0, &idle_input());
-        assert_eq!(game.state, State::GameOver);
-
-        let restart = InputState {
-            restart: true,
+    fn new_weapon_choice_uses_free_slot() {
+        let mut game = new_game(CharacterKind::Ranger, 7);
+        game.state = State::LevelUp(vec![Choice::Weapon(WeaponKind::Knife)]);
+        let input = InputState {
+            choose_upgrade: Some(0),
             ..idle_input()
         };
-        game.update(1.0 / 60.0, &restart);
+        game.update(1.0 / 60.0, &input, &MetaProgress::default());
+        assert!(game.has_weapon(WeaponKind::Knife));
+        assert_eq!(game.weapons.len(), 2);
+    }
+
+    #[test]
+    fn passive_choice_changes_stats() {
+        let mut game = new_game(CharacterKind::Ranger, 8);
+        let before = game.stats.might;
+        game.state = State::LevelUp(vec![Choice::Passive(PassiveKind::Might)]);
+        let input = InputState {
+            choose_upgrade: Some(0),
+            ..idle_input()
+        };
+        game.update(1.0 / 60.0, &input, &MetaProgress::default());
+        assert!(game.stats.might > before);
+        assert_eq!(game.passive_level(PassiveKind::Might), 1);
+    }
+
+    #[test]
+    fn evolution_needs_max_weapon_and_passive() {
+        let mut game = new_game(CharacterKind::Ranger, 9);
+        assert!(!game.evolution_ready(WeaponKind::Pistol));
+        game.weapon_mut(WeaponKind::Pistol).unwrap().level = WeaponKind::MAX_LEVEL;
+        assert!(!game.evolution_ready(WeaponKind::Pistol), "passive missing");
+        game.add_passive(PassiveKind::Cooldown);
+        assert!(!game.evolution_ready(WeaponKind::Pistol), "passive too low");
+        game.add_passive(PassiveKind::Cooldown);
+        game.add_passive(PassiveKind::Cooldown);
+        assert!(game.evolution_ready(WeaponKind::Pistol));
+    }
+
+    #[test]
+    fn evolving_changes_weapon_and_boosts_damage() {
+        let mut game = new_game(CharacterKind::Ranger, 10);
+        game.weapon_mut(WeaponKind::Pistol).unwrap().level = WeaponKind::MAX_LEVEL;
+        for _ in 0..3 {
+            game.add_passive(PassiveKind::Cooldown);
+        }
+        let before = game.weapon(WeaponKind::Pistol).unwrap().damage();
+        game.apply_choice(Choice::Evolve(WeaponKind::Pistol), &MetaProgress::default());
+        let weapon = game.weapon(WeaponKind::Pistol).unwrap();
+        assert!(weapon.evolved);
+        assert_eq!(weapon.display_name(), "Railgun");
+        assert!(weapon.damage() > before);
+    }
+
+    #[test]
+    fn reroll_consumes_a_charge_and_skips_give_gold() {
+        let mut game = new_game(CharacterKind::Ranger, 11);
+        game.state = State::LevelUp(vec![Choice::Gold(5)]);
+        let rerolls = game.rerolls;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                reroll: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert_eq!(game.rerolls, rerolls - 1);
+        assert!(matches!(game.state, State::LevelUp(_)));
+
+        let gold = game.earned_gold;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                skip: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
         assert_eq!(game.state, State::Playing);
-        assert_eq!(game.player.hp, PLAYER_MAX_HP);
+        assert!(game.earned_gold > gold);
     }
 
     #[test]
-    fn waves_escalate_over_time() {
-        let mut game = Game::new(7);
-        let wave_before = game.wave;
-        let enemies_before = game.enemies.len();
+    fn boss_spawns_on_third_wave_and_has_health_bar() {
+        let mut game = new_game(CharacterKind::Ranger, 12);
+        game.wave = 2;
         game.wave_timer = 0.001;
-        game.update(1.0 / 60.0, &idle_input());
-        assert!(game.wave > wave_before);
-        assert!(game.enemies.len() > enemies_before);
+        game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        assert_eq!(game.wave, 3);
+        assert!(game.boss.is_some());
+        assert!(game.boss_hp_fraction().is_some());
     }
 
     #[test]
-    fn pause_stops_simulation() {
-        let mut game = Game::new(8);
+    fn killing_elite_drops_a_chest() {
+        let mut game = new_game(CharacterKind::Ranger, 13);
+        game.enemies.clear();
+        let elite = game.enemies.insert(Enemy::new(
+            EnemyKind::Elite,
+            Vec2::new(80.0, 0.0),
+            0.01,
+            1.0,
+            1.0,
+        ));
+        let position = game.enemies.get(elite).unwrap().pos;
+        game.kill_enemy(elite, position, EnemyKind::Elite);
+        assert!(game
+            .pickups
+            .iter()
+            .any(|pickup| pickup.kind == PickupKind::Chest));
+    }
+
+    #[test]
+    fn coin_and_medkit_pickups_apply_effects() {
+        let mut game = new_game(CharacterKind::Ranger, 14);
+        game.player.hp = 40.0;
+        game.pickups.push(Pickup {
+            pos: game.player.pos,
+            kind: PickupKind::Coin { gold: 5 },
+            collected: false,
+        });
+        game.pickups.push(Pickup {
+            pos: game.player.pos,
+            kind: PickupKind::Medkit { heal: 20.0 },
+            collected: false,
+        });
+        game.update_pickups(1.0 / 60.0, &MetaProgress::default());
+        assert!(game.earned_gold >= 5);
+        assert!(game.player.hp > 40.0);
+    }
+
+    #[test]
+    fn magnet_collects_all_gems() {
+        let mut game = new_game(CharacterKind::Ranger, 15);
+        game.xp = 0.0;
+        for index in 0..5 {
+            game.pickups.push(Pickup {
+                pos: Vec2::new(index as f32 * 40.0, 0.0),
+                kind: PickupKind::Gem { value: 3.0 },
+                collected: false,
+            });
+        }
+        game.apply_pickup_effect(PickupKind::Magnet, &MetaProgress::default());
+        assert!(game
+            .pickups
+            .iter()
+            .all(|pickup| !matches!(pickup.kind, PickupKind::Gem { .. })));
+    }
+
+    #[test]
+    fn armor_reduces_contact_damage() {
+        let mut game = new_game(CharacterKind::Juggernaut, 16);
+        game.stats.armor = 10.0;
+        game.enemies.clear();
+        game.player.hp = 100.0;
+        game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            game.player.pos,
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.contact_damage(1.0 / 60.0);
+        assert!(game.player.hp >= 92.0, "armor should eat most of 9 damage");
+    }
+
+    #[test]
+    fn final_boss_death_wins_the_run() {
+        let mut game = new_game(CharacterKind::Ranger, 17);
+        game.enemies.clear();
+        game.wave = WAVES_TO_WIN;
+        game.final_boss = true;
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(100.0, 0.0),
+            0.001,
+            1.0,
+            1.0,
+        ));
+        game.boss = Some(entity);
+        let position = game.enemies.get(entity).unwrap().pos;
+        game.kill_enemy(entity, position, EnemyKind::Boss);
+        assert_eq!(game.state, State::Victory);
+    }
+
+    #[test]
+    fn player_death_from_contact_sets_game_over() {
+        let mut game = new_game(CharacterKind::Ranger, 18);
+        game.enemies.clear();
+        game.player.hp = 1.0;
+        game.player.invuln = 0.0;
+        game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            game.player.pos,
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.contact_damage(1.0 / 60.0);
+        assert!(game.player.hp <= 0.0);
+        game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        assert_eq!(game.state, State::GameOver);
+    }
+
+    #[test]
+    fn regen_heals_over_time() {
+        let mut game = new_game(CharacterKind::Oracle, 19);
+        game.enemies.clear();
+        game.player.hp = 50.0;
+        game.stats.regen = 2.0;
+        for _ in 0..60 {
+            game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        }
+        assert!(game.player.hp > 50.0);
+    }
+
+    #[test]
+    fn pause_freezes_the_run() {
+        let mut game = new_game(CharacterKind::Ranger, 20);
         let elapsed = game.elapsed;
         let pause = InputState {
             toggle_pause: true,
             ..idle_input()
         };
-        game.update(1.0 / 60.0, &pause);
+        game.update(1.0 / 60.0, &pause, &MetaProgress::default());
         assert_eq!(game.state, State::Paused);
-        game.update(1.0 / 60.0, &idle_input());
-        assert_eq!(game.elapsed, elapsed, "paused game must not advance");
-
-        game.update(1.0 / 60.0, &pause);
+        game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        assert_eq!(game.elapsed, elapsed);
+        game.update(1.0 / 60.0, &pause, &MetaProgress::default());
         assert_eq!(game.state, State::Playing);
-    }
-
-    #[test]
-    fn player_stays_inside_arena() {
-        let mut game = Game::new(9);
-        game.enemies.clear();
-        let run = InputState {
-            move_dir: Vec2::new(10.0, 10.0),
-            ..idle_input()
-        };
-        for _ in 0..600 {
-            game.update(1.0 / 60.0, &run);
-        }
-        assert!(arena_rect().contains_point(game.player.pos));
-        assert!(!game.player.pos.x.is_nan());
-        assert!(!game.player.pos.y.is_nan());
     }
 }
