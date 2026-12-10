@@ -507,10 +507,24 @@ impl EnemyKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EliteAffix {
+    Swift,
+    Bulwark,
+    Ravager,
+}
+
+impl EliteAffix {
+    pub fn name(self) -> &'static str {
+        match self { Self::Swift => "Стремительный", Self::Bulwark => "Бронированный", Self::Ravager => "Разрушитель" }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Enemy {
     pub pos: Vec2,
     pub kind: EnemyKind,
+    pub affix: Option<EliteAffix>,
     pub hp: f32,
     pub max_hp: f32,
     pub speed: f32,
@@ -542,6 +556,7 @@ impl Enemy {
         Enemy {
             pos,
             kind,
+            affix: None,
             hp: max_hp,
             max_hp,
             speed: kind.speed() * speed_scale,
@@ -985,6 +1000,7 @@ impl Game {
             let to_player = player_pos - enemy.pos;
             let dir = to_player.normalized();
             let mut speed = enemy.speed;
+            if enemy.affix == Some(EliteAffix::Swift) { speed *= 1.30; }
             if enemy.kind.is_boss() && enemy.enraged {
                 speed *= 1.35;
             }
@@ -1540,12 +1556,13 @@ impl Game {
             let Some(enemy) = self.enemies.get_mut(hit.entity) else {
                 continue;
             };
-            enemy.hp -= hit.damage;
-            self.damage_dealt += hit.damage as f64;
+            let actual_damage = if enemy.affix == Some(EliteAffix::Bulwark) { hit.damage * 0.78 } else { hit.damage };
+            enemy.hp -= actual_damage;
+            self.damage_dealt += actual_damage as f64;
             enemy.hit_flash = 0.1;
             let impact = hit.pos;
             let kind = enemy.kind;
-            let damage = hit.damage;
+            let damage = actual_damage;
             let crit = hit.crit;
             if enemy.kind.is_boss() && !enemy.enraged && enemy.hp <= enemy.max_hp * 0.5 {
                 enemy.enraged = true;
@@ -2117,15 +2134,19 @@ impl Game {
         }
         let wave = self.wave.max(1);
         let count = (4 + wave * 2).min(32) as usize;
-        let hp_scale = wave_hp_scale(wave, self.difficulty);
-        let speed_scale =
-            (1.0 + (wave.saturating_sub(1)) as f32 * 0.02) * self.difficulty.speed_mult();
-        let damage_scale = wave_damage_scale(wave, self.difficulty);
+        let biome = crate::biomes::for_wave(wave);
+        let (biome_hp, biome_speed, biome_damage) = biome.enemy_scaling();
+        let (tank_chance, runner_chance) = biome.enemy_mix();
+        let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp;
+        let speed_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.02)
+            * self.difficulty.speed_mult() * biome_speed;
+        let damage_scale = wave_damage_scale(wave, self.difficulty) * biome_damage;
         for _ in 0..count {
             let pos = self.spawn_position();
-            let kind = if wave >= 4 && self.rng.chance(0.15) {
+            let roll = self.rng.next_f32();
+            let kind = if wave >= 4 && roll < tank_chance {
                 EnemyKind::Tank
-            } else if wave >= 2 && self.rng.chance(0.3) {
+            } else if wave >= 2 && roll < tank_chance + runner_chance {
                 EnemyKind::Runner
             } else {
                 EnemyKind::Chaser
@@ -2138,17 +2159,28 @@ impl Game {
     fn spawn_elite(&mut self) {
         let pos = self.spawn_position();
         let wave_scale = (1.0 + self.wave as f32 * 0.2) * self.difficulty.hp_mult();
-        let elite = Enemy::new(
+        let mut elite = Enemy::new(
             EnemyKind::Elite,
             pos,
             wave_scale,
             self.difficulty.speed_mult(),
             (1.0 + self.wave as f32 * 0.04) * self.difficulty.damage_mult(),
         );
+        let affix = match self.rng.next_u64() % 3 {
+            0 => EliteAffix::Swift,
+            1 => EliteAffix::Bulwark,
+            _ => EliteAffix::Ravager,
+        };
+        elite.affix = Some(affix);
+        match affix {
+            EliteAffix::Swift => elite.speed *= 1.30,
+            EliteAffix::Bulwark => { elite.hp *= 1.35; elite.max_hp *= 1.35; },
+            EliteAffix::Ravager => elite.damage *= 1.25,
+        }
         self.enemies.insert(elite);
         self.float_texts.spawn(
             pos + Vec2::new(0.0, -40.0),
-            "ЭЛИТА",
+            format!("ЭЛИТА: {}", affix.name()),
             Rgba::rgb(249, 115, 22),
             1.6,
             12.0,
