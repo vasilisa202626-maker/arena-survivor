@@ -4,6 +4,7 @@
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
 use arena::bot::Bot;
+use arena::biomes;
 use arena::characters::CharacterKind;
 use arena::game::{
     Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
@@ -1067,7 +1068,8 @@ fn draw_toasts(toasts: &[(String, f32)], screen: mq::Vec2) {
 }
 
 fn draw_arena(game: &Game, screen: Vec2) {
-    let grid_color = mq::Color::new(0.10, 0.13, 0.18, 1.0);
+    let biome = biomes::for_wave(game.wave);
+    let grid_color = color_alpha(biome.grid, 0.92);
     let step = 100.0;
     let mut x = -ARENA_HALF.x;
     while x <= ARENA_HALF.x {
@@ -1095,7 +1097,7 @@ fn draw_arena(game: &Game, screen: Vec2) {
         size.x,
         size.y,
         3.0,
-        mq::Color::new(0.25, 0.35, 0.45, 1.0),
+        color(biome.border),
     );
 }
 
@@ -1528,6 +1530,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
 
+    let biome = biomes::for_wave(game.wave);
+    mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+
     // Здоровье.
     let hp_width = 250.0;
     mq::draw_rectangle(
@@ -1684,6 +1689,24 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.70, 0.78, 0.88, 1.0),
         );
         px += chip_width + 7.0;
+    }
+
+    let synergies = game.active_synergies();
+    if !synergies.is_empty() {
+        let names = synergies.iter().take(3).map(|item| item.name()).collect::<Vec<_>>().join(" / ");
+        let extra = synergies.len().saturating_sub(3);
+        let label = if extra > 0 { format!("СИНЕРГИИ: {} +{}", names, extra) } else { format!("СИНЕРГИИ: {}", names) };
+        mq::draw_text(&label, 22.0, screen.y - 112.0, 14.0, mq::Color::new(0.98, 0.82, 0.38, 1.0));
+    }
+    let momentum = &game.momentum;
+    if let Some(label) = momentum.label() {
+        mq::draw_text(
+            &format!("{} | серия {} | бонус урона +{:.0}% | {:.0}с", label, momentum.streak, (momentum.damage_multiplier() - 1.0) * 100.0, momentum.overdrive),
+            22.0,
+            screen.y - 132.0,
+            14.0,
+            mq::Color::new(1.0, 0.58, 0.30, 1.0),
+        );
     }
 
     // Полоса опыта.
