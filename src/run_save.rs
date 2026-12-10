@@ -1,4 +1,4 @@
-//! Versioned run checkpoint format. Checkpoints are written only at safe boss intermissions.
+//! Versioned run checkpoint format. Checkpoints are written only at safe wave intermissions.
 use std::fs;
 use std::path::Path;
 
@@ -290,8 +290,8 @@ impl RunCheckpoint {
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
-        if path.exists() { fs::copy(path, path.with_extension("run.bak"))?; }
-        let temp = path.with_extension("run.tmp");
+        if path.exists() { fs::copy(path, path.with_extension("bak"))?; }
+        let temp = path.with_extension("tmp");
         fs::write(&temp, self.to_text())?;
         if path.exists() { fs::remove_file(path)?; }
         fs::rename(temp, path)
