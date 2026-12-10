@@ -2200,17 +2200,21 @@ impl Game {
         self.wave_timer -= dt;
         let can_advance = self.wave < WAVES_TO_WIN || self.endless;
         // A shop is a real intermission: never open it while a boss is still alive.
-        if self.wave_timer <= 0.0 && can_advance && self.boss.is_none() {
+        if self.wave_timer <= 0.0 && can_advance && self.boss.is_none() && self.enemies.is_empty() {
+            self.bullets.clear();
+            self.enemy_bullets.clear();
+            self.hazards.clear();
+            self.mines.clear();
             self.shop = Some(IntermissionShop::new(self.wave, self.stats.luck, self.stats.shop_discount, &mut self.rng));
             self.state = State::Shop;
             self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -70.0), "ВОЛНА ЗАВЕРШЕНА: МАГАЗИН", COLOR_CRIT, 1.8, 10.0);
             return;
         }
-        self.elite_timer -= dt;
-        if self.elite_timer <= 0.0 {
-            self.elite_timer = ELITE_INTERVAL;
-            if self.elapsed > 20.0 {
-                self.spawn_elite();
+        if self.wave_timer > 0.0 {
+            self.elite_timer -= dt;
+            if self.elite_timer <= 0.0 {
+                self.elite_timer = ELITE_INTERVAL;
+                if self.elapsed > 20.0 { self.spawn_elite(); }
             }
         }
     }
