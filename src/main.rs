@@ -224,6 +224,7 @@ async fn main() {
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
     let mut music_on = true;
+    let mut frozen_demo = false;
     bank.start_music(muted, music_on);
 
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
@@ -264,6 +265,8 @@ async fn main() {
                 let mut game =
                     Game::new_with_difficulty(character, &meta, Difficulty::Cursed, 20261210);
                 simulate(&mut game, &meta, demo.as_str());
+                // Кадр с зонами босса должен «замереть»: иначе они взорвутся до захвата.
+                frozen_demo = demo == "hazard";
                 match demo.as_str() {
                     "pause" => game.state = State::Paused,
                     "victory" | "endless" => {
@@ -408,7 +411,11 @@ async fn main() {
         let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
         if let Some(game) = run.as_mut() {
             let input = read_run_input(game, screen_size);
-            let steps = clock.advance(frame_dt);
+            let steps = if frozen_demo {
+                0
+            } else {
+                clock.advance(frame_dt)
+            };
             let mut events: Vec<GameEvent> = Vec::new();
             for _ in 0..steps {
                 game.update(STEP, &input, &meta);
@@ -575,9 +582,13 @@ fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
                     if boss_step.is_none() {
                         boss_step = Some(step);
                     }
-                    let extra = if target == "hazard" { 420 } else { 200 };
-                    if step > boss_step.unwrap_or(0) + extra {
-                        break;
+                    if step > boss_step.unwrap_or(0) + 200 {
+                        // Для `hazard` ждём именно кадр с телеграфом зоны, а не «через N шагов».
+                        let hazard_ready = target != "hazard" || !game.hazards.is_empty();
+                        let safety = target != "hazard" || step > boss_step.unwrap_or(0) + 900;
+                        if hazard_ready || safety {
+                            break;
+                        }
                     }
                 }
             }
