@@ -126,16 +126,20 @@ pub enum Achievement {
     Kills500,
     Evolved,
     Rich,
+    BossSlayer,
+    RelicMaster,
 }
 
 impl Achievement {
-    pub const ALL: [Achievement; 6] = [
+    pub const ALL: [Achievement; 8] = [
         Achievement::FirstVictory,
         Achievement::Wave10,
         Achievement::Kills100,
         Achievement::Kills500,
         Achievement::Evolved,
         Achievement::Rich,
+        Achievement::BossSlayer,
+        Achievement::RelicMaster,
     ];
 
     pub fn index(self) -> usize {
@@ -150,6 +154,8 @@ impl Achievement {
             Achievement::Kills500 => "500 убийств",
             Achievement::Evolved => "Первая эволюция",
             Achievement::Rich => "500 золота",
+            Achievement::BossSlayer => "Охотник на боссов",
+            Achievement::RelicMaster => "Коллекционер реликвий",
         }
     }
 
@@ -161,6 +167,8 @@ impl Achievement {
             Achievement::Kills500 => "убейте 500 врагов за забег",
             Achievement::Evolved => "эволюционируйте оружие",
             Achievement::Rich => "накопите 500 золота",
+            Achievement::BossSlayer => "победите трёх боссов за забег",
+            Achievement::RelicMaster => "соберите три реликвии за забег",
         }
     }
 
@@ -172,6 +180,8 @@ impl Achievement {
             Achievement::Kills500 => "ach_kills500",
             Achievement::Evolved => "ach_evolved",
             Achievement::Rich => "ach_rich",
+            Achievement::BossSlayer => "ach_boss_slayer",
+            Achievement::RelicMaster => "ach_relic_master",
         }
     }
 
@@ -230,7 +240,7 @@ pub struct MetaProgress {
     pub records: Records,
     /// Последняя выбранная сложность (индекс в `Difficulty::ALL`).
     pub difficulty: u8,
-    pub achievements: [bool; 6],
+    pub achievements: [bool; 8],
     /// Звук выключен игроком.
     pub muted: bool,
 }
@@ -290,6 +300,8 @@ impl MetaProgress {
         wave: u32,
         kills: u32,
         evolved: bool,
+        boss_kills: u32,
+        relic_count: usize,
     ) -> Vec<Achievement> {
         let conditions = [
             (Achievement::FirstVictory, victory),
@@ -298,6 +310,8 @@ impl MetaProgress {
             (Achievement::Kills500, kills >= 500),
             (Achievement::Evolved, evolved),
             (Achievement::Rich, self.gold >= 500),
+            (Achievement::BossSlayer, boss_kills >= 3),
+            (Achievement::RelicMaster, relic_count >= 3),
         ];
         let mut unlocked = Vec::new();
         for (achievement, reached) in conditions {
@@ -451,6 +465,16 @@ mod tests {
     }
 
     #[test]
+    fn boss_and_relic_milestones_unlock_once() {
+        let mut progress = MetaProgress::default();
+        let unlocked = progress.evaluate_achievements(false, 8, 200, false, 3, 3);
+        assert!(unlocked.contains(&Achievement::BossSlayer));
+        assert!(unlocked.contains(&Achievement::RelicMaster));
+        assert!(progress.unlocked(Achievement::BossSlayer));
+        assert!(progress.unlocked(Achievement::RelicMaster));
+    }
+
+    #[test]
     fn save_load_roundtrip() {
         let dir = std::env::temp_dir().join(format!(
             "arena-meta-test-{}-{:?}",
@@ -491,16 +515,16 @@ mod tests {
     #[test]
     fn achievements_unlock_once() {
         let mut progress = MetaProgress::default();
-        let unlocked = progress.evaluate_achievements(false, 10, 120, false);
+        let unlocked = progress.evaluate_achievements(false, 10, 120, false, 0, 0);
         assert_eq!(unlocked.len(), 2, "волна 10 и 100 убийств");
         assert!(progress.unlocked(Achievement::Wave10));
         assert!(progress.unlocked(Achievement::Kills100));
         assert_eq!(progress.unlocked_count(), 2);
 
-        let again = progress.evaluate_achievements(false, 10, 120, false);
+        let again = progress.evaluate_achievements(false, 10, 120, false, 0, 0);
         assert!(again.is_empty(), "повторно не выдаются");
 
-        let evolved = progress.evaluate_achievements(true, 15, 600, true);
+        let evolved = progress.evaluate_achievements(true, 15, 600, true, 0, 0);
         assert_eq!(evolved.len(), 3, "победа, 500 убийств, эволюция");
         assert_eq!(progress.unlocked_count(), 5);
     }
