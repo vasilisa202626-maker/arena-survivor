@@ -13,7 +13,7 @@ use crate::gear::GearKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 3;
+pub const RUN_SAVE_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -46,7 +46,7 @@ pub struct RunCheckpoint {
     pub weapons: Vec<(WeaponKind, u32, bool, bool)>,
     pub passives: Vec<(PassiveKind, u32)>,
     pub relics: Vec<RelicKind>,
-    pub gear: Vec<GearKind>,
+    pub gear: Vec<(GearKind, u8)>,
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
     pub shop_max_hp_bonus: f32,
@@ -96,7 +96,7 @@ impl RunCheckpoint {
             weapons: game.weapons.iter().map(|w| (w.kind, w.level, w.evolved, w.evolved_alt)).collect(),
             passives: game.passives.iter().map(|p| (p.kind, p.level)).collect(),
             relics: game.relics.clone(),
-            gear: game.gear.clone(),
+            gear: game.gear.iter().enumerate().map(|(index, kind)| (*kind, *game.gear_quality.get(index).unwrap_or(&0))).collect(),
             shop_might_bonus: game.shop_might_bonus,
             shop_magnet_bonus: game.shop_magnet_bonus,
             shop_max_hp_bonus: game.shop_max_hp_bonus,
@@ -158,7 +158,8 @@ impl RunCheckpoint {
             kind: *kind, level: (*level).clamp(1, PassiveKind::MAX_LEVEL),
         }).collect();
         game.relics = self.relics.iter().copied().take(RelicKind::MAX_SLOTS).collect();
-        game.gear = self.gear.iter().copied().take(GearKind::MAX_SLOTS).collect();
+        game.gear = self.gear.iter().take(GearKind::MAX_SLOTS).map(|(kind, _)| *kind).collect();
+        game.gear_quality = self.gear.iter().take(GearKind::MAX_SLOTS).map(|(_, quality)| (*quality).min(3)).collect();
         game.shop_might_bonus = self.shop_might_bonus;
         game.shop_magnet_bonus = self.shop_magnet_bonus;
         game.shop_max_hp_bonus = self.shop_max_hp_bonus;
@@ -211,7 +212,7 @@ impl RunCheckpoint {
         out.push_str(&format!("shop_rerolls={}\n", self.shop_rerolls));
         for (index, price) in &self.shop_offers { out.push_str(&format!("shop_offer={},{}\n", index, price)); }
         for relic in &self.relics { out.push_str(&format!("relic={}\n", relic_index(*relic))); }
-        for item in &self.gear { out.push_str(&format!("gear={}\n", item.index())); }
+        for (item, quality) in &self.gear { out.push_str(&format!("gear={},{}\n", item.index(), quality)); }
         for (x, y, kind, value) in &self.pickups {
             out.push_str(&format!("pickup={},{},{},{}\n", x, y, kind, value));
         }
@@ -253,7 +254,7 @@ impl RunCheckpoint {
                         let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
                         relics.push(*RelicKind::ALL.get(index).ok_or("Реликвия: неизвестный тип")?);
                     }
-                    "gear" => { let index: usize = value.parse().map_err(|_| "Экипировка: индекс")?; gear.push(GearKind::from_index(index).ok_or("Экипировка: неизвестный тип")?); }
+                    "gear" => { let parts: Vec<_> = value.split(',').collect(); let index: usize = parts[0].parse().map_err(|_| "Экипировка: индекс")?; let quality = parts.get(1).and_then(|part| part.parse::<u8>().ok()).unwrap_or(0).min(3); gear.push((GearKind::from_index(index).ok_or("Экипировка: неизвестный тип")?, quality)); }
                     "shop_offer" => {
                         let parts: Vec<_> = value.split(',').collect();
                         if parts.len() == 2 { shop_offers.push((parts[0].parse().map_err(|_| "Магазин: индекс")?, parts[1].parse().map_err(|_| "Магазин: цена")?)); }
@@ -368,7 +369,7 @@ mod tests {
             damage_dealt: 1200.0, damage_taken: 80.0, xp_collected: 330.0, rerolls: 2,
             earned_gold: 28, gold_collected: 10,
             weapons: vec![(WeaponKind::Pistol, 5, true, true)], passives: vec![(PassiveKind::Might, 3)],
-            relics: vec![RelicKind::EmberCore], gear: vec![GearKind::WarDrum], shop_might_bonus: 0.08,
+            relics: vec![RelicKind::EmberCore], gear: vec![(GearKind::WarDrum, 3)], shop_might_bonus: 0.08,
             shop_magnet_bonus: 0.0, shop_max_hp_bonus: 12.0,
             contract_kind: ContractKind::BossBreaker, contract_progress: 1.0, contract_target: 2.0, contract_reward: 110, contract_completed: false,
             momentum_streak: 12, momentum_best_streak: 24, momentum_grace: 3.0, momentum_overdrive: 5.0, momentum_tier: 2,
