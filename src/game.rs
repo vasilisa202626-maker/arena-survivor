@@ -1788,6 +1788,7 @@ impl Game {
         match kind {
             EnemyKind::Boss => {
                 self.boss = None;
+                self.boss_beams.clear();
                 self.camera.shake.add(0.8);
                 if self.final_boss {
                     self.state = State::Victory;
