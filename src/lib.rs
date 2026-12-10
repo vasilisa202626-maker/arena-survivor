@@ -8,6 +8,7 @@
 pub mod audio;
 pub mod balance;
 pub mod bot;
+pub mod biomes;
 pub mod camera;
 pub mod characters;
 pub mod ecs;
@@ -15,7 +16,9 @@ pub mod floating;
 pub mod game;
 pub mod math;
 pub mod meta;
+pub mod momentum;
 pub mod particles;
 pub mod rng;
 pub mod spatial;
+pub mod synergy;
 pub mod time;
