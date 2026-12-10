@@ -319,7 +319,7 @@ impl WeaponKind {
         match self {
             WeaponKind::Pistol => 9.0,
             WeaponKind::Shotgun => 6.0,
-            WeaponKind::Orbit => 8.0,
+            WeaponKind::Orbit => 10.0,
             WeaponKind::Aura => 12.0,
             WeaponKind::Knife => 7.0,
             WeaponKind::Lightning => 20.0,
@@ -887,7 +887,7 @@ impl Game {
         self.camera.shake.update(dt);
         self.muzzle_flash = (self.muzzle_flash - dt * 6.0).max(0.0);
         self.flash = (self.flash - dt * 3.5).max(0.0);
-        self.orbit_angle += dt * 1.8;
+        self.orbit_angle += dt * 2.2;
         self.orbit_tick -= dt;
 
         self.player.hp = (self.player.hp + self.stats.regen * dt).min(self.player.max_hp);
@@ -1324,7 +1324,7 @@ impl Game {
             .any(|weapon| weapon.kind == WeaponKind::Orbit)
             && self.orbit_tick <= 0.0
         {
-            self.orbit_tick = 0.3;
+            self.orbit_tick = 0.24;
             let level = self
                 .weapon(WeaponKind::Orbit)
                 .map(|weapon| weapon.level)
@@ -1338,7 +1338,7 @@ impl Game {
                 .map(|weapon| weapon.damage())
                 .unwrap_or(8.0)
                 * self.stats.might;
-            let radius = 62.0 * self.stats.area;
+            let radius = 70.0 * self.stats.area;
             let count = orbit_count(level, evolved);
             for index in 0..count {
                 let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
@@ -1963,7 +1963,7 @@ impl Game {
     fn level_up(&mut self, meta: &MetaProgress) {
         while self.xp >= self.xp_next {
             self.xp -= self.xp_next;
-            self.xp_next = self.xp_next * 1.28 + 4.0;
+            self.xp_next = self.xp_next * 1.22 + 3.0;
             self.level += 1;
         }
         let choices = self.roll_choices(meta);
@@ -2072,10 +2072,10 @@ impl Game {
         }
         let wave = self.wave.max(1);
         let count = (4 + wave * 2).min(32) as usize;
-        let hp_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.15) * self.difficulty.hp_mult();
+        let hp_scale = wave_hp_scale(wave, self.difficulty);
         let speed_scale =
             (1.0 + (wave.saturating_sub(1)) as f32 * 0.02) * self.difficulty.speed_mult();
-        let damage_scale = (1.0 + wave as f32 * 0.05) * self.difficulty.damage_mult();
+        let damage_scale = wave_damage_scale(wave, self.difficulty);
         for _ in 0..count {
             let pos = self.spawn_position();
             let kind = if wave >= 4 && self.rng.chance(0.15) {
@@ -2112,7 +2112,7 @@ impl Game {
 
     fn spawn_boss(&mut self) {
         let pos = self.spawn_position();
-        let wave_scale = (1.0 + self.wave as f32 * 0.25) * self.difficulty.hp_mult();
+        let wave_scale = boss_hp_scale(self.wave, self.difficulty);
         let boss = Enemy::new(
             EnemyKind::Boss,
             pos,
@@ -2236,6 +2236,20 @@ fn evolved_speed(evolved: bool, evolved_value: f32, base: f32) -> f32 {
     } else {
         base
     }
+}
+
+/// Балансные множители волн. Плавнее растёт HP и медленнее растёт урон,
+/// чтобы кривая сложности не создавала резкий скачок на волнах 6–8.
+fn wave_hp_scale(wave: u32, difficulty: Difficulty) -> f32 {
+    (1.0 + wave.saturating_sub(1) as f32 * 0.115) * difficulty.hp_mult()
+}
+
+fn wave_damage_scale(wave: u32, difficulty: Difficulty) -> f32 {
+    (1.0 + wave as f32 * 0.035) * difficulty.damage_mult()
+}
+
+fn boss_hp_scale(wave: u32, difficulty: Difficulty) -> f32 {
+    (1.0 + wave as f32 * 0.20) * difficulty.hp_mult()
 }
 
 fn orbit_count(level: u32, evolved: bool) -> u32 {
@@ -2837,6 +2851,45 @@ mod tests {
         game.rebuild_spatial();
         game.move_enemies(0.1);
         assert!(!game.hazards.is_empty(), "босс оставляет опасные зоны");
+    }
+
+    #[test]
+    fn wave_scaling_is_smoother_than_the_previous_curve() {
+        let hp = wave_hp_scale(9, Difficulty::Normal);
+        let damage = wave_damage_scale(9, Difficulty::Normal);
+        let boss = boss_hp_scale(9, Difficulty::Normal);
+        assert!((hp - 1.92).abs() < 1e-5);
+        assert!((damage - 1.315).abs() < 1e-5);
+        assert!((boss - 2.8).abs() < 1e-5);
+        assert!(hp < 1.0 + 8.0 * 0.15);
+        assert!(damage < 1.0 + 9.0 * 0.05);
+        assert!(boss < 1.0 + 9.0 * 0.25);
+    }
+
+    #[test]
+    fn orbit_weapon_hits_enemy_on_orbit_path() {
+        let mut game = new_game(CharacterKind::Oracle, 55);
+        game.enemies.clear();
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            game.player.pos + Vec2::new(70.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        let before = game.enemies.get(entity).unwrap().hp;
+        game.update_weapons(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        let after = game.enemies.get(entity).unwrap().hp;
+        assert!(after < before, "орбита должна наносить урон по траектории");
+    }
+
+    #[test]
+    fn level_up_curve_gives_more_frequent_early_upgrades() {
+        let mut game = new_game(CharacterKind::Ranger, 56);
+        game.xp = game.xp_next;
+        game.level_up(&MetaProgress::default());
+        assert!((game.xp_next - 33.5).abs() < 1e-5);
+        assert_eq!(game.level, 2);
     }
 
     #[test]
