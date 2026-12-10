@@ -92,9 +92,10 @@ impl IntermissionShop {
         shop
     }
 
-    pub fn reroll_cost(&self) -> u32 {
+    pub fn reroll_cost(&self, discount: f32) -> u32 {
         let step = ((self.wave as f32 * 0.35).floor() as u32).max(2);
-        (self.wave / 2 + step).saturating_add(step.saturating_mul(self.rerolls))
+        let base = (self.wave / 2 + step).saturating_add(step.saturating_mul(self.rerolls));
+        ((base as f32) * (1.0 - discount.clamp(0.0, 0.45))).ceil().max(1.0) as u32
     }
 
     pub fn roll(&mut self, luck: f32, discount: f32, rng: &mut Rng) {
