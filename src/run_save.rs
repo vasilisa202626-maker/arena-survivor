@@ -3,6 +3,8 @@ use std::fs;
 use std::path::Path;
 
 use crate::characters::CharacterKind;
+use crate::contracts::{ContractKind, RunContract};
+use crate::momentum::KillMomentum;
 use crate::game::{Difficulty, Game, PassiveKind, Pickup, PickupKind, State, WeaponKind};
 use crate::math::Vec2;
 use crate::meta::MetaProgress;
@@ -30,6 +32,12 @@ pub struct RunCheckpoint {
     pub player_y: f32,
     pub elapsed: f32,
     pub kills: u32,
+    pub elite_kills: u32,
+    pub boss_kills: u32,
+    pub damage_dealt: f64,
+    pub damage_taken: f64,
+    pub xp_collected: f64,
+    pub rerolls: u32,
     pub earned_gold: u64,
     pub gold_collected: u64,
     pub weapons: Vec<(WeaponKind, u32, bool)>,
@@ -38,6 +46,16 @@ pub struct RunCheckpoint {
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
     pub shop_max_hp_bonus: f32,
+    pub contract_kind: ContractKind,
+    pub contract_progress: f32,
+    pub contract_target: f32,
+    pub contract_reward: u64,
+    pub contract_completed: bool,
+    pub momentum_streak: u32,
+    pub momentum_best_streak: u32,
+    pub momentum_grace: f32,
+    pub momentum_overdrive: f32,
+    pub momentum_tier: u8,
     pub pickups: Vec<(f32, f32, u8, f32)>,
 }
 
@@ -59,6 +77,12 @@ impl RunCheckpoint {
             player_y: game.player.pos.y,
             elapsed: game.elapsed,
             kills: game.kills,
+            elite_kills: game.elite_kills,
+            boss_kills: game.boss_kills,
+            damage_dealt: game.damage_dealt,
+            damage_taken: game.damage_taken,
+            xp_collected: game.xp_collected,
+            rerolls: game.rerolls,
             earned_gold: game.earned_gold,
             gold_collected: game.gold_collected,
             weapons: game.weapons.iter().map(|w| (w.kind, w.level, w.evolved)).collect(),
@@ -67,6 +91,16 @@ impl RunCheckpoint {
             shop_might_bonus: game.shop_might_bonus,
             shop_magnet_bonus: game.shop_magnet_bonus,
             shop_max_hp_bonus: game.shop_max_hp_bonus,
+            contract_kind: game.contract.kind,
+            contract_progress: game.contract.progress,
+            contract_target: game.contract.target,
+            contract_reward: game.contract.reward,
+            contract_completed: game.contract.completed,
+            momentum_streak: game.momentum.streak,
+            momentum_best_streak: game.momentum.best_streak,
+            momentum_grace: game.momentum.grace,
+            momentum_overdrive: game.momentum.overdrive,
+            momentum_tier: game.momentum.tier,
             pickups: game.pickups.iter().map(|pickup| {
                 let (kind, value) = match pickup.kind {
                     PickupKind::Gem { value } => (0, value),
@@ -123,6 +157,14 @@ impl RunCheckpoint {
         game.xp_next = self.xp_next.max(1.0);
         game.elapsed = self.elapsed.max(0.0);
         game.kills = self.kills;
+        game.elite_kills = self.elite_kills;
+        game.boss_kills = self.boss_kills;
+        game.damage_dealt = self.damage_dealt;
+        game.damage_taken = self.damage_taken;
+        game.xp_collected = self.xp_collected;
+        game.rerolls = self.rerolls;
+        game.contract = RunContract { kind: self.contract_kind, progress: self.contract_progress, target: self.contract_target, reward: self.contract_reward, completed: self.contract_completed };
+        game.momentum = KillMomentum { streak: self.momentum_streak, best_streak: self.momentum_best_streak, grace: self.momentum_grace, overdrive: self.momentum_overdrive, tier: self.momentum_tier };
         game.earned_gold = self.earned_gold;
         game.gold_collected = self.gold_collected;
         game.player.pos.x = self.player_x;
