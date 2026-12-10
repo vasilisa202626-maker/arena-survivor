@@ -994,8 +994,6 @@ impl Game {
         self.update_mines(dt, meta);
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
-        self.update_director(dt);
-        if self.state != State::Playing { return; }
         if self.contract.update(
             self.kills,
             self.elite_kills,
@@ -1014,6 +1012,8 @@ impl Game {
             );
             self.camera.shake.add(0.25);
         }
+        self.update_director(dt);
+        if self.state != State::Playing { return; }
         self.contact_damage(dt);
 
         if self.player.hp <= 0.0 {
