@@ -555,6 +555,7 @@ pub struct Enemy {
     pub volley_timer: f32,
     /// Опасные зоны босса.
     pub hazard_timer: f32,
+    pub special_timer: f32,
 }
 
 impl Enemy {
@@ -585,6 +586,7 @@ impl Enemy {
             summon_timer: 5.0,
             volley_timer: 4.0,
             hazard_timer: 3.0,
+            special_timer: 7.0,
         }
     }
 }
@@ -637,6 +639,18 @@ pub struct Hazard {
     pub pos: Vec2,
     pub radius: f32,
     pub warn: f32,
+    pub damage: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct BossBeam {
+    pub origin: Vec2,
+    pub angle: f32,
+    pub angular_speed: f32,
+    pub length: f32,
+    pub width: f32,
+    pub warn: f32,
+    pub life: f32,
     pub damage: f32,
 }
 
@@ -743,6 +757,7 @@ pub struct Game {
     pub enemy_bullets: Vec<EnemyBullet>,
     pub mines: Vec<Mine>,
     pub hazards: Vec<Hazard>,
+    pub boss_beams: Vec<BossBeam>,
     pub events: Vec<GameEvent>,
     /// Статистика забега.
     pub damage_dealt: f64,
@@ -820,6 +835,7 @@ impl Game {
             enemy_bullets: Vec::new(),
             mines: Vec::new(),
             hazards: Vec::new(),
+            boss_beams: Vec::new(),
             events: Vec::new(),
             damage_dealt: 0.0,
             damage_taken: 0.0,
@@ -991,6 +1007,7 @@ impl Game {
         self.update_weapons(dt, input, meta);
         self.update_bullets(dt, meta);
         self.update_enemy_bullets(dt);
+        self.update_boss_beams(dt);
         self.update_mines(dt, meta);
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
@@ -1103,9 +1120,10 @@ impl Game {
         }
 
         // Advance boss timers separately to keep the borrow simple.
-        let mut boss_updates: Vec<(Entity, f32, f32, f32, f32, f32, Vec2)> = Vec::new();
+        let mut boss_updates: Vec<(Entity, f32, f32, f32, f32, f32, f32, Vec2)> = Vec::new();
         let mut spawned: Vec<Enemy> = Vec::new();
         let mut volleys: Vec<EnemyBullet> = Vec::new();
+        let mut beams: Vec<BossBeam> = Vec::new();
         for (entity, enemy) in self.enemies.iter() {
             if !enemy.kind.is_boss() {
                 continue;
@@ -1115,6 +1133,7 @@ impl Game {
             let mut summon_timer = enemy.summon_timer - dt;
             let mut volley_timer = enemy.volley_timer - dt;
             let mut hazard_timer = enemy.hazard_timer - dt;
+            let mut special_timer = enemy.special_timer - dt;
             let mut new_charge_dir = enemy.charge_dir;
             if charge_cooldown <= 0.0 && charge_time <= 0.0 {
                 new_charge_dir = (player_pos - enemy.pos).normalized();
@@ -1141,53 +1160,62 @@ impl Game {
             // Залп: кольцо снарядов + один прицельный в игрока.
             if volley_timer <= 0.0 {
                 volley_timer = if enemy.enraged { 2.4 } else { 3.8 };
-                let count = if enemy.enraged { 14 } else { 10 };
                 let damage = 10.0 * self.difficulty.damage_mult() * (1.0 + self.wave as f32 * 0.01);
                 let speed = if enemy.enraged { 250.0 } else { 215.0 };
-                for index in 0..count {
-                    let angle = index as f32 * std::f32::consts::TAU / count as f32;
-                    volleys.push(EnemyBullet {
-                        pos: enemy.pos,
-                        vel: Vec2::from_angle(angle) * speed,
-                        damage,
-                        radius: 7.0,
-                        life: 4.0,
-                    });
+                if enemy.boss_archetype == Some(BossArchetype::Ravager) {
+                    let aim = player_pos - enemy.pos;
+                    let base_angle = aim.y.atan2(aim.x);
+                    // The two missing central trajectories leave a readable escape lane.
+                    for index in 0..9 {
+                        if index == 3 || index == 4 { continue; }
+                        let angle = base_angle + (index as f32 - 4.0) * 0.14;
+                        volleys.push(EnemyBullet { pos: enemy.pos, vel: Vec2::from_angle(angle) * (speed + 35.0), damage: damage * 0.9, radius: 7.0, life: 4.0 });
+                    }
+                } else {
+                    let count = if enemy.enraged { 14 } else { 10 };
+                    for index in 0..count {
+                        let angle = index as f32 * std::f32::consts::TAU / count as f32;
+                        volleys.push(EnemyBullet { pos: enemy.pos, vel: Vec2::from_angle(angle) * speed, damage, radius: 7.0, life: 4.0 });
+                    }
+                    let aimed = (player_pos - enemy.pos).normalized() * (speed + 40.0);
+                    volleys.push(EnemyBullet { pos: enemy.pos, vel: aimed, damage: damage * 1.2, radius: 8.0, life: 4.0 });
                 }
-                let aimed = (player_pos - enemy.pos).normalized() * (speed + 40.0);
-                volleys.push(EnemyBullet {
-                    pos: enemy.pos,
-                    vel: aimed,
-                    damage: damage * 1.2,
-                    radius: 8.0,
-                    life: 4.0,
-                });
             }
             if hazard_timer <= 0.0 {
                 hazard_timer = if enemy.enraged { 3.2 } else { 4.8 };
-                let count = if enemy.enraged { 3 } else { 2 };
-                for _ in 0..count {
-                    let offset = Vec2::from_angle(self.rng.range_f32(0.0, std::f32::consts::TAU))
-                        * self.rng.range_f32(20.0, 140.0);
-                    self.hazards.push(Hazard {
-                        pos: player_pos + offset,
-                        radius: if enemy.enraged { 90.0 } else { 75.0 },
-                        warn: 1.15,
-                        damage: 18.0 * self.difficulty.damage_mult(),
-                    });
+                if enemy.boss_archetype == Some(BossArchetype::Broodmother) {
+                    let spread = if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
+                    for (dx, dy) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
+                        self.hazards.push(Hazard {
+                            pos: arena_rect().clamp_point(player_pos + Vec2::new(dx * spread, dy * spread), 84.0),
+                            radius: if enemy.boss_phase >= 3 { 62.0 } else { 54.0 },
+                            warn: 1.35,
+                            damage: 15.0 * self.difficulty.damage_mult(),
+                        });
+                    }
+                } else {
+                    let count = if enemy.enraged { 3 } else { 2 };
+                    for _ in 0..count {
+                        let offset = Vec2::from_angle(self.rng.range_f32(0.0, std::f32::consts::TAU)) * self.rng.range_f32(20.0, 140.0);
+                        self.hazards.push(Hazard { pos: player_pos + offset, radius: if enemy.enraged { 90.0 } else { 75.0 }, warn: 1.15, damage: 18.0 * self.difficulty.damage_mult() });
+                    }
                 }
                 self.events.push(GameEvent::Bomb);
                 self.camera.shake.add(0.2);
             }
-            boss_updates.push((
-                entity,
-                charge_cooldown,
-                charge_time,
-                summon_timer,
-                volley_timer,
-                hazard_timer,
-                new_charge_dir,
-            ));
+            if matches!(enemy.boss_archetype, Some(BossArchetype::Artillerist | BossArchetype::Harbinger)) && special_timer <= 0.0 {
+                let phase_factor = if enemy.boss_phase >= 3 { 0.78 } else if enemy.boss_phase == 2 { 0.90 } else { 1.0 };
+                special_timer = if enemy.boss_phase >= 3 { 5.2 } else if enemy.boss_phase == 2 { 6.8 } else { 8.5 };
+                let aim = player_pos - enemy.pos;
+                beams.push(BossBeam {
+                    origin: enemy.pos, angle: aim.y.atan2(aim.x),
+                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { -1.05 * phase_factor } else { 0.82 * phase_factor },
+                    length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else { 42.0 },
+                    warn: 1.15, life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
+                    damage: (17.0 + self.wave as f32 * 0.45) * self.difficulty.damage_mult(),
+                });
+            }
+            boss_updates.push((entity, charge_cooldown, charge_time, summon_timer, volley_timer, hazard_timer, special_timer, new_charge_dir));
         }
         for (
             entity,
@@ -1196,6 +1224,7 @@ impl Game {
             summon_timer,
             volley_timer,
             hazard_timer,
+            special_timer,
             charge_dir,
         ) in boss_updates
         {
@@ -1205,14 +1234,14 @@ impl Game {
                 boss.summon_timer = summon_timer;
                 boss.volley_timer = volley_timer;
                 boss.hazard_timer = hazard_timer;
+                boss.special_timer = special_timer;
                 boss.charge_dir = charge_dir;
             }
         }
         for bullet in volleys {
-            if self.enemy_bullets.len() < 200 {
-                self.enemy_bullets.push(bullet);
-            }
+            if self.enemy_bullets.len() < 200 { self.enemy_bullets.push(bullet); }
         }
+        self.boss_beams.extend(beams);
         for enemy in spawned {
             if self.enemies.len() < 400 {
                 self.enemies.insert(enemy);
@@ -1597,6 +1626,40 @@ impl Game {
                 Burst::new(6, 140.0, 2.0, 0.3, &[Rgba::rgb(239, 68, 68)]),
                 &mut self.rng,
             );
+        }
+    }
+
+    fn update_boss_beams(&mut self, dt: f32) {
+        let player_pos = self.player.pos;
+        let invuln = self.player.invuln;
+        let armor = self.stats.armor;
+        let mut damage_taken = 0.0f32;
+        self.boss_beams.retain_mut(|beam| {
+            if beam.warn > 0.0 {
+                beam.warn = (beam.warn - dt).max(0.0);
+                return true;
+            }
+            beam.angle += beam.angular_speed * dt;
+            beam.life -= dt;
+            if invuln <= 0.0 {
+                let dx = player_pos.x - beam.origin.x;
+                let dy = player_pos.y - beam.origin.y;
+                let along = dx * beam.angle.cos() + dy * beam.angle.sin();
+                let across = -dx * beam.angle.sin() + dy * beam.angle.cos();
+                if (0.0..=beam.length).contains(&along) && across.abs() <= beam.width * 0.5 + PLAYER_RADIUS {
+                    damage_taken = (beam.damage - armor).max(1.0);
+                }
+            }
+            beam.life > 0.0
+        });
+        if damage_taken > 0.0 {
+            self.player.hp -= damage_taken;
+            self.player.invuln = 0.48;
+            self.damage_taken += damage_taken as f64;
+            self.flash = 0.42;
+            self.events.push(GameEvent::Hurt);
+            self.camera.shake.add(0.35);
+            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -24.0), format!("-{:.0}", damage_taken), Rgba::rgb(248, 113, 113), 0.8, 35.0);
         }
     }
 
