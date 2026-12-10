@@ -1174,12 +1174,13 @@ impl Game {
             }
             if summon_timer <= 0.0 {
                 summon_timer = if enemy.enraged { 3.0 } else { 5.0 };
-                let adds = if enemy.enraged { 4 } else { 2 };
+                let adds = if enemy.boss_archetype == Some(BossArchetype::Devourer) { if enemy.enraged { 6 } else { 3 } } else if enemy.enraged { 4 } else { 2 };
                 for _ in 0..adds {
                     let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
                     let pos =
                         arena_rect().clamp_point(enemy.pos + Vec2::from_angle(angle) * 70.0, 20.0);
-                    spawned.push(Enemy::new(EnemyKind::Runner, pos, 1.2, 1.0, 1.0));
+                    let add_kind = if enemy.boss_archetype == Some(BossArchetype::Devourer) { EnemyKind::Tank } else { EnemyKind::Runner };
+                    spawned.push(Enemy::new(add_kind, pos, 1.2, 1.0, 1.0));
                 }
             }
             // Залп: кольцо снарядов + один прицельный в игрока.
@@ -1216,7 +1217,7 @@ impl Game {
                         damage: (22.0 + self.wave as f32 * 0.35) * self.difficulty.damage_mult(),
                     });
                 } else if matches!(enemy.boss_archetype, Some(BossArchetype::Broodmother | BossArchetype::Devourer)) {
-                    let spread = if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
+                    let spread = if enemy.boss_archetype == Some(BossArchetype::Devourer) { if enemy.boss_phase >= 3 { 158.0 } else { 132.0 } } else if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
                     for (dx, dy) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                         self.hazards.push(Hazard {
                             pos: arena_rect().clamp_point(player_pos + Vec2::new(dx * spread, dy * spread), 84.0),
@@ -1241,8 +1242,8 @@ impl Game {
                 let aim = player_pos - enemy.pos;
                 beams.push(BossBeam {
                     origin: enemy.pos, angle: aim.y.atan2(aim.x),
-                    angular_speed: if matches!(enemy.boss_archetype, Some(BossArchetype::Harbinger | BossArchetype::Stormcaller)) { -1.05 * phase_factor } else { 0.82 * phase_factor },
-                    length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else { 42.0 },
+                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Stormcaller) { -1.55 * phase_factor } else if enemy.boss_archetype == Some(BossArchetype::Harbinger) { -1.05 * phase_factor } else { 0.82 * phase_factor },
+                    length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else if enemy.boss_archetype == Some(BossArchetype::Stormcaller) { 34.0 } else { 42.0 },
                     warn: 1.15, life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
                     damage: (17.0 + self.wave as f32 * 0.45) * self.difficulty.damage_mult(),
                 });
