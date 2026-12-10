@@ -351,6 +351,21 @@ mod tests {
     use super::*;
 
     #[test]
+    fn version_two_checkpoint_migrates_without_losing_legacy_weapon_state() {
+        let checkpoint = sample_checkpoint();
+        let mut legacy = checkpoint.to_text().replace("run_version=3", "run_version=2");
+        legacy = legacy.lines().filter(|line| !line.starts_with("gear=")).map(|line| {
+            if let Some(value) = line.strip_prefix("weapon=") {
+                let mut parts = value.split(',');
+                format!("weapon={},{},{}", parts.next().unwrap_or("0"), parts.next().unwrap_or("1"), parts.next().unwrap_or("0"))
+            } else { line.to_string() }
+        }).collect::<Vec<_>>().join("\n");
+        let restored = RunCheckpoint::from_text(&legacy).expect("v2 checkpoint remains readable");
+        assert!(restored.gear.is_empty());
+        assert!(restored.weapons.iter().all(|(_, _, _, alternate)| !alternate));
+    }
+
+    #[test]
     fn checkpoint_roundtrip_preserves_build_and_progress() {
         let checkpoint = RunCheckpoint {
             version: RUN_SAVE_VERSION, character: CharacterKind::Ranger, difficulty: Difficulty::Cursed,
