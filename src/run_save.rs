@@ -123,7 +123,7 @@ impl RunCheckpoint {
         }
     }
 
-    /// Restore a checkpoint at the boss intermission. Combat entities are intentionally
+    /// Restore a checkpoint at a safe wave intermission. Combat entities are intentionally
     /// absent because checkpoints are only captured after the boss encounter is cleared.
     pub fn restore(&self, meta: &MetaProgress) -> Game {
         let mut game = Game::new_with_difficulty(self.character, meta, self.difficulty, self.seed);
