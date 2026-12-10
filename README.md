@@ -108,13 +108,22 @@ cargo test            # 106 тестов: движок, звук, мета, ге
 
 ```powershell
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1
+cargo run --release --bin balance -- --seed-set 1000-1100 --difficulty normal
 cargo run --release --bin balance -- --runs 50 --character oracle --difficulty nightmare --json
+cargo run --release --bin balance -- --runs 100 --character oracle --kite-radius 60
 cargo run --release --bin balance -- --help
 ```
 
 Параметры: `--runs N` (по умолчанию 100), `--seed N` (забег `i` берёт сид `seed + i`),
-`--difficulty normal|cursed|nightmare`, `--character ranger|juggernaut|oracle`, `--json`
-(одна строка JSON для скриптов). Сто забегов на «Обычной» — 2–3 секунды (Windows, release).
+`--seed-set A-B` (включающий диапазон сидов; сам задаёт число забегов, не сочетается с
+`--runs`/`--seed`), `--difficulty normal|cursed|nightmare`,
+`--character ranger|juggernaut|oracle`, `--kite-radius PX` (радиус кайтинга бота,
+по умолчанию 260 px; меньше — ближе к врагам, нужно для оружия ближнего боя),
+`--json` (одна строка JSON для скриптов), `--help`. Сто забегов на «Обычной» —
+2–3 секунды (Windows, release), 201 сид — около 6 секунд.
+
+Политика бота по умолчанию не изменилась: `--runs 100 --seed 1` даёт ту же таблицу,
+что и до появления флагов (проверяется регрессией базовой линии).
 
 Как читать таблицу:
 
