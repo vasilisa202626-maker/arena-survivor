@@ -30,6 +30,10 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      # macroquad с фичей audio на Linux тянет alsa-sys: нужны заголовки ALSA.
+      - name: Install Linux audio build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
