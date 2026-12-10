@@ -349,9 +349,17 @@ impl Bot {
             }
         };
 
+        let close_enemies = game
+            .enemies
+            .iter()
+            .filter(|(_, enemy)| enemy.pos.dist(player) < 150.0)
+            .count();
+        let danger = game.hp_fraction() < 0.45 || close_enemies >= 3;
+
         InputState {
             move_dir: steer,
             aim,
+            ability: danger && game.ability_ready(),
             ..InputState::default()
         }
     }
@@ -683,5 +691,29 @@ mod tests {
         let new_weapon = bot.score_choice(&game, Choice::Weapon(WeaponKind::Knife));
         let passive = bot.score_choice(&game, Choice::Passive(PassiveKind::Might));
         assert!(new_weapon > passive);
+    }
+
+    #[test]
+    fn bot_dashes_when_surrounded_and_low_health() {
+        let mut game = Game::new(
+            crate::characters::CharacterKind::Ranger,
+            &crate::meta::MetaProgress::default(),
+            77,
+        );
+        game.enemies.clear();
+        for index in 0..3 {
+            game.enemies.insert(crate::game::Enemy::new(
+                crate::game::EnemyKind::Chaser,
+                Vec2::new(20.0 + index as f32 * 5.0, 0.0),
+                1.0,
+                1.0,
+                1.0,
+            ));
+        }
+        game.player.hp = game.player.max_hp * 0.3;
+        let mut bot = Bot::new();
+        let mut rng = Rng::new(1);
+        let input = bot.decide(&game, &mut rng);
+        assert!(input.ability, "бот должен использовать рывок в опасности");
     }
 }

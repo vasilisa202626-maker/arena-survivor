@@ -9,3 +9,7 @@ demo-run-err.txt
 
 # Артефакты прогонов баланс-харнесса
 balance-results-*.jsonl
+
+# Сборки и архивы
+/dist/
+*.tar.gz

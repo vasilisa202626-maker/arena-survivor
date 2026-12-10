@@ -6,7 +6,19 @@
 - Резонансы реликвий: шесть пар; вычисляются из текущего инвентаря, отдельно не сохраняются.
 - Миграция форматов сохранения не требуется.
 
-# HANDOFF — Arena Survivor 5.13.0 (Boss Dominion)
+# HANDOFF — Arena Survivor 5.14.0 (Active Dominion)
+
+## Состояние проверки (Windows, 2026-12-10)
+
+- Версия 5.14.0, тег `v5.14.0`; **176 тестов**, `cargo fmt --check`,
+  `cargo clippy --all-targets` и `cargo build --release` — зелёные.
+- Новое: рывок (`Space`, 5 с кулдаун), DPS/золото на итогах, профайлер `F3`,
+  golden-тест детерминизма, docs/ARCHITECTURE + determinism-audit, CONTRIBUTING,
+  шаблоны Issue/PR и GitHub Release workflow.
+- Детерминизм: `HashMap` в `spatial.rs` — только lookup, порядок обхода задают
+  циклы и `Slab`; `SystemTime::now()` — только выбор сида в `main.rs`.
+- Подробности — `CHANGELOG.md` и `docs/`.
+
 
 ## Состояние проверки (Windows, 2026-12-10)
 

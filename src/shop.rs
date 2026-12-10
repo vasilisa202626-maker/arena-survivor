@@ -199,6 +199,7 @@ impl IntermissionShop {
             }
         }
         self.offers.remove(index);
+        game.gold_spent += offer.price as u64;
         Ok(offer.item)
     }
 }
@@ -235,5 +236,21 @@ mod tests {
     #[test]
     fn discount_never_makes_an_offer_free() {
         assert!(ShopOffer::for_wave(ShopItem::Might, 1, 9.0).price >= 1);
+    }
+
+    #[test]
+    fn purchasing_records_spent_gold() {
+        let mut game = Game::new(
+            crate::characters::CharacterKind::Ranger,
+            &crate::meta::MetaProgress::default(),
+            9,
+        );
+        game.earned_gold = 10_000;
+        let mut shop =
+            IntermissionShop::new(1, game.stats.luck, game.stats.shop_discount, &mut game.rng);
+        assert!(!shop.offers.is_empty());
+        let price = shop.offers[0].price;
+        shop.buy(0, &mut game).expect("покупка в магазине");
+        assert_eq!(game.gold_spent, price as u64);
     }
 }

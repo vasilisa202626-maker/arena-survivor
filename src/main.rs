@@ -26,7 +26,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.13: Boss Dominion".to_owned(),
+        window_title: "Arena Survivor 5.14: Active Dominion".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -52,6 +52,7 @@ struct SoundBank {
     chest: Option<Sound>,
     bomb: Option<Sound>,
     reroll: Option<Sound>,
+    dash: Option<Sound>,
     victory: Option<Sound>,
     game_over: Option<Sound>,
     music: Option<Sound>,
@@ -82,6 +83,7 @@ impl SoundBank {
             chest: load_sound_from_bytes(&arena::audio::chest()).await.ok(),
             bomb: load_sound_from_bytes(&arena::audio::bomb()).await.ok(),
             reroll: load_sound_from_bytes(&arena::audio::reroll()).await.ok(),
+            dash: load_sound_from_bytes(&arena::audio::dash()).await.ok(),
             victory: load_sound_from_bytes(&arena::audio::victory()).await.ok(),
             game_over: load_sound_from_bytes(&arena::audio::game_over()).await.ok(),
             music: load_sound_from_bytes(&arena::audio::music()).await.ok(),
@@ -134,6 +136,7 @@ impl SoundBank {
             GameEvent::Chest => self.play(self.chest.as_ref(), muted, 0.6),
             GameEvent::Bomb => self.play(self.bomb.as_ref(), muted, 0.7),
             GameEvent::Reroll => self.play(self.reroll.as_ref(), muted, 0.5),
+            GameEvent::Dash => self.play(self.dash.as_ref(), muted, 0.5),
             GameEvent::Victory => self.play(self.victory.as_ref(), muted, 0.8),
             GameEvent::Defeat => self.play(self.game_over.as_ref(), muted, 0.8),
             _ => {}
@@ -234,6 +237,9 @@ async fn main() {
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
+    let mut profiler_on = false;
+    let mut profiler_update_ms = 0.0f32;
+    let mut profiler_draw_ms = 0.0f32;
     let mut music_on = true;
     let mut frozen_demo = false;
     bank.start_music(muted, music_on);
@@ -314,10 +320,14 @@ async fn main() {
         let frame_dt = (now - last).max(0.0);
         last = now;
         let screen_size = mq::vec2(mq::screen_width(), mq::screen_height());
+        let frame_start = mq::get_time();
 
         if mq::is_key_pressed(mq::KeyCode::F11) {
             fullscreen = !fullscreen;
             mq::set_fullscreen(fullscreen);
+        }
+        if mq::is_key_pressed(mq::KeyCode::F3) {
+            profiler_on = !profiler_on;
         }
         if mq::is_key_pressed(mq::KeyCode::N) {
             music_on = !music_on;
@@ -562,6 +572,10 @@ async fn main() {
             };
         }
 
+        let update_elapsed = ((mq::get_time() - frame_start) * 1000.0) as f32;
+        profiler_update_ms = profiler_update_ms * 0.9 + update_elapsed * 0.1;
+        let draw_start = mq::get_time();
+
         if let Some(game) = run.as_ref() {
             draw_run(game, screen_size, muted);
         } else {
@@ -574,6 +588,17 @@ async fn main() {
             }
         }
         draw_toasts(&toasts, screen_size);
+        let draw_elapsed = ((mq::get_time() - draw_start) * 1000.0) as f32;
+        profiler_draw_ms = profiler_draw_ms * 0.9 + draw_elapsed * 0.1;
+        if profiler_on {
+            draw_profiler(
+                screen_size,
+                frame_dt,
+                profiler_update_ms,
+                profiler_draw_ms,
+                run.as_ref(),
+            );
+        }
 
         mq::next_frame().await;
     }
@@ -755,6 +780,7 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
         skip: mq::is_key_pressed(mq::KeyCode::S),
         restart: mq::is_key_pressed(mq::KeyCode::R),
         toggle_pause: mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::P),
+        ability: mq::is_key_pressed(mq::KeyCode::Space),
     }
 }
 
@@ -1093,6 +1119,7 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_float_texts(game, screen_size);
 
     draw_hud(game, screen);
+    draw_ability(game, screen);
     draw_minimap(game, screen);
     draw_low_hp_vignette(game, screen);
     if game.flash > 0.0 {
@@ -1699,6 +1726,93 @@ fn draw_float_texts(game: &Game, screen: Vec2) {
             color_alpha(text.color, life),
         );
     }
+}
+
+fn draw_profiler(
+    screen: mq::Vec2,
+    frame_dt: f64,
+    update_ms: f32,
+    draw_ms: f32,
+    game: Option<&Game>,
+) {
+    let fps = if frame_dt > 0.0 {
+        (1.0 / frame_dt) as f32
+    } else {
+        0.0
+    };
+    let width = 300.0;
+    let height = 110.0;
+    let x = screen.x - width - 22.0;
+    let y = screen.y - height - 120.0;
+    mq::draw_rectangle(x, y, width, height, mq::Color::new(0.02, 0.03, 0.06, 0.88));
+    mq::draw_rectangle_lines(
+        x,
+        y,
+        width,
+        height,
+        1.5,
+        mq::Color::new(0.35, 0.55, 0.65, 0.9),
+    );
+    let white = mq::Color::new(0.85, 0.92, 0.98, 1.0);
+    mq::draw_text(format!("FPS {:.0}", fps), x + 10.0, y + 24.0, 17.0, white);
+    mq::draw_text(
+        format!("update {:.2} ms", update_ms),
+        x + 10.0,
+        y + 46.0,
+        15.0,
+        mq::Color::new(0.62, 0.86, 0.95, 1.0),
+    );
+    mq::draw_text(
+        format!("draw   {:.2} ms", draw_ms),
+        x + 10.0,
+        y + 66.0,
+        15.0,
+        mq::Color::new(0.70, 0.86, 0.70, 1.0),
+    );
+    if let Some(game) = game {
+        mq::draw_text(
+            format!(
+                "врагов {} | пуль {} | зон {}",
+                game.enemies.len(),
+                game.bullets.len() + game.enemy_bullets.len(),
+                game.hazards.len()
+            ),
+            x + 10.0,
+            y + 88.0,
+            13.0,
+            mq::Color::new(0.60, 0.66, 0.76, 1.0),
+        );
+    }
+}
+
+fn draw_ability(game: &Game, screen: mq::Vec2) {
+    let x = 22.0;
+    let y = screen.y - 150.0;
+    let size = 56.0;
+    let ready = game.ability_ready();
+    let accent = if ready {
+        mq::Color::new(0.35, 0.95, 0.80, 1.0)
+    } else {
+        mq::Color::new(0.40, 0.46, 0.55, 1.0)
+    };
+    mq::draw_rectangle(x, y, size, size, mq::Color::new(0.07, 0.10, 0.15, 0.92));
+    mq::draw_rectangle_lines(x, y, size, size, 2.0, accent);
+    let progress = game.ability_progress();
+    mq::draw_rectangle(
+        x + 3.0,
+        y + size - (size - 6.0) * progress - 3.0,
+        size - 6.0,
+        (size - 6.0) * progress,
+        mq::Color::new(0.30, 0.85, 0.72, 0.45),
+    );
+    mq::draw_text("РЫВОК", x + 5.0, y + 22.0, 15.0, mq::WHITE);
+    mq::draw_text(
+        if ready { "SPACE" } else { "..." },
+        x + 5.0,
+        y + 42.0,
+        13.0,
+        accent,
+    );
 }
 
 fn draw_hud(game: &Game, screen: mq::Vec2) {
@@ -2378,10 +2492,25 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         mq::Color::new(0.66, 0.72, 0.82, 1.0),
         screen,
     );
+    let dps = if game.elapsed > 0.1 {
+        game.damage_dealt / game.elapsed as f64
+    } else {
+        0.0
+    };
+    text_center(
+        &format!(
+            "DPS: {:.0} | золото: собрано {} / потрачено {}",
+            dps, game.gold_collected, game.gold_spent
+        ),
+        screen.y * 0.38 + 136.0,
+        16.0,
+        mq::Color::new(0.72, 0.80, 0.66, 1.0),
+        screen,
+    );
     if victory {
         text_center(
             "C - бесконечный режим | R - в меню",
-            screen.y * 0.38 + 156.0,
+            screen.y * 0.38 + 172.0,
             21.0,
             mq::Color::new(0.75, 0.85, 0.90, 1.0),
             screen,
@@ -2389,7 +2518,7 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
     } else {
         text_center(
             "R - в меню",
-            screen.y * 0.38 + 156.0,
+            screen.y * 0.38 + 172.0,
             21.0,
             mq::Color::new(0.70, 0.75, 0.85, 1.0),
             screen,

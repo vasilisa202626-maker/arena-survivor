@@ -790,4 +790,17 @@ mod tests {
         assert!(parse_args(&args(&["--seed-set", "1-10", "--seed", "5"])).is_err());
         assert!(parse_args(&args(&["--bogus"])).is_err());
     }
+
+    #[test]
+    fn same_seed_reports_are_identical() {
+        let meta = MetaProgress::default();
+        let first = run_one(4242, CharacterKind::Ranger, Difficulty::Normal, &meta);
+        let second = run_one(4242, CharacterKind::Ranger, Difficulty::Normal, &meta);
+        assert_eq!(first.waves, second.waves);
+        assert_eq!(first.kills, second.kills);
+        assert_eq!(first.level, second.level);
+        assert_eq!(first.gold, second.gold);
+        assert!((first.seconds - second.seconds).abs() < 1e-6);
+        assert!((first.damage_dealt - second.damage_dealt).abs() < 1e-6);
+    }
 }

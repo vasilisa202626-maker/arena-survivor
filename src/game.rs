@@ -36,6 +36,12 @@ pub const MAX_WEAPONS: usize = 6;
 const BOSS_EVERY_N_WAVES: u32 = 3;
 const ELITE_INTERVAL: f32 = 30.0;
 
+/// Кулдаун активной способности (рывок).
+pub const ABILITY_COOLDOWN: f32 = 5.0;
+const DASH_TIME: f32 = 0.18;
+const DASH_SPEED: f32 = 950.0;
+const DASH_INVULN: f32 = 0.35;
+
 pub const COLOR_PLAYER: Rgba = Rgba::rgb(94, 234, 212);
 pub const COLOR_BULLET: Rgba = Rgba::rgb(253, 224, 71);
 pub const COLOR_GEM: Rgba = Rgba::rgb(74, 222, 128);
@@ -699,6 +705,7 @@ pub enum GameEvent {
     Chest,
     Bomb,
     Reroll,
+    Dash,
     Wave,
     Victory,
     Defeat,
@@ -806,6 +813,8 @@ pub struct InputState {
     pub skip: bool,
     pub restart: bool,
     pub toggle_pause: bool,
+    /// Нажатие активной способности (рывок).
+    pub ability: bool,
 }
 
 type BossTimers = (Entity, f32, f32, f32, f32, f32, f32, Vec2);
@@ -876,6 +885,14 @@ pub struct Game {
     pub secret_room: SecretRoom,
     /// Bit 0: Eclipse Monarch; bit 1: Abyssal Twins.
     pub secret_boss_mask: u8,
+    /// Остаток кулдауна рывка в секундах.
+    pub ability_cooldown: f32,
+    /// Остаток времени активного рывка.
+    pub dash_timer: f32,
+    /// Направление рывка.
+    pub dash_dir: Vec2,
+    /// Сколько золота забега потрачено в магазинах.
+    pub gold_spent: u64,
 }
 
 impl Game {
@@ -960,6 +977,10 @@ impl Game {
                 ..SecretRoom::for_biome(crate::biomes::for_wave(1).kind)
             },
             secret_boss_mask: 0,
+            ability_cooldown: 0.0,
+            dash_timer: 0.0,
+            dash_dir: Vec2::new(1.0, 0.0),
+            gold_spent: 0,
         };
         game.wave = 1;
         game.spawn_wave();
@@ -1159,6 +1180,7 @@ impl Game {
         self.player.hp = (self.player.hp + self.stats.regen * dt).min(self.player.max_hp);
         self.player.invuln = (self.player.invuln - dt).max(0.0);
 
+        self.update_ability(dt, input);
         self.move_player(dt, input);
         self.camera.follow(self.player.pos, dt, 9.0);
 
@@ -1227,7 +1249,58 @@ impl Game {
     fn move_player(&mut self, dt: f32, input: &InputState) {
         let speed = self.stats.move_speed.max(60.0);
         self.player.pos += input.move_dir.normalized() * speed * dt;
+        if self.dash_timer > 0.0 {
+            self.player.pos += self.dash_dir * DASH_SPEED * dt;
+        }
         self.player.pos = arena_rect().clamp_point(self.player.pos, PLAYER_RADIUS);
+    }
+
+    /// Активная способность: короткий рывок с неуязвимостью.
+    fn update_ability(&mut self, dt: f32, input: &InputState) {
+        self.ability_cooldown = (self.ability_cooldown - dt).max(0.0);
+        self.dash_timer = (self.dash_timer - dt).max(0.0);
+        if !input.ability || self.ability_cooldown > 0.0 {
+            return;
+        }
+        let dir = input.move_dir.normalized();
+        let mut dash_dir = if dir.len_sq() > 0.01 {
+            dir
+        } else {
+            (input.aim - self.player.pos).normalized()
+        };
+        if dash_dir.len_sq() < 0.01 {
+            dash_dir = Vec2::new(1.0, 0.0);
+        }
+        self.dash_dir = dash_dir;
+        self.dash_timer = DASH_TIME;
+        self.ability_cooldown = ABILITY_COOLDOWN;
+        self.player.invuln = self.player.invuln.max(DASH_INVULN);
+        self.events.push(GameEvent::Dash);
+        self.camera.shake.add(0.15);
+        self.particles.spawn_burst(
+            self.player.pos,
+            Burst::new(
+                8,
+                180.0,
+                2.0,
+                0.25,
+                &[COLOR_PLAYER, Rgba::rgb(255, 255, 255)],
+            ),
+            &mut self.rng,
+        );
+    }
+
+    /// Готов ли рывок (для HUD).
+    pub fn ability_ready(&self) -> bool {
+        self.ability_cooldown <= 0.0
+    }
+
+    /// Прогресс кулдауна: 1.0 — готов, 0.0 — только что использован.
+    pub fn ability_progress(&self) -> f32 {
+        if ABILITY_COOLDOWN <= 0.0 {
+            return 1.0;
+        }
+        1.0 - (self.ability_cooldown / ABILITY_COOLDOWN).clamp(0.0, 1.0)
     }
 
     /// Move enemies and return contact damage dealt to the player this frame.
@@ -3247,6 +3320,7 @@ mod tests {
             skip: false,
             restart: false,
             toggle_pause: false,
+            ability: false,
         }
     }
 
@@ -4096,5 +4170,47 @@ mod tests {
         }
         assert!(EnemyKind::FrostWisp.speed() > EnemyKind::BriarGuard.speed());
         assert!(EnemyKind::BriarGuard.max_hp() > EnemyKind::EmberHound.max_hp());
+    }
+
+    #[test]
+    fn dash_uses_cooldown_grants_invulnerability_and_moves() {
+        let mut game = new_game(CharacterKind::Ranger, 71);
+        game.enemies.clear();
+        game.player.invuln = 0.0;
+        let before = game.player.pos;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                move_dir: Vec2::new(1.0, 0.0),
+                aim: game.player.pos + Vec2::new(100.0, 0.0),
+                ability: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert!(game.events.contains(&GameEvent::Dash));
+        assert!(game.ability_cooldown > 0.0);
+        assert!(game.dash_timer > 0.0);
+        assert!(game.player.invuln > 0.0);
+        assert!(game.player.pos.x > before.x);
+
+        let cooldown = game.ability_cooldown;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                ability: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert!(
+            game.ability_cooldown <= cooldown,
+            "повторное нажатие не должно сбрасывать кулдаун"
+        );
+
+        game.ability_cooldown = 0.05;
+        game.update(0.5, &idle_input(), &MetaProgress::default());
+        assert!(game.ability_ready());
+        assert!((game.ability_progress() - 1.0).abs() < 1e-6);
     }
 }
