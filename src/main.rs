@@ -13,6 +13,7 @@ use arena::game::{
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
 use arena::rng::Rng;
+use arena::relics::RelicKind;
 use arena::time::FixedTimestep;
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
@@ -1551,6 +1552,11 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::Color::new(0.65, 0.73, 0.84, 1.0)
     });
 
+    if !game.relics.is_empty() {
+        let relic_names = game.relics.iter().map(|relic| relic.name()).collect::<Vec<_>>().join(" / ");
+        mq::draw_text(&format!("РЕЛИКВИИ: {}", relic_names), 22.0, 126.0, 13.0, mq::Color::new(0.78, 0.68, 1.0, 1.0));
+    }
+
     // Здоровье.
     let hp_width = 250.0;
     mq::draw_rectangle(
@@ -1804,6 +1810,7 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
             Choice::Weapon(kind) => color(kind.color()),
             Choice::Passive(_) => mq::Color::new(0.30, 0.85, 0.80, 1.0),
             Choice::Gold(_) => color(COLOR_COIN),
+            Choice::Relic(kind) => color(kind.color()),
         };
         mq::draw_rectangle(
             x,
