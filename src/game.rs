@@ -2273,6 +2273,8 @@ impl Game {
     }
 
     fn apply_choice(&mut self, choice: Choice, meta: &MetaProgress) {
+        let previous_fusions = self.active_fusions();
+        let previous_gear_set = self.active_gear_set_name();
         match choice {
             Choice::Weapon(kind) => {
                 if let Some(weapon) = self.weapon_mut(kind) {
@@ -2305,6 +2307,15 @@ impl Game {
                 }
             }
             Choice::Gold(amount) => self.earned_gold += amount as u64,
+        }
+        for fusion in self.active_fusions().into_iter().filter(|fusion| !previous_fusions.contains(fusion)) {
+            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -72.0), format!("СЛИЯНИЕ: {}", fusion.name()), COLOR_CRIT, 2.0, 14.0);
+            self.camera.shake.add(0.35);
+        }
+        if previous_gear_set.is_none() {
+            if let Some(name) = self.active_gear_set_name() {
+                self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -92.0), format!("КОМПЛЕКТ: {}", name), Rgba::rgb(255, 205, 90), 2.0, 12.0);
+            }
         }
         self.recompute_stats(meta);
     }
