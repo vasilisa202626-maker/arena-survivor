@@ -1,6 +1,22 @@
 //! Run-only equipment: two slots with distinct stat hooks and build affinities.
 use crate::game::{PassiveKind, Stats, WeaponKind};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[repr(u8)]
+pub enum ItemRarity { Common = 0, Rare = 1, Epic = 2, Legendary = 3 }
+impl ItemRarity {
+    pub fn from_tier(tier: u8) -> Self { match tier { 1 => Self::Rare, 2 => Self::Epic, 3.. => Self::Legendary, _ => Self::Common } }
+    pub fn name(self) -> &'static str { match self { Self::Common => "Обычный", Self::Rare => "Редкий", Self::Epic => "Эпический", Self::Legendary => "Легендарный" } }
+    pub fn multiplier(self) -> f32 { match self { Self::Common => 1.0, Self::Rare => 1.25, Self::Epic => 1.6, Self::Legendary => 2.1 } }
+    pub fn roll(luck: f32, roll: f32) -> Self {
+        let luck_bonus = ((luck - 1.0).max(0.0) * 0.035).min(0.12);
+        let legendary = 0.015 + luck_bonus * 0.18;
+        let epic = 0.085 + luck_bonus * 0.35;
+        let rare = 0.28 + luck_bonus * 0.55;
+        if roll < legendary { Self::Legendary } else if roll < legendary + epic { Self::Epic } else if roll < legendary + epic + rare { Self::Rare } else { Self::Common }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GearKind { WarDrum, AegisCoil, PhaseBoots, PrismLens, ChronoSpindle, GreedEngine }
 
@@ -30,6 +46,29 @@ impl GearKind {
         Self::ChronoSpindle => stats.cooldown = (stats.cooldown - 0.06).max(0.45),
         Self::GreedEngine => { stats.greed += 0.14; stats.luck += 0.06; },
     }}
+    pub fn apply_quality(self, rarity: ItemRarity, stats: &mut Stats) {
+        let extra = rarity.multiplier() - 1.0;
+        match self {
+            Self::WarDrum => stats.might += 0.08 * extra,
+            Self::AegisCoil => { stats.armor += extra; stats.max_hp += 10.0 * extra; },
+            Self::PhaseBoots => stats.move_speed += 22.0 * extra,
+            Self::PrismLens => { stats.area += 0.10 * extra; stats.crit_chance += 0.04 * extra; },
+            Self::ChronoSpindle => stats.cooldown = (stats.cooldown - 0.06 * extra).max(0.40),
+            Self::GreedEngine => { stats.greed += 0.14 * extra; stats.luck += 0.06 * extra; },
+        }
+    }
+}
+
+pub fn apply_gear_set(gear: &[GearKind], stats: &mut Stats) -> Option<&'static str> {
+    if gear.len() < 2 { return None; }
+    let has = |kind| gear.contains(&kind);
+    if has(GearKind::WarDrum) && has(GearKind::PrismLens) {
+        stats.might += 0.08; stats.crit_chance += 0.06; Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ")
+    } else if has(GearKind::AegisCoil) && has(GearKind::PhaseBoots) {
+        stats.armor += 1.0; stats.move_speed += 16.0; stats.max_hp += 12.0; Some("НЕПРОБИВАЕМЫЙ КОМПЛЕКТ")
+    } else if has(GearKind::ChronoSpindle) && has(GearKind::GreedEngine) {
+        stats.cooldown = (stats.cooldown - 0.05).max(0.40); stats.greed += 0.12; Some("ХРОНО-ЭКОНОМИЧЕСКИЙ КОМПЛЕКТ")
+    } else { None }
 }
 
 pub fn apply_gear_affinities(gear: &[GearKind], weapons: &[WeaponKind], passives: &[PassiveKind], stats: &mut Stats) {
