@@ -135,7 +135,6 @@ impl IntermissionShop {
             }
             ShopItem::Vitality => {
                 game.shop_max_hp_bonus += 12.0;
-                game.player.hp = (game.player.hp + 12.0).min(game.player.max_hp + 12.0);
             }
             ShopItem::Might => game.shop_might_bonus += 0.08,
             ShopItem::Magnet => game.shop_magnet_bonus += 0.25,
