@@ -1579,7 +1579,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             12.0,
             mq::Color::new(0.85, 0.15, 0.25, 1.0),
         );
-        mq::draw_text("БОСС", x, 72.0, 15.0, mq::Color::new(1.0, 0.55, 0.55, 1.0));
+        let boss_name = game.boss
+            .and_then(|entity| game.enemies.get(entity))
+            .and_then(|enemy| enemy.boss_archetype)
+            .map(|archetype| archetype.profile().name)
+            .unwrap_or("БОСС");
+        mq::draw_text(boss_name, x, 72.0, 15.0, mq::Color::new(1.0, 0.55, 0.55, 1.0));
     }
 
     // Счётчики.
