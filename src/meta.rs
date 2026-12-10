@@ -353,7 +353,14 @@ impl MetaProgress {
         unlocked
     }
 
-    pub fn evaluate_long_term_achievements(&mut self, victory: bool, difficulty: u8, boss_kills: u32, fusion_count: usize, legendary_gear: bool) -> Vec<Achievement> {
+    pub fn evaluate_long_term_achievements(
+        &mut self,
+        victory: bool,
+        difficulty: u8,
+        boss_kills: u32,
+        fusion_count: usize,
+        legendary_gear: bool,
+    ) -> Vec<Achievement> {
         let conditions = [
             (Achievement::FirstFusion, fusion_count >= 1),
             (Achievement::FusionCollector, fusion_count >= 3),
@@ -450,7 +457,9 @@ impl MetaProgress {
         }
         let temporary = path.with_extension("txt.tmp");
         fs::write(&temporary, self.to_text())?;
-        if path.exists() { fs::remove_file(path)?; }
+        if path.exists() {
+            fs::remove_file(path)?;
+        }
         fs::rename(temporary, path)
     }
 
@@ -531,8 +540,10 @@ mod tests {
 
     #[test]
     fn long_term_milestones_unlock_once_and_keep_legacy_achievements() {
-        let mut progress = MetaProgress::default();
-        progress.gold = 777;
+        let mut progress = MetaProgress {
+            gold: 777,
+            ..Default::default()
+        };
         progress.achievements[Achievement::FirstVictory.index()] = true;
         progress.records.runs = 10;
         let unlocked = progress.evaluate_long_term_achievements(true, 2, 6, 3, true);

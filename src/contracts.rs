@@ -39,7 +39,13 @@ impl RunContract {
             ContractKind::Evolutionist => (1.0, 100),
             ContractKind::Endurance => (180.0, 80),
         };
-        Self { kind, progress: 0.0, target, reward, completed: false }
+        Self {
+            kind,
+            progress: 0.0,
+            target,
+            reward,
+            completed: false,
+        }
     }
 
     pub fn title(&self) -> &'static str {
@@ -74,15 +80,24 @@ impl RunContract {
         elapsed: f32,
         evolved: bool,
     ) -> bool {
-        if self.completed { return false; }
+        if self.completed {
+            return false;
+        }
         self.progress = match self.kind {
             ContractKind::Exterminator => kills as f32,
             ContractKind::EliteHunter => elite_kills as f32,
             ContractKind::BossBreaker => boss_kills as f32,
             ContractKind::Quartermaster => xp_collected as f32,
-            ContractKind::Evolutionist => if evolved { 1.0 } else { 0.0 },
+            ContractKind::Evolutionist => {
+                if evolved {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
             ContractKind::Endurance => elapsed,
-        }.min(self.target);
+        }
+        .min(self.target);
         if self.progress >= self.target {
             self.completed = true;
             true
@@ -92,7 +107,11 @@ impl RunContract {
     }
 
     pub fn fraction(&self) -> f32 {
-        if self.target <= 0.0 { 0.0 } else { (self.progress / self.target).clamp(0.0, 1.0) }
+        if self.target <= 0.0 {
+            0.0
+        } else {
+            (self.progress / self.target).clamp(0.0, 1.0)
+        }
     }
 
     pub fn progress_text(&self) -> String {
@@ -110,7 +129,10 @@ mod tests {
 
     #[test]
     fn contract_selection_is_deterministic() {
-        assert_eq!(RunContract::for_seed(42).kind, RunContract::for_seed(42).kind);
+        assert_eq!(
+            RunContract::for_seed(42).kind,
+            RunContract::for_seed(42).kind
+        );
         assert_ne!(RunContract::for_seed(1).kind, RunContract::for_seed(2).kind);
     }
 

@@ -6,20 +6,20 @@
 //! bosses, boss health bars, permanent gold progression between runs and short
 //! repeatable stages with a final boss.
 
-use crate::camera::Camera;
-use crate::contracts::RunContract;
-use crate::momentum::KillMomentum;
-use crate::relics::RelicKind;
-use crate::gear::{GearKind, ItemRarity};
-use crate::shop::IntermissionShop;
 use crate::bosses::BossArchetype;
+use crate::camera::Camera;
 use crate::characters::CharacterKind;
+use crate::contracts::RunContract;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
+use crate::gear::{GearKind, ItemRarity};
 use crate::math::{clamp, Rect, Rgba, Vec2};
 use crate::meta::MetaProgress;
+use crate::momentum::KillMomentum;
 use crate::particles::{Burst, Particles};
+use crate::relics::RelicKind;
 use crate::rng::Rng;
+use crate::shop::IntermissionShop;
 use crate::spatial::SpatialHash;
 
 /// Half of the playable arena.
@@ -273,7 +273,16 @@ impl WeaponKind {
     }
 
     pub fn alternate_evolved_name(self) -> &'static str {
-        match self { WeaponKind::Pistol => "Ионный пронзатель", WeaponKind::Shotgun => "Громовой залп", WeaponKind::Orbit => "Планетарный разлом", WeaponKind::Aura => "Солнечная корона", WeaponKind::Knife => "Фантомный шквал", WeaponKind::Lightning => "Цепная буря", WeaponKind::Boomerang => "Эхо-циклон", WeaponKind::Mine => "Сингулярность" }
+        match self {
+            WeaponKind::Pistol => "Ионный пронзатель",
+            WeaponKind::Shotgun => "Громовой залп",
+            WeaponKind::Orbit => "Планетарный разлом",
+            WeaponKind::Aura => "Солнечная корона",
+            WeaponKind::Knife => "Фантомный шквал",
+            WeaponKind::Lightning => "Цепная буря",
+            WeaponKind::Boomerang => "Эхо-циклон",
+            WeaponKind::Mine => "Сингулярность",
+        }
     }
 
     pub fn evolved_name(self) -> &'static str {
@@ -378,7 +387,9 @@ impl Weapon {
     }
 
     pub fn display_name(&self) -> &'static str {
-        if self.evolved && self.evolved_alt { self.kind.alternate_evolved_name() } else if self.evolved {
+        if self.evolved && self.evolved_alt {
+            self.kind.alternate_evolved_name()
+        } else if self.evolved {
             self.kind.evolved_name()
         } else {
             self.kind.name()
@@ -418,7 +429,11 @@ impl Choice {
             Choice::Weapon(kind) => kind.name().to_string(),
             Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
             Choice::EvolveAlt(kind) => format!("АЛЬТ. ЭВОЛЮЦИЯ: {}", kind.alternate_evolved_name()),
-            Choice::Gear(kind, tier) => format!("{}: {}", ItemRarity::from_tier(tier).name().to_uppercase(), kind.name()),
+            Choice::Gear(kind, tier) => format!(
+                "{}: {}",
+                ItemRarity::from_tier(tier).name().to_uppercase(),
+                kind.name()
+            ),
             Choice::Passive(kind) => kind.name().to_string(),
             Choice::Gold(amount) => format!("+{amount} золота"),
             Choice::Relic(kind) => format!("РЕЛИКВИЯ: {}", kind.name()),
@@ -428,9 +443,21 @@ impl Choice {
     pub fn description(self) -> String {
         match self {
             Choice::Weapon(kind) => kind.description().to_string(),
-            Choice::Evolve(kind) => format!("{} -> {}: мощь и пробитие", kind.name(), kind.evolved_name()),
-            Choice::EvolveAlt(kind) => format!("{} -> {}: особая специализация", kind.name(), kind.alternate_evolved_name()),
-            Choice::Gear(kind, tier) => format!("{} | качество {}x", kind.description(), ItemRarity::from_tier(tier).multiplier()),
+            Choice::Evolve(kind) => format!(
+                "{} -> {}: мощь и пробитие",
+                kind.name(),
+                kind.evolved_name()
+            ),
+            Choice::EvolveAlt(kind) => format!(
+                "{} -> {}: особая специализация",
+                kind.name(),
+                kind.alternate_evolved_name()
+            ),
+            Choice::Gear(kind, tier) => format!(
+                "{} | качество {}x",
+                kind.description(),
+                ItemRarity::from_tier(tier).multiplier()
+            ),
             Choice::Passive(kind) => kind.description().to_string(),
             Choice::Gold(_) => "потратьте на постоянные улучшения".to_string(),
             Choice::Relic(kind) => kind.description().to_string(),
@@ -538,7 +565,11 @@ pub enum EliteAffix {
 
 impl EliteAffix {
     pub fn name(self) -> &'static str {
-        match self { Self::Swift => "Стремительный", Self::Bulwark => "Бронированный", Self::Ravager => "Разрушитель" }
+        match self {
+            Self::Swift => "Стремительный",
+            Self::Bulwark => "Бронированный",
+            Self::Ravager => "Разрушитель",
+        }
     }
 }
 
@@ -727,6 +758,8 @@ pub struct InputState {
     pub toggle_pause: bool,
 }
 
+type BossTimers = (Entity, f32, f32, f32, f32, f32, f32, Vec2);
+
 pub struct Game {
     pub character: CharacterKind,
     pub difficulty: Difficulty,
@@ -899,15 +932,28 @@ impl Game {
             passive.kind.apply(passive.level, &mut stats);
         }
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
-        for relic in &self.relics { relic.apply(&mut stats); }
+        for relic in &self.relics {
+            relic.apply(&mut stats);
+        }
         crate::synergy::apply_relic_resonances(&self.relics, &mut stats);
         for (index, item) in self.gear.iter().enumerate() {
             item.apply(&mut stats);
-            item.apply_quality(ItemRarity::from_tier(*self.gear_quality.get(index).unwrap_or(&0)), &mut stats);
+            item.apply_quality(
+                ItemRarity::from_tier(*self.gear_quality.get(index).unwrap_or(&0)),
+                &mut stats,
+            );
         }
         crate::gear::apply_gear_set(&self.gear, &mut stats);
-        let weapon_kinds = self.weapons.iter().map(|weapon| weapon.kind).collect::<Vec<_>>();
-        let passive_kinds = self.passives.iter().map(|passive| passive.kind).collect::<Vec<_>>();
+        let weapon_kinds = self
+            .weapons
+            .iter()
+            .map(|weapon| weapon.kind)
+            .collect::<Vec<_>>();
+        let passive_kinds = self
+            .passives
+            .iter()
+            .map(|passive| passive.kind)
+            .collect::<Vec<_>>();
         crate::gear::apply_gear_affinities(&self.gear, &weapon_kinds, &passive_kinds, &mut stats);
         crate::fusion::apply_fusions(&self.weapons, &mut stats);
         stats.might += self.shop_might_bonus;
@@ -965,18 +1011,27 @@ impl Game {
                 }
                 if let Some(index) = input.choose_upgrade {
                     if let Some(mut shop) = self.shop.take() {
-                        if shop.buy(index, self).is_ok() { self.recompute_stats(meta); }
+                        if shop.buy(index, self).is_ok() {
+                            self.recompute_stats(meta);
+                        }
                         self.shop = Some(shop);
                     }
                 }
-                if input.skip || self.shop.as_ref().is_some_and(|shop| shop.offers.is_empty()) {
+                if input.skip
+                    || self
+                        .shop
+                        .as_ref()
+                        .is_some_and(|shop| shop.offers.is_empty())
+                {
                     self.shop = None;
                     self.state = State::Playing;
                     self.wave += 1;
                     self.wave_timer = WAVE_INTERVAL;
                     self.events.push(GameEvent::Wave);
                     self.spawn_wave();
-                    if self.wave.is_multiple_of(BOSS_EVERY_N_WAVES) { self.spawn_boss(); }
+                    if self.wave.is_multiple_of(BOSS_EVERY_N_WAVES) {
+                        self.spawn_boss();
+                    }
                 }
                 return;
             }
@@ -1055,7 +1110,9 @@ impl Game {
             self.camera.shake.add(0.25);
         }
         self.update_director(dt);
-        if self.state != State::Playing { return; }
+        if self.state != State::Playing {
+            return;
+        }
         self.contact_damage(dt);
 
         if self.player.hp <= 0.0 {
@@ -1101,7 +1158,9 @@ impl Game {
             let to_player = player_pos - enemy.pos;
             let dir = to_player.normalized();
             let mut speed = enemy.speed;
-            if enemy.affix == Some(EliteAffix::Swift) { speed *= 1.30; }
+            if enemy.affix == Some(EliteAffix::Swift) {
+                speed *= 1.30;
+            }
             if enemy.kind.is_boss() && enemy.enraged {
                 speed *= 1.35;
             }
@@ -1145,7 +1204,7 @@ impl Game {
         }
 
         // Advance boss timers separately to keep the borrow simple.
-        let mut boss_updates: Vec<(Entity, f32, f32, f32, f32, f32, f32, Vec2)> = Vec::new();
+        let mut boss_updates: Vec<BossTimers> = Vec::new();
         let mut spawned: Vec<Enemy> = Vec::new();
         let mut volleys: Vec<EnemyBullet> = Vec::new();
         let mut beams: Vec<BossBeam> = Vec::new();
@@ -1174,12 +1233,26 @@ impl Game {
             }
             if summon_timer <= 0.0 {
                 summon_timer = if enemy.enraged { 3.0 } else { 5.0 };
-                let adds = if enemy.boss_archetype == Some(BossArchetype::Devourer) { if enemy.enraged { 6 } else { 3 } } else if enemy.enraged { 4 } else { 2 };
+                let adds = if enemy.boss_archetype == Some(BossArchetype::Devourer) {
+                    if enemy.enraged {
+                        6
+                    } else {
+                        3
+                    }
+                } else if enemy.enraged {
+                    4
+                } else {
+                    2
+                };
                 for _ in 0..adds {
                     let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
                     let pos =
                         arena_rect().clamp_point(enemy.pos + Vec2::from_angle(angle) * 70.0, 20.0);
-                    let add_kind = if enemy.boss_archetype == Some(BossArchetype::Devourer) { EnemyKind::Tank } else { EnemyKind::Runner };
+                    let add_kind = if enemy.boss_archetype == Some(BossArchetype::Devourer) {
+                        EnemyKind::Tank
+                    } else {
+                        EnemyKind::Runner
+                    };
                     spawned.push(Enemy::new(add_kind, pos, 1.2, 1.0, 1.0));
                 }
             }
@@ -1193,18 +1266,38 @@ impl Game {
                     let base_angle = aim.y.atan2(aim.x);
                     // The two missing central trajectories leave a readable escape lane.
                     for index in 0..9 {
-                        if index == 3 || index == 4 { continue; }
+                        if index == 3 || index == 4 {
+                            continue;
+                        }
                         let angle = base_angle + (index as f32 - 4.0) * 0.14;
-                        volleys.push(EnemyBullet { pos: enemy.pos, vel: Vec2::from_angle(angle) * (speed + 35.0), damage: damage * 0.9, radius: 7.0, life: 4.0 });
+                        volleys.push(EnemyBullet {
+                            pos: enemy.pos,
+                            vel: Vec2::from_angle(angle) * (speed + 35.0),
+                            damage: damage * 0.9,
+                            radius: 7.0,
+                            life: 4.0,
+                        });
                     }
                 } else {
                     let count = if enemy.enraged { 14 } else { 10 };
                     for index in 0..count {
                         let angle = index as f32 * std::f32::consts::TAU / count as f32;
-                        volleys.push(EnemyBullet { pos: enemy.pos, vel: Vec2::from_angle(angle) * speed, damage, radius: 7.0, life: 4.0 });
+                        volleys.push(EnemyBullet {
+                            pos: enemy.pos,
+                            vel: Vec2::from_angle(angle) * speed,
+                            damage,
+                            radius: 7.0,
+                            life: 4.0,
+                        });
                     }
                     let aimed = (player_pos - enemy.pos).normalized() * (speed + 40.0);
-                    volleys.push(EnemyBullet { pos: enemy.pos, vel: aimed, damage: damage * 1.2, radius: 8.0, life: 4.0 });
+                    volleys.push(EnemyBullet {
+                        pos: enemy.pos,
+                        vel: aimed,
+                        damage: damage * 1.2,
+                        radius: 8.0,
+                        life: 4.0,
+                    });
                 }
             }
             if hazard_timer <= 0.0 {
@@ -1216,11 +1309,27 @@ impl Game {
                         warn: 1.25,
                         damage: (22.0 + self.wave as f32 * 0.35) * self.difficulty.damage_mult(),
                     });
-                } else if matches!(enemy.boss_archetype, Some(BossArchetype::Broodmother | BossArchetype::Devourer)) {
-                    let spread = if enemy.boss_archetype == Some(BossArchetype::Devourer) { if enemy.boss_phase >= 3 { 158.0 } else { 132.0 } } else if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
+                } else if matches!(
+                    enemy.boss_archetype,
+                    Some(BossArchetype::Broodmother | BossArchetype::Devourer)
+                ) {
+                    let spread = if enemy.boss_archetype == Some(BossArchetype::Devourer) {
+                        if enemy.boss_phase >= 3 {
+                            158.0
+                        } else {
+                            132.0
+                        }
+                    } else if enemy.boss_phase >= 3 {
+                        118.0
+                    } else {
+                        96.0
+                    };
                     for (dx, dy) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                         self.hazards.push(Hazard {
-                            pos: arena_rect().clamp_point(player_pos + Vec2::new(dx * spread, dy * spread), 84.0),
+                            pos: arena_rect().clamp_point(
+                                player_pos + Vec2::new(dx * spread, dy * spread),
+                                84.0,
+                            ),
                             radius: if enemy.boss_phase >= 3 { 62.0 } else { 54.0 },
                             warn: 1.35,
                             damage: 15.0 * self.difficulty.damage_mult(),
@@ -1229,26 +1338,77 @@ impl Game {
                 } else {
                     let count = if enemy.enraged { 3 } else { 2 };
                     for _ in 0..count {
-                        let offset = Vec2::from_angle(self.rng.range_f32(0.0, std::f32::consts::TAU)) * self.rng.range_f32(20.0, 140.0);
-                        self.hazards.push(Hazard { pos: player_pos + offset, radius: if enemy.enraged { 90.0 } else { 75.0 }, warn: 1.15, damage: 18.0 * self.difficulty.damage_mult() });
+                        let offset =
+                            Vec2::from_angle(self.rng.range_f32(0.0, std::f32::consts::TAU))
+                                * self.rng.range_f32(20.0, 140.0);
+                        self.hazards.push(Hazard {
+                            pos: player_pos + offset,
+                            radius: if enemy.enraged { 90.0 } else { 75.0 },
+                            warn: 1.15,
+                            damage: 18.0 * self.difficulty.damage_mult(),
+                        });
                     }
                 }
                 self.events.push(GameEvent::Bomb);
                 self.camera.shake.add(0.2);
             }
-            if matches!(enemy.boss_archetype, Some(BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger)) && special_timer <= 0.0 {
-                let phase_factor = if enemy.boss_phase >= 3 { 0.78 } else if enemy.boss_phase == 2 { 0.90 } else { 1.0 };
-                special_timer = if enemy.boss_phase >= 3 { 5.2 } else if enemy.boss_phase == 2 { 6.8 } else { 8.5 };
+            if matches!(
+                enemy.boss_archetype,
+                Some(
+                    BossArchetype::Artillerist
+                        | BossArchetype::Stormcaller
+                        | BossArchetype::Harbinger
+                )
+            ) && special_timer <= 0.0
+            {
+                let phase_factor = if enemy.boss_phase >= 3 {
+                    0.78
+                } else if enemy.boss_phase == 2 {
+                    0.90
+                } else {
+                    1.0
+                };
+                special_timer = if enemy.boss_phase >= 3 {
+                    5.2
+                } else if enemy.boss_phase == 2 {
+                    6.8
+                } else {
+                    8.5
+                };
                 let aim = player_pos - enemy.pos;
                 beams.push(BossBeam {
-                    origin: enemy.pos, angle: aim.y.atan2(aim.x),
-                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Stormcaller) { -1.55 * phase_factor } else if enemy.boss_archetype == Some(BossArchetype::Harbinger) { -1.05 * phase_factor } else { 0.82 * phase_factor },
-                    length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else if enemy.boss_archetype == Some(BossArchetype::Stormcaller) { 34.0 } else { 42.0 },
-                    warn: 1.15, life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
+                    origin: enemy.pos,
+                    angle: aim.y.atan2(aim.x),
+                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Stormcaller) {
+                        -1.55 * phase_factor
+                    } else if enemy.boss_archetype == Some(BossArchetype::Harbinger) {
+                        -1.05 * phase_factor
+                    } else {
+                        0.82 * phase_factor
+                    },
+                    length: 1700.0,
+                    width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) {
+                        54.0
+                    } else if enemy.boss_archetype == Some(BossArchetype::Stormcaller) {
+                        34.0
+                    } else {
+                        42.0
+                    },
+                    warn: 1.15,
+                    life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
                     damage: (17.0 + self.wave as f32 * 0.45) * self.difficulty.damage_mult(),
                 });
             }
-            boss_updates.push((entity, charge_cooldown, charge_time, summon_timer, volley_timer, hazard_timer, special_timer, new_charge_dir));
+            boss_updates.push((
+                entity,
+                charge_cooldown,
+                charge_time,
+                summon_timer,
+                volley_timer,
+                hazard_timer,
+                special_timer,
+                new_charge_dir,
+            ));
         }
         for (
             entity,
@@ -1272,7 +1432,9 @@ impl Game {
             }
         }
         for bullet in volleys {
-            if self.enemy_bullets.len() < 200 { self.enemy_bullets.push(bullet); }
+            if self.enemy_bullets.len() < 200 {
+                self.enemy_bullets.push(bullet);
+            }
         }
         self.boss_beams.extend(beams);
         for enemy in spawned {
@@ -1309,8 +1471,13 @@ impl Game {
             let evolved = self.weapons[weapon_index].evolved;
             let evolved_alt = self.weapons[weapon_index].evolved_alt;
             let level = self.weapons[weapon_index].level;
-            let damage = self.weapons[weapon_index].damage() * self.stats.might * self.momentum.damage_multiplier();
-            let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown * self.momentum.cooldown_multiplier()).max(0.05);
+            let damage = self.weapons[weapon_index].damage()
+                * self.stats.might
+                * self.momentum.damage_multiplier();
+            let cooldown = (self.weapons[weapon_index].cooldown()
+                * self.stats.cooldown
+                * self.momentum.cooldown_multiplier())
+            .max(0.05);
             self.weapons[weapon_index].timer -= dt;
             if self.weapons[weapon_index].timer > 0.0 {
                 continue;
@@ -1333,7 +1500,13 @@ impl Game {
                             vel: dir * (evolved_speed(evolved, 900.0, 780.0)),
                             damage,
                             life: 1.2,
-                            pierce: (if evolved_alt { 7 } else if evolved { 3 } else { 0 }) + if storm_circuit { 2 } else { 0 },
+                            pierce: (if evolved_alt {
+                                7
+                            } else if evolved {
+                                3
+                            } else {
+                                0
+                            }) + if storm_circuit { 2 } else { 0 },
                             radius: if evolved { 6.0 } else { 4.0 },
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1361,7 +1534,11 @@ impl Game {
                     }
                 }
                 WeaponKind::Shotgun => {
-                    let count = 3 + level / 2 + if evolved { 3 } else { 0 } + if evolved_alt { 2 } else { 0 } + if siege_engine { 2 } else { 0 };
+                    let count = 3
+                        + level / 2
+                        + if evolved { 3 } else { 0 }
+                        + if evolved_alt { 2 } else { 0 }
+                        + if siege_engine { 2 } else { 0 };
                     let spread = if evolved_alt { 0.68 } else { 0.45 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
@@ -1386,7 +1563,10 @@ impl Game {
                     self.muzzle_flash = 1.0;
                 }
                 WeaponKind::Knife => {
-                    let count = 2 + level / 3 + if evolved_alt { 3 } else { 0 } + if phantom_protocol { 2 } else { 0 };
+                    let count = 2
+                        + level / 3
+                        + if evolved_alt { 3 } else { 0 }
+                        + if phantom_protocol { 2 } else { 0 };
                     for index in 0..count {
                         let offset = (index as f32 - (count - 1) as f32 / 2.0) * 0.08;
                         let dir = aim_dir.rotated(offset);
@@ -1396,7 +1576,10 @@ impl Game {
                             vel: dir * 980.0,
                             damage: if crit { damage * 2.0 } else { damage },
                             life: 0.9,
-                            pierce: 2 + level / 4 + if evolved { 3 } else { 0 } + if evolved_alt { 2 } else { 0 },
+                            pierce: 2
+                                + level / 4
+                                + if evolved { 3 } else { 0 }
+                                + if evolved_alt { 2 } else { 0 },
                             radius: 5.0,
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1406,7 +1589,9 @@ impl Game {
                     }
                 }
                 WeaponKind::Boomerang => {
-                    let count = (if evolved { 3 } else { 1 } + level / 5) + if evolved_alt { 2 } else { 0 } + if phantom_protocol { 1 } else { 0 };
+                    let count = (if evolved { 3 } else { 1 } + level / 5)
+                        + if evolved_alt { 2 } else { 0 }
+                        + if phantom_protocol { 1 } else { 0 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for index in 0..count {
@@ -1428,8 +1613,22 @@ impl Game {
                 }
                 WeaponKind::Mine => {
                     let count = if evolved { 2 } else { 1 } + level / 6;
-                    let radius = (60.0 + level as f32 * 4.0 + if evolved { 30.0 } else { 0.0 } + if evolved_alt { 42.0 } else { 0.0 } + if siege_engine { 38.0 } else { 0.0 }) * self.stats.area;
-                    let blast = damage * if siege_engine { 1.18 } else if evolved_alt { 1.75 } else if evolved { 1.4 } else { 1.0 };
+                    let radius = (60.0
+                        + level as f32 * 4.0
+                        + if evolved { 30.0 } else { 0.0 }
+                        + if evolved_alt { 42.0 } else { 0.0 }
+                        + if siege_engine { 38.0 } else { 0.0 })
+                        * self.stats.area;
+                    let blast = damage
+                        * if siege_engine {
+                            1.18
+                        } else if evolved_alt {
+                            1.75
+                        } else if evolved {
+                            1.4
+                        } else {
+                            1.0
+                        };
                     for _ in 0..count {
                         if self.mines.len() < 14 {
                             self.mines.push(Mine {
@@ -1443,7 +1642,10 @@ impl Game {
                     }
                 }
                 WeaponKind::Aura => {
-                    let radius = (aura_radius(level, evolved) + if evolved_alt { 42.0 } else { 0.0 } + if solar_bastion { 32.0 } else { 0.0 }) * self.stats.area;
+                    let radius = (aura_radius(level, evolved)
+                        + if evolved_alt { 42.0 } else { 0.0 }
+                        + if solar_bastion { 32.0 } else { 0.0 })
+                        * self.stats.area;
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for (entity, enemy) in self.enemies.iter() {
@@ -1459,7 +1661,11 @@ impl Game {
                     }
                 }
                 WeaponKind::Lightning => {
-                    let strikes = 1 + level / 2 + if evolved { 2 } else { 0 } + if evolved_alt { 3 } else { 0 } + if storm_circuit { 2 } else { 0 };
+                    let strikes = 1
+                        + level / 2
+                        + if evolved { 2 } else { 0 }
+                        + if evolved_alt { 3 } else { 0 }
+                        + if storm_circuit { 2 } else { 0 };
                     let mut targets: Vec<Entity> = Vec::new();
                     for (entity, enemy) in self.enemies.iter() {
                         if enemy.pos.dist(self.player.pos) <= 520.0 {
@@ -1511,9 +1717,31 @@ impl Game {
                 .weapon(WeaponKind::Orbit)
                 .map(|weapon| weapon.damage())
                 .unwrap_or(8.0)
-                * self.stats.might * self.momentum.damage_multiplier();
-            let radius = (70.0 + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 24.0 } else { 0.0 } + if solar_bastion { 20.0 } else { 0.0 }) * self.stats.area;
-            let count = orbit_count(level, evolved) + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 2 } else { 0 } + if solar_bastion { 1 } else { 0 };
+                * self.stats.might
+                * self.momentum.damage_multiplier();
+            let radius = (70.0
+                + if self
+                    .weapon(WeaponKind::Orbit)
+                    .map(|w| w.evolved_alt)
+                    .unwrap_or(false)
+                {
+                    24.0
+                } else {
+                    0.0
+                }
+                + if solar_bastion { 20.0 } else { 0.0 })
+                * self.stats.area;
+            let count = orbit_count(level, evolved)
+                + if self
+                    .weapon(WeaponKind::Orbit)
+                    .map(|w| w.evolved_alt)
+                    .unwrap_or(false)
+                {
+                    2
+                } else {
+                    0
+                }
+                + if solar_bastion { 1 } else { 0 };
             for index in 0..count {
                 let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
                 let orb_pos = self.player.pos + Vec2::from_angle(angle) * radius;
@@ -1684,7 +1912,9 @@ impl Game {
                 let dy = player_pos.y - beam.origin.y;
                 let along = dx * beam.angle.cos() + dy * beam.angle.sin();
                 let across = -dx * beam.angle.sin() + dy * beam.angle.cos();
-                if (0.0..=beam.length).contains(&along) && across.abs() <= beam.width * 0.5 + PLAYER_RADIUS {
+                if (0.0..=beam.length).contains(&along)
+                    && across.abs() <= beam.width * 0.5 + PLAYER_RADIUS
+                {
                     damage_taken = (beam.damage - armor).max(1.0);
                 }
             }
@@ -1697,7 +1927,13 @@ impl Game {
             self.flash = 0.42;
             self.events.push(GameEvent::Hurt);
             self.camera.shake.add(0.35);
-            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -24.0), format!("-{:.0}", damage_taken), Rgba::rgb(248, 113, 113), 0.8, 35.0);
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -24.0),
+                format!("-{:.0}", damage_taken),
+                Rgba::rgb(248, 113, 113),
+                0.8,
+                35.0,
+            );
         }
     }
 
@@ -1716,7 +1952,11 @@ impl Game {
             let Some(enemy) = self.enemies.get_mut(hit.entity) else {
                 continue;
             };
-            let actual_damage = if enemy.affix == Some(EliteAffix::Bulwark) { hit.damage * 0.78 } else { hit.damage };
+            let actual_damage = if enemy.affix == Some(EliteAffix::Bulwark) {
+                hit.damage * 0.78
+            } else {
+                hit.damage
+            };
             enemy.hp -= actual_damage;
             self.damage_dealt += actual_damage as f64;
             enemy.hit_flash = 0.1;
@@ -1725,7 +1965,10 @@ impl Game {
             let damage = actual_damage;
             let crit = hit.crit;
             if enemy.kind.is_boss() {
-                let profile = enemy.boss_archetype.unwrap_or(BossArchetype::Warden).profile();
+                let profile = enemy
+                    .boss_archetype
+                    .unwrap_or(BossArchetype::Warden)
+                    .profile();
                 let hp_fraction = enemy.hp / enemy.max_hp;
                 if enemy.boss_phase == 1 && hp_fraction <= profile.phase_two_at {
                     enemy.boss_phase = 2;
@@ -1766,7 +2009,11 @@ impl Game {
             self.camera.shake.add(0.7);
             self.float_texts.spawn(
                 position + Vec2::new(0.0, -60.0),
-                if phase >= 3 { "ФАЗА 3: КАТАКЛИЗМ" } else { "ФАЗА 2: ЯРОСТЬ" },
+                if phase >= 3 {
+                    "ФАЗА 3: КАТАКЛИЗМ"
+                } else {
+                    "ФАЗА 2: ЯРОСТЬ"
+                },
                 Rgba::rgb(255, 120, 120),
                 1.6,
                 14.0,
@@ -1785,8 +2032,12 @@ impl Game {
     fn kill_enemy(&mut self, entity: Entity, pos: Vec2, kind: EnemyKind) {
         self.enemies.remove(entity);
         self.kills += 1;
-        if kind == EnemyKind::Elite { self.elite_kills += 1; }
-        if kind == EnemyKind::Boss { self.boss_kills += 1; }
+        if kind == EnemyKind::Elite {
+            self.elite_kills += 1;
+        }
+        if kind == EnemyKind::Boss {
+            self.boss_kills += 1;
+        }
         self.events.push(GameEvent::Kill);
         if self.momentum.on_kill() {
             let label = self.momentum.label().unwrap_or("РАЗГОН");
@@ -1831,7 +2082,11 @@ impl Game {
                 if self.final_boss {
                     self.state = State::Victory;
                     self.events.push(GameEvent::Victory);
-                    let final_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 50.0, Difficulty::Nightmare => 120.0 };
+                    let final_bounty = match self.difficulty {
+                        Difficulty::Normal => 0.0,
+                        Difficulty::Cursed => 50.0,
+                        Difficulty::Nightmare => 120.0,
+                    };
                     self.earned_gold += self.gold_gain(150.0 + final_bounty);
                 } else {
                     self.pickups.push(Pickup {
@@ -1839,16 +2094,31 @@ impl Game {
                         kind: PickupKind::Chest,
                         collected: false,
                     });
-                    let difficulty_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 20.0, Difficulty::Nightmare => 55.0 };
+                    let difficulty_bounty = match self.difficulty {
+                        Difficulty::Normal => 0.0,
+                        Difficulty::Cursed => 20.0,
+                        Difficulty::Nightmare => 55.0,
+                    };
                     self.earned_gold += self.gold_gain(40.0 + difficulty_bounty);
                     self.enemies.clear();
                     self.bullets.clear();
                     self.enemy_bullets.clear();
                     self.hazards.clear();
                     self.mines.clear();
-                    self.shop = Some(IntermissionShop::new(self.wave, self.stats.luck, self.stats.shop_discount, &mut self.rng));
+                    self.shop = Some(IntermissionShop::new(
+                        self.wave,
+                        self.stats.luck,
+                        self.stats.shop_discount,
+                        &mut self.rng,
+                    ));
                     self.state = State::Shop;
-                    self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -70.0), "АРЕНА ЗАЧИЩЕНА: МАГАЗИН", COLOR_CRIT, 2.0, 12.0);
+                    self.float_texts.spawn(
+                        self.player.pos + Vec2::new(0.0, -70.0),
+                        "АРЕНА ЗАЧИЩЕНА: МАГАЗИН",
+                        COLOR_CRIT,
+                        2.0,
+                        12.0,
+                    );
                 }
             }
             EnemyKind::Elite => {
@@ -2255,7 +2525,10 @@ impl Game {
             let mut available = GearKind::ALL.to_vec();
             available.retain(|kind| !self.gear.contains(kind));
             self.rng.shuffle(&mut available);
-            if let Some(kind) = available.first() { let rarity = ItemRarity::roll(self.stats.luck, self.rng.next_f32()) as u8; pool.push(Choice::Gear(*kind, rarity)); }
+            if let Some(kind) = available.first() {
+                let rarity = ItemRarity::roll(self.stats.luck, self.rng.next_f32()) as u8;
+                pool.push(Choice::Gear(*kind, rarity));
+            }
         }
         // Passives.
         for kind in PassiveKind::ALL {
@@ -2293,14 +2566,26 @@ impl Game {
                 self.events.push(GameEvent::Evolve);
                 self.float_texts.spawn(
                     self.player.pos + Vec2::new(0.0, -36.0),
-                    format!("{}!", if alternate { kind.alternate_evolved_name() } else { kind.evolved_name() }),
+                    format!(
+                        "{}!",
+                        if alternate {
+                            kind.alternate_evolved_name()
+                        } else {
+                            kind.evolved_name()
+                        }
+                    ),
                     COLOR_CRIT,
                     1.4,
                     25.0,
                 );
             }
             Choice::Passive(kind) => self.add_passive(kind),
-            Choice::Gear(kind, tier) => { if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) { self.gear.push(kind); self.gear_quality.push(tier.min(3)); } },
+            Choice::Gear(kind, tier) => {
+                if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) {
+                    self.gear.push(kind);
+                    self.gear_quality.push(tier.min(3));
+                }
+            }
             Choice::Relic(kind) => {
                 if self.relics.len() < RelicKind::MAX_SLOTS && !self.relics.contains(&kind) {
                     self.relics.push(kind);
@@ -2308,13 +2593,29 @@ impl Game {
             }
             Choice::Gold(amount) => self.earned_gold += amount as u64,
         }
-        for fusion in self.active_fusions().into_iter().filter(|fusion| !previous_fusions.contains(fusion)) {
-            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -72.0), format!("СЛИЯНИЕ: {}", fusion.name()), COLOR_CRIT, 2.0, 14.0);
+        for fusion in self
+            .active_fusions()
+            .into_iter()
+            .filter(|fusion| !previous_fusions.contains(fusion))
+        {
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -72.0),
+                format!("СЛИЯНИЕ: {}", fusion.name()),
+                COLOR_CRIT,
+                2.0,
+                14.0,
+            );
             self.camera.shake.add(0.35);
         }
         if previous_gear_set.is_none() {
             if let Some(name) = self.active_gear_set_name() {
-                self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -92.0), format!("КОМПЛЕКТ: {}", name), Rgba::rgb(255, 205, 90), 2.0, 12.0);
+                self.float_texts.spawn(
+                    self.player.pos + Vec2::new(0.0, -92.0),
+                    format!("КОМПЛЕКТ: {}", name),
+                    Rgba::rgb(255, 205, 90),
+                    2.0,
+                    12.0,
+                );
             }
         }
         self.recompute_stats(meta);
@@ -2326,21 +2627,39 @@ impl Game {
         self.wave_timer -= dt;
         let can_advance = self.wave < WAVES_TO_WIN || self.endless;
         // A shop is a real intermission: never open it while a boss is still alive.
-        if self.state == State::Playing && self.wave_timer <= 0.0 && can_advance && self.boss.is_none() && self.enemies.is_empty() {
+        if self.state == State::Playing
+            && self.wave_timer <= 0.0
+            && can_advance
+            && self.boss.is_none()
+            && self.enemies.is_empty()
+        {
             self.bullets.clear();
             self.enemy_bullets.clear();
             self.hazards.clear();
             self.mines.clear();
-            self.shop = Some(IntermissionShop::new(self.wave, self.stats.luck, self.stats.shop_discount, &mut self.rng));
+            self.shop = Some(IntermissionShop::new(
+                self.wave,
+                self.stats.luck,
+                self.stats.shop_discount,
+                &mut self.rng,
+            ));
             self.state = State::Shop;
-            self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -70.0), "ВОЛНА ЗАВЕРШЕНА: МАГАЗИН", COLOR_CRIT, 1.8, 10.0);
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -70.0),
+                "ВОЛНА ЗАВЕРШЕНА: МАГАЗИН",
+                COLOR_CRIT,
+                1.8,
+                10.0,
+            );
             return;
         }
         if self.wave_timer > 0.0 {
             self.elite_timer -= dt;
             if self.elite_timer <= 0.0 {
                 self.elite_timer = ELITE_INTERVAL;
-                if self.elapsed > 20.0 { self.spawn_elite(); }
+                if self.elapsed > 20.0 {
+                    self.spawn_elite();
+                }
             }
         }
     }
@@ -2362,7 +2681,8 @@ impl Game {
         let (tank_chance, runner_chance) = biome.enemy_mix();
         let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp;
         let speed_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.02)
-            * self.difficulty.speed_mult() * biome_speed;
+            * self.difficulty.speed_mult()
+            * biome_speed;
         let damage_scale = wave_damage_scale(wave, self.difficulty) * biome_damage;
         for _ in 0..count {
             let pos = self.spawn_position();
@@ -2397,7 +2717,10 @@ impl Game {
         elite.affix = Some(affix);
         match affix {
             EliteAffix::Swift => elite.speed *= 1.30,
-            EliteAffix::Bulwark => { elite.hp *= 1.35; elite.max_hp *= 1.35; },
+            EliteAffix::Bulwark => {
+                elite.hp *= 1.35;
+                elite.max_hp *= 1.35;
+            }
             EliteAffix::Ravager => elite.damage *= 1.25,
         }
         self.enemies.insert(elite);
@@ -2423,9 +2746,22 @@ impl Game {
             (1.0 + self.wave as f32 * 0.03) * self.difficulty.damage_mult() * profile.damage,
         );
         boss.boss_archetype = Some(archetype);
-        boss.volley_timer = match archetype { BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger => 2.4, _ => 4.0 };
-        boss.summon_timer = match archetype { BossArchetype::Broodmother | BossArchetype::Devourer | BossArchetype::Harbinger => 3.2, _ => 5.0 };
-        boss.hazard_timer = match archetype { BossArchetype::Warden | BossArchetype::Devourer => 2.5, BossArchetype::Harbinger => 1.8, BossArchetype::Stormcaller => 2.1, _ => 3.0 };
+        boss.volley_timer = match archetype {
+            BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger => {
+                2.4
+            }
+            _ => 4.0,
+        };
+        boss.summon_timer = match archetype {
+            BossArchetype::Broodmother | BossArchetype::Devourer | BossArchetype::Harbinger => 3.2,
+            _ => 5.0,
+        };
+        boss.hazard_timer = match archetype {
+            BossArchetype::Warden | BossArchetype::Devourer => 2.5,
+            BossArchetype::Harbinger => 1.8,
+            BossArchetype::Stormcaller => 2.1,
+            _ => 3.0,
+        };
         let entity = self.enemies.insert(boss);
         self.boss = Some(entity);
         self.events.push(GameEvent::BossSpawn);
@@ -2485,9 +2821,14 @@ impl Game {
     }
 
     /// Есть ли хотя бы одно эволюционировавшее оружие (для достижений).
-    pub fn active_fusions(&self) -> Vec<crate::fusion::FusionKind> { crate::fusion::active_fusions(&self.weapons) }
+    pub fn active_fusions(&self) -> Vec<crate::fusion::FusionKind> {
+        crate::fusion::active_fusions(&self.weapons)
+    }
 
-    pub fn active_gear_set_name(&self) -> Option<&'static str> { let mut stats = self.stats.clone(); crate::gear::apply_gear_set(&self.gear, &mut stats) }
+    pub fn active_gear_set_name(&self) -> Option<&'static str> {
+        let mut stats = self.stats.clone();
+        crate::gear::apply_gear_set(&self.gear, &mut stats)
+    }
 
     pub fn has_evolved_weapon(&self) -> bool {
         self.weapons.iter().any(|weapon| weapon.evolved)
@@ -2759,8 +3100,13 @@ mod tests {
     fn alternate_evolution_is_distinct_and_persistable() {
         let mut game = new_game(CharacterKind::Ranger, 101);
         game.weapon_mut(WeaponKind::Pistol).unwrap().level = WeaponKind::MAX_LEVEL;
-        for _ in 0..3 { game.add_passive(PassiveKind::Cooldown); }
-        game.apply_choice(Choice::EvolveAlt(WeaponKind::Pistol), &MetaProgress::default());
+        for _ in 0..3 {
+            game.add_passive(PassiveKind::Cooldown);
+        }
+        game.apply_choice(
+            Choice::EvolveAlt(WeaponKind::Pistol),
+            &MetaProgress::default(),
+        );
         let weapon = game.weapon(WeaponKind::Pistol).unwrap();
         assert!(weapon.evolved && weapon.evolved_alt);
         assert_eq!(weapon.display_name(), "Ионный пронзатель");
@@ -2808,9 +3154,21 @@ mod tests {
     #[test]
     fn boss_spawns_on_third_wave_and_has_health_bar() {
         let mut game = new_game(CharacterKind::Ranger, 12);
+        // В 5.4 между волнами открывается магазин: сначала чистим арену и
+        // закрываем интермедию, только потом начинается следующая волна.
+        game.enemies.clear();
         game.wave = 2;
         game.wave_timer = 0.001;
         game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        assert_eq!(game.state, State::Shop);
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                skip: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
         assert_eq!(game.wave, 3);
         assert!(game.boss.is_some());
         assert!(game.boss_hp_fraction().is_some());
@@ -3088,6 +3446,16 @@ mod tests {
         assert!(game.endless);
         game.wave_timer = 0.001;
         game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        // После победы волна тоже закрывается магазином, а не прыгает сразу.
+        assert_eq!(game.state, State::Shop);
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                skip: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
         assert!(game.wave > WAVES_TO_WIN);
         assert!(game.events.contains(&GameEvent::Wave));
     }

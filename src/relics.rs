@@ -5,24 +5,49 @@ use crate::math::Rgba;
 /// A relic can be selected once per run. Three slots keep choices meaningful.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RelicKind {
-    EmberCore, BastionSigil, ChronoGear, BloodChalice, HuntersLens, WindFeather,
-    FortuneDie, CollectorsBell, TitanHeart, VoidPrism, GoldScarab, EchoCrown,
+    EmberCore,
+    BastionSigil,
+    ChronoGear,
+    BloodChalice,
+    HuntersLens,
+    WindFeather,
+    FortuneDie,
+    CollectorsBell,
+    TitanHeart,
+    VoidPrism,
+    GoldScarab,
+    EchoCrown,
 }
 impl RelicKind {
     pub const ALL: [RelicKind; 12] = [
-        Self::EmberCore, Self::BastionSigil, Self::ChronoGear, Self::BloodChalice,
-        Self::HuntersLens, Self::WindFeather, Self::FortuneDie, Self::CollectorsBell,
-        Self::TitanHeart, Self::VoidPrism, Self::GoldScarab, Self::EchoCrown,
+        Self::EmberCore,
+        Self::BastionSigil,
+        Self::ChronoGear,
+        Self::BloodChalice,
+        Self::HuntersLens,
+        Self::WindFeather,
+        Self::FortuneDie,
+        Self::CollectorsBell,
+        Self::TitanHeart,
+        Self::VoidPrism,
+        Self::GoldScarab,
+        Self::EchoCrown,
     ];
     pub const MAX_SLOTS: usize = 3;
     pub fn name(self) -> &'static str {
         match self {
-            Self::EmberCore => "Угольное сердце", Self::BastionSigil => "Печать бастиона",
-            Self::ChronoGear => "Шестерня времени", Self::BloodChalice => "Кровавый кубок",
-            Self::HuntersLens => "Линза охотника", Self::WindFeather => "Перо ветра",
-            Self::FortuneDie => "Кость фортуны", Self::CollectorsBell => "Колокол сборщика",
-            Self::TitanHeart => "Сердце титана", Self::VoidPrism => "Призма пустоты",
-            Self::GoldScarab => "Золотой скарабей", Self::EchoCrown => "Корона эха",
+            Self::EmberCore => "Угольное сердце",
+            Self::BastionSigil => "Печать бастиона",
+            Self::ChronoGear => "Шестерня времени",
+            Self::BloodChalice => "Кровавый кубок",
+            Self::HuntersLens => "Линза охотника",
+            Self::WindFeather => "Перо ветра",
+            Self::FortuneDie => "Кость фортуны",
+            Self::CollectorsBell => "Колокол сборщика",
+            Self::TitanHeart => "Сердце титана",
+            Self::VoidPrism => "Призма пустоты",
+            Self::GoldScarab => "Золотой скарабей",
+            Self::EchoCrown => "Корона эха",
         }
     }
     pub fn description(self) -> &'static str {
@@ -54,37 +79,88 @@ impl RelicKind {
     /// Apply a relic after character, meta, passive and synergy bonuses.
     pub fn apply(self, stats: &mut Stats) {
         match self {
-            Self::EmberCore => { stats.might += 0.14; stats.max_hp *= 0.92; }
-            Self::BastionSigil => { stats.armor += 2.0; stats.move_speed *= 0.90; }
-            Self::ChronoGear => { stats.cooldown = (stats.cooldown - 0.09).max(0.42); stats.greed *= 0.90; }
-            Self::BloodChalice => { stats.regen += 0.8; stats.max_hp = (stats.max_hp - 10.0).max(30.0); }
-            Self::HuntersLens => { stats.crit_chance += 0.08; stats.magnet *= 0.85; }
-            Self::WindFeather => { stats.move_speed += 28.0; stats.armor = (stats.armor - 1.0).max(0.0); }
-            Self::FortuneDie => { stats.luck += 0.18; stats.might = (stats.might - 0.06).max(0.5); }
-            Self::CollectorsBell => { stats.magnet += 0.35; stats.greed += 0.10; stats.cooldown += 0.06; }
-            Self::TitanHeart => { stats.max_hp += 28.0; stats.move_speed = (stats.move_speed - 12.0).max(80.0); }
-            Self::VoidPrism => { stats.area += 0.18; stats.cooldown += 0.08; }
-            Self::GoldScarab => { stats.greed += 0.28; stats.might = (stats.might - 0.08).max(0.5); }
-            Self::EchoCrown => { stats.might += 0.05; stats.crit_chance += 0.05; stats.luck += 0.08; }
+            Self::EmberCore => {
+                stats.might += 0.14;
+                stats.max_hp *= 0.92;
+            }
+            Self::BastionSigil => {
+                stats.armor += 2.0;
+                stats.move_speed *= 0.90;
+            }
+            Self::ChronoGear => {
+                stats.cooldown = (stats.cooldown - 0.09).max(0.42);
+                stats.greed *= 0.90;
+            }
+            Self::BloodChalice => {
+                stats.regen += 0.8;
+                stats.max_hp = (stats.max_hp - 10.0).max(30.0);
+            }
+            Self::HuntersLens => {
+                stats.crit_chance += 0.08;
+                stats.magnet *= 0.85;
+            }
+            Self::WindFeather => {
+                stats.move_speed += 28.0;
+                stats.armor = (stats.armor - 1.0).max(0.0);
+            }
+            Self::FortuneDie => {
+                stats.luck += 0.18;
+                stats.might = (stats.might - 0.06).max(0.5);
+            }
+            Self::CollectorsBell => {
+                stats.magnet += 0.35;
+                stats.greed += 0.10;
+                stats.cooldown += 0.06;
+            }
+            Self::TitanHeart => {
+                stats.max_hp += 28.0;
+                stats.move_speed = (stats.move_speed - 12.0).max(80.0);
+            }
+            Self::VoidPrism => {
+                stats.area += 0.18;
+                stats.cooldown += 0.08;
+            }
+            Self::GoldScarab => {
+                stats.greed += 0.28;
+                stats.might = (stats.might - 0.08).max(0.5);
+            }
+            Self::EchoCrown => {
+                stats.might += 0.05;
+                stats.crit_chance += 0.05;
+                stats.luck += 0.08;
+            }
         }
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn relic_catalog_has_twelve_unique_choices() {
-        for (index, relic) in RelicKind::ALL.iter().enumerate() { assert!(!RelicKind::ALL[index + 1..].contains(relic)); }
+    #[test]
+    fn relic_catalog_has_twelve_unique_choices() {
+        for (index, relic) in RelicKind::ALL.iter().enumerate() {
+            assert!(!RelicKind::ALL[index + 1..].contains(relic));
+        }
         assert_eq!(RelicKind::ALL.len(), 12);
     }
-    #[test] fn relics_have_names_and_descriptions() {
-        for relic in RelicKind::ALL { assert!(!relic.name().is_empty()); assert!(!relic.description().is_empty()); }
+    #[test]
+    fn relics_have_names_and_descriptions() {
+        for relic in RelicKind::ALL {
+            assert!(!relic.name().is_empty());
+            assert!(!relic.description().is_empty());
+        }
     }
-    #[test] fn offensive_relic_has_a_real_tradeoff() {
-        let mut stats = Stats::default(); RelicKind::EmberCore.apply(&mut stats);
-        assert!(stats.might > 1.0); assert!(stats.max_hp < 100.0);
+    #[test]
+    fn offensive_relic_has_a_real_tradeoff() {
+        let mut stats = Stats::default();
+        RelicKind::EmberCore.apply(&mut stats);
+        assert!(stats.might > 1.0);
+        assert!(stats.max_hp < 100.0);
     }
-    #[test] fn defensive_relic_changes_survivability() {
-        let mut stats = Stats::default(); RelicKind::BastionSigil.apply(&mut stats);
-        assert_eq!(stats.armor, 2.0); assert!(stats.move_speed < 230.0);
+    #[test]
+    fn defensive_relic_changes_survivability() {
+        let mut stats = Stats::default();
+        RelicKind::BastionSigil.apply(&mut stats);
+        assert_eq!(stats.armor, 2.0);
+        assert!(stats.move_speed < 230.0);
     }
 }

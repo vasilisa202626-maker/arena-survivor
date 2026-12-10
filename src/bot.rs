@@ -100,9 +100,16 @@ impl Bot {
             State::GameOver | State::Victory => InputState::default(),
             State::LevelUp(choices) => self.decide_level_up(game, choices),
             State::Shop => {
-                let buy = game.shop.as_ref().and_then(|shop| shop.offers.iter()
-                    .position(|offer| game.earned_gold >= offer.price as u64));
-                InputState { choose_upgrade: buy, skip: buy.is_none(), ..InputState::default() }
+                let buy = game.shop.as_ref().and_then(|shop| {
+                    shop.offers
+                        .iter()
+                        .position(|offer| game.earned_gold >= offer.price as u64)
+                });
+                InputState {
+                    choose_upgrade: buy,
+                    skip: buy.is_none(),
+                    ..InputState::default()
+                }
             }
             State::Playing => self.decide_playing(game, rng),
         }
@@ -131,12 +138,20 @@ impl Bot {
     /// эволюция > улучшение оружия > новое оружие > пассивка > золото.
     pub fn score_choice(&self, game: &Game, choice: Choice) -> f32 {
         match choice {
-            Choice::Evolve(_) => {
+            Choice::Evolve(_) | Choice::EvolveAlt(_) => {
                 if self.policy.prefer_evolutions {
                     1000.0
                 } else {
                     60.0
                 }
+            }
+            Choice::Relic(_) => {
+                // Реликвии редкие и меняют правила забега — берём почти всегда.
+                90.0
+            }
+            Choice::Gear(_, tier) => {
+                // Гир даёт статы; качество важнее, но эволюции всё равно выше.
+                40.0 + tier as f32 * 8.0
             }
             Choice::Weapon(kind) => match game.weapon(kind) {
                 Some(weapon) => 100.0 + weapon.level as f32,

@@ -3,16 +3,17 @@
 //! Экраны: титул (выбор персонажа и сложности), магазин постоянных улучшений,
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
-use arena::bot::Bot;
 use arena::biomes;
+use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::game::{
-    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
-    WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
+    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, State,
+    Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS,
+    WAVES_TO_WIN,
 };
+use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
-use arena::gear::ItemRarity;
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
@@ -207,8 +208,12 @@ async fn main() {
     install_cyrillic_font();
 
     let save_path = MetaProgress::default_path();
-    let run_save_path = save_path.as_ref().map(|path| path.with_file_name("run.txt"));
-    let mut checkpoint = run_save_path.as_ref().and_then(|path| RunCheckpoint::load(path));
+    let run_save_path = save_path
+        .as_ref()
+        .map(|path| path.with_file_name("run.txt"));
+    let mut checkpoint = run_save_path
+        .as_ref()
+        .and_then(|path| RunCheckpoint::load(path));
     let mut checkpoint_saved_wave: Option<u32> = None;
     let mut meta = save_path
         .as_ref()
@@ -353,7 +358,9 @@ async fn main() {
                 difficulty,
             } => {
                 if let Some(digit) = pressed_digit() {
-                    if digit < CharacterKind::ALL.len() && CharacterKind::ALL[digit].is_unlocked(&meta) {
+                    if digit < CharacterKind::ALL.len()
+                        && CharacterKind::ALL[digit].is_unlocked(&meta)
+                    {
                         *selected = digit;
                     }
                 }
@@ -390,7 +397,9 @@ async fn main() {
                     run_banked = false;
                     checkpoint = None;
                     checkpoint_saved_wave = None;
-                    if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                    if let Some(path) = run_save_path.as_ref() {
+                        RunCheckpoint::clear(path);
+                    }
                 }
                 if mq::is_key_pressed(mq::KeyCode::Tab) {
                     screen = Screen::MetaShop {
@@ -442,14 +451,21 @@ async fn main() {
             }
 
             if matches!(game.state, State::Shop) {
-                if checkpoint_saved_wave != Some(game.wave) || input.choose_upgrade.is_some() || input.reroll {
+                if checkpoint_saved_wave != Some(game.wave)
+                    || input.choose_upgrade.is_some()
+                    || input.reroll
+                {
                     let saved = RunCheckpoint::capture(game);
-                    if let Some(path) = run_save_path.as_ref() { let _ = saved.save(path); }
+                    if let Some(path) = run_save_path.as_ref() {
+                        let _ = saved.save(path);
+                    }
                     checkpoint = Some(saved);
                     checkpoint_saved_wave = Some(game.wave);
                 }
             } else if checkpoint_saved_wave.is_some() {
-                if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                if let Some(path) = run_save_path.as_ref() {
+                    RunCheckpoint::clear(path);
+                }
                 checkpoint = None;
                 checkpoint_saved_wave = None;
             }
@@ -471,7 +487,9 @@ async fn main() {
 
             let finished = matches!(game.state, State::GameOver | State::Victory);
             if finished && !run_banked {
-                if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                if let Some(path) = run_save_path.as_ref() {
+                    RunCheckpoint::clear(path);
+                }
                 checkpoint = None;
                 checkpoint_saved_wave = None;
                 meta.gold += game.gold_earned();
@@ -491,7 +509,9 @@ async fn main() {
                     game.boss_kills,
                     game.relics.len(),
                 );
-                for achievement in newly { toasts.push((format!("Достижение: {}", achievement.name()), 4.0)); }
+                for achievement in newly {
+                    toasts.push((format!("Достижение: {}", achievement.name()), 4.0));
+                }
                 let long_term = meta.evaluate_long_term_achievements(
                     victory,
                     game.difficulty.index() as u8,
@@ -499,7 +519,9 @@ async fn main() {
                     game.active_fusions().len(),
                     game.gear_quality.iter().any(|quality| *quality >= 3),
                 );
-                for achievement in long_term { toasts.push((format!("ДОЛГОСРОЧНАЯ ЦЕЛЬ: {}", achievement.name()), 4.5)); }
+                for achievement in long_term {
+                    toasts.push((format!("ДОЛГОСРОЧНАЯ ЦЕЛЬ: {}", achievement.name()), 4.5));
+                }
                 save_meta(&meta, save_path.as_deref());
                 run_banked = true;
             }
@@ -707,7 +729,9 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
     if mq::is_key_pressed(mq::KeyCode::Key3) {
         choose_upgrade = Some(2);
     }
-    if mq::is_key_pressed(mq::KeyCode::Key4) { choose_upgrade = Some(3); }
+    if mq::is_key_pressed(mq::KeyCode::Key4) {
+        choose_upgrade = Some(3);
+    }
 
     InputState {
         move_dir,
@@ -725,8 +749,20 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
 fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, screen: mq::Vec2) {
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
-    text_center("ARENA SURVIVOR: DOMINION", screen.y * 0.09, 48.0, mq::WHITE, screen);
-    text_center("выбери героя | собери билд | покори арену", screen.y * 0.09 + 32.0, 20.0, mq::Color::new(0.55, 0.65, 0.75, 1.0), screen);
+    text_center(
+        "ARENA SURVIVOR: DOMINION",
+        screen.y * 0.09,
+        48.0,
+        mq::WHITE,
+        screen,
+    );
+    text_center(
+        "выбери героя | собери билд | покори арену",
+        screen.y * 0.09 + 32.0,
+        20.0,
+        mq::Color::new(0.55, 0.65, 0.75, 1.0),
+        screen,
+    );
 
     let card_width = 232.0;
     let card_height = 142.0;
@@ -742,18 +778,64 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         let y = start_y + row as f32 * (card_height + 12.0);
         let active = index == selected;
         let unlocked = character.is_unlocked(meta);
-        let border = if !unlocked { mq::Color::new(0.30, 0.32, 0.38, 1.0) }
-            else if active { mq::Color::new(0.30, 0.85, 0.80, 1.0) }
-            else { mq::Color::new(0.20, 0.24, 0.30, 1.0) };
-        mq::draw_rectangle(x, y, card_width, card_height, mq::Color::new(0.08, 0.10, 0.15, 1.0));
-        mq::draw_rectangle_lines(x, y, card_width, card_height, if active { 3.0 } else { 1.5 }, border);
+        let border = if !unlocked {
+            mq::Color::new(0.30, 0.32, 0.38, 1.0)
+        } else if active {
+            mq::Color::new(0.30, 0.85, 0.80, 1.0)
+        } else {
+            mq::Color::new(0.20, 0.24, 0.30, 1.0)
+        };
+        mq::draw_rectangle(
+            x,
+            y,
+            card_width,
+            card_height,
+            mq::Color::new(0.08, 0.10, 0.15, 1.0),
+        );
+        mq::draw_rectangle_lines(
+            x,
+            y,
+            card_width,
+            card_height,
+            if active { 3.0 } else { 1.5 },
+            border,
+        );
         mq::draw_text(format!("{}", index + 1), x + 12.0, y + 26.0, 20.0, border);
-        mq::draw_text(character.name(), x + 42.0, y + 26.0, 20.0, if unlocked { mq::WHITE } else { border });
-        mq::draw_text(character.tagline(), x + 12.0, y + 53.0, 14.0, mq::Color::new(0.62, 0.70, 0.80, 1.0));
-        mq::draw_text(format!("старт: {}", character.starting_weapon().name()), x + 12.0, y + 81.0, 15.0, color(character.starting_weapon().color()));
+        mq::draw_text(
+            character.name(),
+            x + 42.0,
+            y + 26.0,
+            20.0,
+            if unlocked { mq::WHITE } else { border },
+        );
+        mq::draw_text(
+            character.tagline(),
+            x + 12.0,
+            y + 53.0,
+            14.0,
+            mq::Color::new(0.62, 0.70, 0.80, 1.0),
+        );
+        mq::draw_text(
+            format!("старт: {}", character.starting_weapon().name()),
+            x + 12.0,
+            y + 81.0,
+            15.0,
+            color(character.starting_weapon().color()),
+        );
         let mut stats = Stats::default();
         character.apply(&mut stats);
-        mq::draw_text(format!("HP {:.0} | броня {:.0} | мощь {:.0}%", stats.max_hp, stats.armor, stats.might * 100.0), x + 12.0, y + 107.0, 13.0, mq::Color::new(0.55, 0.62, 0.72, 1.0));
+        mq::draw_text(
+            format!(
+                "HP {:.0} | броня {:.0} | мощь {:.0}%",
+                stats.max_hp,
+                stats.armor,
+                stats.might * 100.0
+            ),
+            x + 12.0,
+            y + 107.0,
+            13.0,
+            mq::Color::new(0.55, 0.62, 0.72, 1.0),
+        );
         if !unlocked {
             let requirement = match character {
                 CharacterKind::Arcanist => "открытие: волна 10",
@@ -761,7 +843,13 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
                 CharacterKind::Engineer => "открытие: 3 реликвии",
                 _ => "",
             };
-            mq::draw_text(requirement, x + 12.0, y + 132.0, 12.0, mq::Color::new(0.95, 0.68, 0.35, 1.0));
+            mq::draw_text(
+                requirement,
+                x + 12.0,
+                y + 132.0,
+                12.0,
+                mq::Color::new(0.95, 0.68, 0.35, 1.0),
+            );
         }
     }
 
@@ -771,14 +859,61 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
         Difficulty::Nightmare => mq::Color::new(0.95, 0.35, 0.35, 1.0),
     };
-    text_center(&format!("сложность: {} (Q / E) - {}", difficulty.name(), difficulty.description()), diff_y, 18.0, diff_color, screen);
-    text_center("ENTER - начать | TAB - мета-прогрессия", diff_y + 30.0, 20.0, mq::WHITE, screen);
-    text_center(&format!("золото: {} | достижения: {}/14", meta.gold, meta.unlocked_count()), diff_y + 58.0, 17.0, color(COLOR_COIN), screen);
+    text_center(
+        &format!(
+            "сложность: {} (Q / E) - {}",
+            difficulty.name(),
+            difficulty.description()
+        ),
+        diff_y,
+        18.0,
+        diff_color,
+        screen,
+    );
+    text_center(
+        "ENTER - начать | TAB - мета-прогрессия",
+        diff_y + 30.0,
+        20.0,
+        mq::WHITE,
+        screen,
+    );
+    text_center(
+        &format!(
+            "золото: {} | достижения: {}/14",
+            meta.gold,
+            meta.unlocked_count()
+        ),
+        diff_y + 58.0,
+        17.0,
+        color(COLOR_COIN),
+        screen,
+    );
     if meta.records.runs > 0 {
-        text_center(&format!("рекорд: волна {} | убийств {} | забегов {}", meta.records.best_wave, meta.records.best_kills, meta.records.runs), diff_y + 82.0, 15.0, mq::Color::new(0.62, 0.68, 0.78, 1.0), screen);
+        text_center(
+            &format!(
+                "рекорд: волна {} | убийств {} | забегов {}",
+                meta.records.best_wave, meta.records.best_kills, meta.records.runs
+            ),
+            diff_y + 82.0,
+            15.0,
+            mq::Color::new(0.62, 0.68, 0.78, 1.0),
+            screen,
+        );
     }
-    text_center("долгие цели: слияния • легендарные находки • Кошмар • 10 забегов", diff_y + 105.0, 13.0, mq::Color::new(0.72, 0.62, 0.88, 1.0), screen);
-    text_center("1-6 - герой | C - продолжить сохранённый забег | WASD - движение | Esc - пауза", screen.y - 16.0, 14.0, mq::Color::new(0.45, 0.52, 0.62, 1.0), screen);
+    text_center(
+        "долгие цели: слияния • легендарные находки • Кошмар • 10 забегов",
+        diff_y + 105.0,
+        13.0,
+        mq::Color::new(0.72, 0.62, 0.88, 1.0),
+        screen,
+    );
+    text_center(
+        "1-6 - герой | C - продолжить сохранённый забег | WASD - движение | Esc - пауза",
+        screen.y - 16.0,
+        14.0,
+        mq::Color::new(0.45, 0.52, 0.62, 1.0),
+        screen,
+    );
 }
 
 fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
@@ -1049,14 +1184,7 @@ fn draw_arena(game: &Game, screen: Vec2) {
         screen,
     );
     let size = screen_pos(&game.camera, Vec2::new(ARENA_HALF.x, ARENA_HALF.y), screen) - corner;
-    mq::draw_rectangle_lines(
-        corner.x,
-        corner.y,
-        size.x,
-        size.y,
-        3.0,
-        color(biome.border),
-    );
+    mq::draw_rectangle_lines(corner.x, corner.y, size.x, size.y, 3.0, color(biome.border));
 }
 
 fn draw_aura(game: &Game, screen: Vec2) {
@@ -1230,11 +1358,39 @@ fn draw_boss_beams(game: &Game, screen: Vec2) {
         let end = screen_pos(&game.camera, beam.origin + direction * beam.length, screen);
         if beam.warn > 0.0 {
             let alpha = 0.35 + (1.0 - (beam.warn / 1.15).clamp(0.0, 1.0)) * 0.45;
-            mq::draw_line(start.x, start.y, end.x, end.y, 2.0 * scale, mq::Color::new(1.0, 0.82, 0.28, alpha));
-            mq::draw_line(start.x, start.y, end.x, end.y, 8.0 * scale, mq::Color::new(1.0, 0.45, 0.12, alpha * 0.18));
+            mq::draw_line(
+                start.x,
+                start.y,
+                end.x,
+                end.y,
+                2.0 * scale,
+                mq::Color::new(1.0, 0.82, 0.28, alpha),
+            );
+            mq::draw_line(
+                start.x,
+                start.y,
+                end.x,
+                end.y,
+                8.0 * scale,
+                mq::Color::new(1.0, 0.45, 0.12, alpha * 0.18),
+            );
         } else {
-            mq::draw_line(start.x, start.y, end.x, end.y, beam.width * scale, mq::Color::new(0.62, 0.18, 1.0, 0.22));
-            mq::draw_line(start.x, start.y, end.x, end.y, beam.width * 0.36 * scale, mq::Color::new(0.92, 0.78, 1.0, 0.92));
+            mq::draw_line(
+                start.x,
+                start.y,
+                end.x,
+                end.y,
+                beam.width * scale,
+                mq::Color::new(0.62, 0.18, 1.0, 0.22),
+            );
+            mq::draw_line(
+                start.x,
+                start.y,
+                end.x,
+                end.y,
+                beam.width * 0.36 * scale,
+                mq::Color::new(0.92, 0.78, 1.0, 0.92),
+            );
         }
     }
 }
@@ -1396,7 +1552,14 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::Ravager) => 5,
                 None => 2,
             };
-            mq::draw_poly(pos.x, pos.y - radius - 5.0, pip, 4.0 * scale, 0.0, affix_color);
+            mq::draw_poly(
+                pos.x,
+                pos.y - radius - 5.0,
+                pip,
+                4.0 * scale,
+                0.0,
+                affix_color,
+            );
         }
         mq::draw_circle(
             pos.x,
@@ -1516,32 +1679,107 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
     let contract = &game.contract;
     let contract_line = if contract.completed {
-        format!("КОНТРАКТ: {} | ВЫПОЛНЕНО | +{} зол.", contract.title(), contract.reward)
+        format!(
+            "КОНТРАКТ: {} | ВЫПОЛНЕНО | +{} зол.",
+            contract.title(),
+            contract.reward
+        )
     } else {
-        format!("КОНТРАКТ: {} | {} | {}", contract.title(), contract.progress_text(), contract.description())
+        format!(
+            "КОНТРАКТ: {} | {} | {}",
+            contract.title(),
+            contract.progress_text(),
+            contract.description()
+        )
     };
-    mq::draw_text(&contract_line, 22.0, 104.0, 13.0, if contract.completed {
-        mq::Color::new(0.98, 0.82, 0.38, 1.0)
-    } else {
-        mq::Color::new(0.65, 0.73, 0.84, 1.0)
-    });
+    mq::draw_text(
+        &contract_line,
+        22.0,
+        104.0,
+        13.0,
+        if contract.completed {
+            mq::Color::new(0.98, 0.82, 0.38, 1.0)
+        } else {
+            mq::Color::new(0.65, 0.73, 0.84, 1.0)
+        },
+    );
 
     if !game.gear.is_empty() {
-        let gear_names = game.gear.iter().enumerate().map(|(index, item)| format!("{} [{}]", item.name(), ItemRarity::from_tier(*game.gear_quality.get(index).unwrap_or(&0)).name())).collect::<Vec<_>>().join(" / ");
-        mq::draw_text(&format!("ЭКИПИРОВКА: {}", gear_names), 22.0, 166.0, 13.0, mq::Color::new(0.42, 0.92, 0.72, 1.0));
-        if let Some(set_name) = game.active_gear_set_name() { mq::draw_text(set_name, 22.0, 184.0, 12.0, mq::Color::new(1.0,0.78,0.30,1.0)); }
+        let gear_names = game
+            .gear
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                format!(
+                    "{} [{}]",
+                    item.name(),
+                    ItemRarity::from_tier(*game.gear_quality.get(index).unwrap_or(&0)).name()
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" / ");
+        mq::draw_text(
+            format!("ЭКИПИРОВКА: {}", gear_names),
+            22.0,
+            166.0,
+            13.0,
+            mq::Color::new(0.42, 0.92, 0.72, 1.0),
+        );
+        if let Some(set_name) = game.active_gear_set_name() {
+            mq::draw_text(
+                set_name,
+                22.0,
+                184.0,
+                12.0,
+                mq::Color::new(1.0, 0.78, 0.30, 1.0),
+            );
+        }
     }
 
     let fusions = game.active_fusions();
-    if !fusions.is_empty() { let names = fusions.iter().map(|fusion| fusion.name()).collect::<Vec<_>>().join(" / "); mq::draw_text(&format!("СЛИЯНИЕ: {}", names), 22.0, 202.0, 12.0, mq::Color::new(0.80,0.58,1.0,1.0)); }
+    if !fusions.is_empty() {
+        let names = fusions
+            .iter()
+            .map(|fusion| fusion.name())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        mq::draw_text(
+            format!("СЛИЯНИЕ: {}", names),
+            22.0,
+            202.0,
+            12.0,
+            mq::Color::new(0.80, 0.58, 1.0, 1.0),
+        );
+    }
 
     if !game.relics.is_empty() {
-        let relic_names = game.relics.iter().map(|relic| relic.name()).collect::<Vec<_>>().join(" / ");
-        mq::draw_text(&format!("РЕЛИКВИИ: {}", relic_names), 22.0, 126.0, 13.0, mq::Color::new(0.78, 0.68, 1.0, 1.0));
+        let relic_names = game
+            .relics
+            .iter()
+            .map(|relic| relic.name())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        mq::draw_text(
+            format!("РЕЛИКВИИ: {}", relic_names),
+            22.0,
+            126.0,
+            13.0,
+            mq::Color::new(0.78, 0.68, 1.0, 1.0),
+        );
         let resonances = game.active_relic_resonances();
         if !resonances.is_empty() {
-            let label = resonances.iter().map(|item| item.name()).collect::<Vec<_>>().join(" / ");
-            mq::draw_text(&format!("РЕЗОНАНС: {}", label), 22.0, 146.0, 13.0, mq::Color::new(0.48, 0.90, 0.82, 1.0));
+            let label = resonances
+                .iter()
+                .map(|item| item.name())
+                .collect::<Vec<_>>()
+                .join(" / ");
+            mq::draw_text(
+                format!("РЕЗОНАНС: {}", label),
+                22.0,
+                146.0,
+                13.0,
+                mq::Color::new(0.48, 0.90, 0.82, 1.0),
+            );
         }
     }
 
@@ -1620,17 +1858,40 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             12.0,
             mq::Color::new(0.85, 0.15, 0.25, 1.0),
         );
-        let boss_name = game.boss
+        let boss_name = game
+            .boss
             .and_then(|entity| game.enemies.get(entity))
             .and_then(|enemy| enemy.boss_archetype)
             .map(|archetype| archetype.profile().name)
             .unwrap_or("БОСС");
-        mq::draw_text(boss_name, x, 72.0, 15.0, mq::Color::new(1.0, 0.55, 0.55, 1.0));
+        mq::draw_text(
+            boss_name,
+            x,
+            72.0,
+            15.0,
+            mq::Color::new(1.0, 0.55, 0.55, 1.0),
+        );
         if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
-            let phase = match enemy.boss_phase { 1 => "ФАЗА I", 2 => "ФАЗА II — ЯРОСТЬ", _ => "ФАЗА III — КАТАКЛИЗМ" };
-            let phase_color = if enemy.boss_phase >= 3 { mq::Color::new(1.0, 0.28, 0.22, 1.0) } else if enemy.boss_phase == 2 { mq::Color::new(1.0, 0.68, 0.24, 1.0) } else { mq::Color::new(0.75, 0.78, 0.86, 1.0) };
+            let phase = match enemy.boss_phase {
+                1 => "ФАЗА I",
+                2 => "ФАЗА II — ЯРОСТЬ",
+                _ => "ФАЗА III — КАТАКЛИЗМ",
+            };
+            let phase_color = if enemy.boss_phase >= 3 {
+                mq::Color::new(1.0, 0.28, 0.22, 1.0)
+            } else if enemy.boss_phase == 2 {
+                mq::Color::new(1.0, 0.68, 0.24, 1.0)
+            } else {
+                mq::Color::new(0.75, 0.78, 0.86, 1.0)
+            };
             let phase_size = mq::measure_text(phase, None, 12, 1.0);
-            mq::draw_text(phase, x + bar_width - phase_size.width, 72.0, 12.0, phase_color);
+            mq::draw_text(
+                phase,
+                x + bar_width - phase_size.width,
+                72.0,
+                12.0,
+                phase_color,
+            );
         }
     }
 
@@ -1716,15 +1977,36 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
 
     let synergies = game.active_synergies();
     if !synergies.is_empty() {
-        let names = synergies.iter().take(3).map(|item| item.name()).collect::<Vec<_>>().join(" / ");
+        let names = synergies
+            .iter()
+            .take(3)
+            .map(|item| item.name())
+            .collect::<Vec<_>>()
+            .join(" / ");
         let extra = synergies.len().saturating_sub(3);
-        let label = if extra > 0 { format!("СИНЕРГИИ: {} +{}", names, extra) } else { format!("СИНЕРГИИ: {}", names) };
-        mq::draw_text(&label, 22.0, screen.y - 112.0, 14.0, mq::Color::new(0.98, 0.82, 0.38, 1.0));
+        let label = if extra > 0 {
+            format!("СИНЕРГИИ: {} +{}", names, extra)
+        } else {
+            format!("СИНЕРГИИ: {}", names)
+        };
+        mq::draw_text(
+            &label,
+            22.0,
+            screen.y - 112.0,
+            14.0,
+            mq::Color::new(0.98, 0.82, 0.38, 1.0),
+        );
     }
     let momentum = &game.momentum;
     if let Some(label) = momentum.label() {
         mq::draw_text(
-            &format!("{} | серия {} | бонус урона +{:.0}% | {:.0}с", label, momentum.streak, (momentum.damage_multiplier() - 1.0) * 100.0, momentum.overdrive),
+            format!(
+                "{} | серия {} | бонус урона +{:.0}% | {:.0}с",
+                label,
+                momentum.streak,
+                (momentum.damage_multiplier() - 1.0) * 100.0,
+                momentum.overdrive
+            ),
             22.0,
             screen.y - 132.0,
             14.0,
@@ -1775,42 +2057,106 @@ fn draw_crosshair() {
     mq::draw_circle_lines(x, y, 12.0, 1.5, color);
 }
 
-
 fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
-    mq::draw_rectangle(0.0, 0.0, screen.x, screen.y, mq::Color::new(0.02, 0.03, 0.06, 0.88));
-    text_center("АРСЕНАЛ МЕЖДУ ВОЛНАМИ", screen.y * 0.18, 42.0, mq::WHITE, screen);
-    text_center(&format!("волна {} завершена | золото: {}", game.wave, game.earned_gold), screen.y * 0.18 + 34.0, 20.0, color(COLOR_COIN), screen);
+    mq::draw_rectangle(
+        0.0,
+        0.0,
+        screen.x,
+        screen.y,
+        mq::Color::new(0.02, 0.03, 0.06, 0.88),
+    );
+    text_center(
+        "АРСЕНАЛ МЕЖДУ ВОЛНАМИ",
+        screen.y * 0.18,
+        42.0,
+        mq::WHITE,
+        screen,
+    );
+    text_center(
+        &format!(
+            "волна {} завершена | золото: {}",
+            game.wave, game.earned_gold
+        ),
+        screen.y * 0.18 + 34.0,
+        20.0,
+        color(COLOR_COIN),
+        screen,
+    );
     if let Some(shop) = &game.shop {
         let card_width = 220.0;
         let card_height = 190.0;
         let gap = 16.0;
-        let total = card_width * shop.offers.len() as f32 + gap * shop.offers.len().saturating_sub(1) as f32;
+        let total = card_width * shop.offers.len() as f32
+            + gap * shop.offers.len().saturating_sub(1) as f32;
         let start_x = (screen.x - total) / 2.0;
         let y = screen.y * 0.36;
         for (index, offer) in shop.offers.iter().enumerate() {
             let x = start_x + index as f32 * (card_width + gap);
             let affordable = game.earned_gold >= offer.price as u64;
-            let accent = if affordable { mq::Color::new(0.30, 0.85, 0.80, 1.0) } else { mq::Color::new(0.55, 0.35, 0.38, 1.0) };
-            mq::draw_rectangle(x, y, card_width, card_height, mq::Color::new(0.08, 0.11, 0.17, 1.0));
+            let accent = if affordable {
+                mq::Color::new(0.30, 0.85, 0.80, 1.0)
+            } else {
+                mq::Color::new(0.55, 0.35, 0.38, 1.0)
+            };
+            mq::draw_rectangle(
+                x,
+                y,
+                card_width,
+                card_height,
+                mq::Color::new(0.08, 0.11, 0.17, 1.0),
+            );
             mq::draw_rectangle_lines(x, y, card_width, card_height, 2.0, accent);
             mq::draw_text(format!("{}", index + 1), x + 14.0, y + 32.0, 26.0, accent);
             mq::draw_text(offer.item.name(), x + 48.0, y + 31.0, 18.0, mq::WHITE);
             let mut description_lines = [String::new(), String::new()];
             for word in offer.item.description().split_whitespace() {
-                let candidate = if description_lines[0].is_empty() { word.to_string() } else { format!("{} {}", description_lines[0], word) };
+                let candidate = if description_lines[0].is_empty() {
+                    word.to_string()
+                } else {
+                    format!("{} {}", description_lines[0], word)
+                };
                 if mq::measure_text(&candidate, None, 13, 1.0).width <= card_width - 28.0 {
                     description_lines[0] = candidate;
                 } else {
-                    if !description_lines[1].is_empty() { description_lines[1].push(' '); }
+                    if !description_lines[1].is_empty() {
+                        description_lines[1].push(' ');
+                    }
                     description_lines[1].push_str(word);
                 }
             }
-            mq::draw_text(&description_lines[0], x + 14.0, y + 76.0, 13.0, mq::Color::new(0.72, 0.78, 0.88, 1.0));
-            mq::draw_text(&description_lines[1], x + 14.0, y + 94.0, 13.0, mq::Color::new(0.72, 0.78, 0.88, 1.0));
-            mq::draw_text(format!("{} золота", offer.price), x + 14.0, y + 142.0, 19.0, color(COLOR_COIN));
+            mq::draw_text(
+                &description_lines[0],
+                x + 14.0,
+                y + 76.0,
+                13.0,
+                mq::Color::new(0.72, 0.78, 0.88, 1.0),
+            );
+            mq::draw_text(
+                &description_lines[1],
+                x + 14.0,
+                y + 94.0,
+                13.0,
+                mq::Color::new(0.72, 0.78, 0.88, 1.0),
+            );
+            mq::draw_text(
+                format!("{} золота", offer.price),
+                x + 14.0,
+                y + 142.0,
+                19.0,
+                color(COLOR_COIN),
+            );
             mq::draw_text("нажмите для покупки", x + 14.0, y + 174.0, 13.0, accent);
         }
-        text_center(&format!("R - обновить товары ({} золота) | S - начать следующую волну", shop.reroll_cost(game.stats.reroll_discount)), y + card_height + 52.0, 18.0, mq::Color::new(0.72, 0.78, 0.88, 1.0), screen);
+        text_center(
+            &format!(
+                "R - обновить товары ({} золота) | S - начать следующую волну",
+                shop.reroll_cost(game.stats.reroll_discount)
+            ),
+            y + card_height + 52.0,
+            18.0,
+            mq::Color::new(0.72, 0.78, 0.88, 1.0),
+            screen,
+        );
     }
 }
 
@@ -1849,7 +2195,12 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
             Choice::Passive(_) => mq::Color::new(0.30, 0.85, 0.80, 1.0),
             Choice::Gold(_) => color(COLOR_COIN),
             Choice::Relic(kind) => color(kind.color()),
-            Choice::Gear(_, tier) => match ItemRarity::from_tier(tier) { ItemRarity::Common => mq::Color::new(0.30,0.92,0.72,1.0), ItemRarity::Rare => mq::Color::new(0.25,0.62,1.0,1.0), ItemRarity::Epic => mq::Color::new(0.72,0.38,1.0,1.0), ItemRarity::Legendary => mq::Color::new(1.0,0.72,0.18,1.0) },
+            Choice::Gear(_, tier) => match ItemRarity::from_tier(*tier) {
+                ItemRarity::Common => mq::Color::new(0.30, 0.92, 0.72, 1.0),
+                ItemRarity::Rare => mq::Color::new(0.25, 0.62, 1.0, 1.0),
+                ItemRarity::Epic => mq::Color::new(0.72, 0.38, 1.0, 1.0),
+                ItemRarity::Legendary => mq::Color::new(1.0, 0.72, 0.18, 1.0),
+            },
         };
         mq::draw_rectangle(
             x,

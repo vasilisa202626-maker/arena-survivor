@@ -54,17 +54,51 @@ impl BuildSynergy {
 
     fn apply(self, stats: &mut Stats) {
         match self {
-            Self::Frontline => { stats.area += 0.12; stats.armor += 1.0; }
-            Self::Precision => { stats.crit_chance += 0.08; stats.might += 0.06; }
-            Self::Tempest => { stats.cooldown = (stats.cooldown - 0.08).max(0.5); stats.luck += 0.10; }
-            Self::Demolition => { stats.area += 0.12; stats.might += 0.08; }
-            Self::Ranger => { stats.crit_chance += 0.12; stats.move_speed += 10.0; }
-            Self::Arcane => { stats.area += 0.18; stats.cooldown = (stats.cooldown - 0.06).max(0.5); }
-            Self::Warden => { stats.max_hp += 12.0; stats.armor += 1.0; }
-            Self::Reaper => { stats.might += 0.14; stats.regen += 0.2; }
-            Self::Collector => { stats.greed += 0.15; stats.magnet += 0.20; }
-            Self::Arsenal => { stats.might += 0.08; stats.cooldown = (stats.cooldown - 0.04).max(0.5); }
-            Self::Ascended => { stats.might += 0.12; stats.area += 0.10; stats.crit_chance += 0.05; }
+            Self::Frontline => {
+                stats.area += 0.12;
+                stats.armor += 1.0;
+            }
+            Self::Precision => {
+                stats.crit_chance += 0.08;
+                stats.might += 0.06;
+            }
+            Self::Tempest => {
+                stats.cooldown = (stats.cooldown - 0.08).max(0.5);
+                stats.luck += 0.10;
+            }
+            Self::Demolition => {
+                stats.area += 0.12;
+                stats.might += 0.08;
+            }
+            Self::Ranger => {
+                stats.crit_chance += 0.12;
+                stats.move_speed += 10.0;
+            }
+            Self::Arcane => {
+                stats.area += 0.18;
+                stats.cooldown = (stats.cooldown - 0.06).max(0.5);
+            }
+            Self::Warden => {
+                stats.max_hp += 12.0;
+                stats.armor += 1.0;
+            }
+            Self::Reaper => {
+                stats.might += 0.14;
+                stats.regen += 0.2;
+            }
+            Self::Collector => {
+                stats.greed += 0.15;
+                stats.magnet += 0.20;
+            }
+            Self::Arsenal => {
+                stats.might += 0.08;
+                stats.cooldown = (stats.cooldown - 0.04).max(0.5);
+            }
+            Self::Ascended => {
+                stats.might += 0.12;
+                stats.area += 0.10;
+                stats.crit_chance += 0.05;
+            }
         }
         stats.crit_chance = stats.crit_chance.min(0.75);
     }
@@ -75,7 +109,11 @@ fn owns(weapons: &[Weapon], kind: WeaponKind) -> bool {
 }
 
 fn passive_level(passives: &[Passive], kind: PassiveKind) -> u32 {
-    passives.iter().find(|passive| passive.kind == kind).map(|passive| passive.level).unwrap_or(0)
+    passives
+        .iter()
+        .find(|passive| passive.kind == kind)
+        .map(|passive| passive.level)
+        .unwrap_or(0)
 }
 
 /// Returns every active synergy in a stable order so the HUD and stat pipeline agree.
@@ -83,26 +121,44 @@ pub fn active(weapons: &[Weapon], passives: &[Passive]) -> Vec<BuildSynergy> {
     let mut result = Vec::with_capacity(11);
     let has = |a, b| owns(weapons, a) && owns(weapons, b);
 
-    if has(WeaponKind::Aura, WeaponKind::Orbit) { result.push(BuildSynergy::Frontline); }
-    if has(WeaponKind::Pistol, WeaponKind::Knife) { result.push(BuildSynergy::Precision); }
-    if has(WeaponKind::Lightning, WeaponKind::Boomerang) { result.push(BuildSynergy::Tempest); }
-    if has(WeaponKind::Mine, WeaponKind::Shotgun) { result.push(BuildSynergy::Demolition); }
-    if has(WeaponKind::Pistol, WeaponKind::Boomerang) && passive_level(passives, PassiveKind::Luck) >= 2 {
+    if has(WeaponKind::Aura, WeaponKind::Orbit) {
+        result.push(BuildSynergy::Frontline);
+    }
+    if has(WeaponKind::Pistol, WeaponKind::Knife) {
+        result.push(BuildSynergy::Precision);
+    }
+    if has(WeaponKind::Lightning, WeaponKind::Boomerang) {
+        result.push(BuildSynergy::Tempest);
+    }
+    if has(WeaponKind::Mine, WeaponKind::Shotgun) {
+        result.push(BuildSynergy::Demolition);
+    }
+    if has(WeaponKind::Pistol, WeaponKind::Boomerang)
+        && passive_level(passives, PassiveKind::Luck) >= 2
+    {
         result.push(BuildSynergy::Ranger);
     }
-    if has(WeaponKind::Orbit, WeaponKind::Lightning) && passive_level(passives, PassiveKind::Area) >= 2 {
+    if has(WeaponKind::Orbit, WeaponKind::Lightning)
+        && passive_level(passives, PassiveKind::Area) >= 2
+    {
         result.push(BuildSynergy::Arcane);
     }
     if has(WeaponKind::Aura, WeaponKind::Mine) && passive_level(passives, PassiveKind::Armor) >= 2 {
         result.push(BuildSynergy::Warden);
     }
-    if has(WeaponKind::Knife, WeaponKind::Shotgun) && passive_level(passives, PassiveKind::Might) >= 2 {
+    if has(WeaponKind::Knife, WeaponKind::Shotgun)
+        && passive_level(passives, PassiveKind::Might) >= 2
+    {
         result.push(BuildSynergy::Reaper);
     }
-    if passive_level(passives, PassiveKind::Magnet) >= 3 && passive_level(passives, PassiveKind::Luck) >= 3 {
+    if passive_level(passives, PassiveKind::Magnet) >= 3
+        && passive_level(passives, PassiveKind::Luck) >= 3
+    {
         result.push(BuildSynergy::Collector);
     }
-    if weapons.len() >= 5 { result.push(BuildSynergy::Arsenal); }
+    if weapons.len() >= 5 {
+        result.push(BuildSynergy::Arsenal);
+    }
     if weapons.iter().filter(|weapon| weapon.evolved).count() >= 2 {
         result.push(BuildSynergy::Ascended);
     }
@@ -115,7 +171,6 @@ pub fn apply(weapons: &[Weapon], passives: &[Passive], stats: &mut Stats) {
         synergy.apply(stats);
     }
 }
-
 
 /// A second layer of buildcraft: specific relic pairs resonate when carried together.
 /// Resonances are derived from the run's relic inventory and are never serialized.
@@ -203,7 +258,10 @@ mod tests {
     #[test]
     fn relic_resonance_requires_both_matching_relics() {
         let relics = [RelicKind::EmberCore, RelicKind::BloodChalice];
-        assert_eq!(active_relic_resonances(&relics), vec![RelicResonance::Bloodfire]);
+        assert_eq!(
+            active_relic_resonances(&relics),
+            vec![RelicResonance::Bloodfire]
+        );
         assert!(active_relic_resonances(&[RelicKind::EmberCore]).is_empty());
     }
 
@@ -219,22 +277,34 @@ mod tests {
 
     #[test]
     fn precision_synergy_requires_both_weapons() {
-        let weapons = vec![Weapon::new(WeaponKind::Pistol), Weapon::new(WeaponKind::Knife)];
+        let weapons = vec![
+            Weapon::new(WeaponKind::Pistol),
+            Weapon::new(WeaponKind::Knife),
+        ];
         assert!(active(&weapons, &[]).contains(&BuildSynergy::Precision));
     }
 
     #[test]
     fn collector_requires_both_passives_at_threshold() {
         let passives = vec![
-            Passive { kind: PassiveKind::Magnet, level: 3 },
-            Passive { kind: PassiveKind::Luck, level: 3 },
+            Passive {
+                kind: PassiveKind::Magnet,
+                level: 3,
+            },
+            Passive {
+                kind: PassiveKind::Luck,
+                level: 3,
+            },
         ];
         assert!(active(&[], &passives).contains(&BuildSynergy::Collector));
     }
 
     #[test]
     fn bonuses_are_applied_without_changing_base_build() {
-        let weapons = vec![Weapon::new(WeaponKind::Pistol), Weapon::new(WeaponKind::Knife)];
+        let weapons = vec![
+            Weapon::new(WeaponKind::Pistol),
+            Weapon::new(WeaponKind::Knife),
+        ];
         let mut stats = Stats::default();
         apply(&weapons, &[], &mut stats);
         assert!(stats.might > 1.0);

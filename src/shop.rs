@@ -22,16 +22,28 @@ pub struct ShopOffer {
 
 impl ShopItem {
     pub const CATALOG: [ShopItem; 22] = [
-        Self::Weapon(WeaponKind::Pistol), Self::Weapon(WeaponKind::Shotgun),
-        Self::Weapon(WeaponKind::Orbit), Self::Weapon(WeaponKind::Aura),
-        Self::Weapon(WeaponKind::Knife), Self::Weapon(WeaponKind::Lightning),
-        Self::Weapon(WeaponKind::Boomerang), Self::Weapon(WeaponKind::Mine),
-        Self::Medkit, Self::Vitality, Self::Might, Self::Magnet,
-        Self::GoldCache, Self::RerollToken,
-        Self::Passive(PassiveKind::Might), Self::Passive(PassiveKind::Armor),
-        Self::Passive(PassiveKind::Regen), Self::Passive(PassiveKind::Haste),
-        Self::Passive(PassiveKind::Area), Self::Passive(PassiveKind::Cooldown),
-        Self::Passive(PassiveKind::Magnet), Self::Passive(PassiveKind::Luck),
+        Self::Weapon(WeaponKind::Pistol),
+        Self::Weapon(WeaponKind::Shotgun),
+        Self::Weapon(WeaponKind::Orbit),
+        Self::Weapon(WeaponKind::Aura),
+        Self::Weapon(WeaponKind::Knife),
+        Self::Weapon(WeaponKind::Lightning),
+        Self::Weapon(WeaponKind::Boomerang),
+        Self::Weapon(WeaponKind::Mine),
+        Self::Medkit,
+        Self::Vitality,
+        Self::Might,
+        Self::Magnet,
+        Self::GoldCache,
+        Self::RerollToken,
+        Self::Passive(PassiveKind::Might),
+        Self::Passive(PassiveKind::Armor),
+        Self::Passive(PassiveKind::Regen),
+        Self::Passive(PassiveKind::Haste),
+        Self::Passive(PassiveKind::Area),
+        Self::Passive(PassiveKind::Cooldown),
+        Self::Passive(PassiveKind::Magnet),
+        Self::Passive(PassiveKind::Luck),
     ];
 
     pub fn name(self) -> &'static str {
@@ -85,7 +97,8 @@ impl ShopOffer {
     pub fn for_wave(item: ShopItem, wave: u32, discount: f32) -> Self {
         let inflation = 1.0 + wave.saturating_sub(1) as f32 * 0.075;
         let price = (item.base_price() as f32 * inflation * (1.0 - discount.clamp(0.0, 0.35)))
-            .round().max(1.0) as u32;
+            .round()
+            .max(1.0) as u32;
         Self { item, price }
     }
 }
@@ -101,7 +114,11 @@ impl IntermissionShop {
     pub const SLOTS: usize = 4;
 
     pub fn new(wave: u32, luck: f32, discount: f32, rng: &mut Rng) -> Self {
-        let mut shop = Self { offers: Vec::new(), rerolls: 0, wave };
+        let mut shop = Self {
+            offers: Vec::new(),
+            rerolls: 0,
+            wave,
+        };
         shop.roll(luck, discount, rng);
         shop.rerolls = 0;
         shop
@@ -110,7 +127,9 @@ impl IntermissionShop {
     pub fn reroll_cost(&self, discount: f32) -> u32 {
         let step = ((self.wave as f32 * 0.35).floor() as u32).max(2);
         let base = (self.wave / 2 + step).saturating_add(step.saturating_mul(self.rerolls));
-        ((base as f32) * (1.0 - discount.clamp(0.0, 0.45))).ceil().max(1.0) as u32
+        ((base as f32) * (1.0 - discount.clamp(0.0, 0.45)))
+            .ceil()
+            .max(1.0) as u32
     }
 
     pub fn roll(&mut self, luck: f32, discount: f32, rng: &mut Rng) {
@@ -129,7 +148,10 @@ impl IntermissionShop {
     }
 
     pub fn buy(&mut self, index: usize, game: &mut Game) -> Result<ShopItem, String> {
-        let offer = *self.offers.get(index).ok_or_else(|| "Такого товара нет".to_string())?;
+        let offer = *self
+            .offers
+            .get(index)
+            .ok_or_else(|| "Такого товара нет".to_string())?;
         if game.earned_gold < offer.price as u64 {
             return Err(format!("Нужно {} золота", offer.price));
         }
@@ -150,7 +172,8 @@ impl IntermissionShop {
                 }
             }
             ShopItem::Medkit => {
-                game.player.hp = (game.player.hp + game.player.max_hp * 0.40).min(game.player.max_hp);
+                game.player.hp =
+                    (game.player.hp + game.player.max_hp * 0.40).min(game.player.max_hp);
             }
             ShopItem::Vitality => {
                 game.shop_max_hp_bonus += 12.0;
@@ -160,7 +183,11 @@ impl IntermissionShop {
             ShopItem::GoldCache => game.earned_gold += 25,
             ShopItem::RerollToken => game.rerolls = game.rerolls.saturating_add(1),
             ShopItem::Passive(kind) => {
-                if let Some(passive) = game.passives.iter_mut().find(|passive| passive.kind == kind) {
+                if let Some(passive) = game
+                    .passives
+                    .iter_mut()
+                    .find(|passive| passive.kind == kind)
+                {
                     if passive.level >= PassiveKind::MAX_LEVEL {
                         game.earned_gold += offer.price as u64;
                         return Err("Пассивка уже максимального уровня".to_string());
@@ -185,9 +212,14 @@ mod tests {
         let shop = IntermissionShop::new(1, 0.0, 0.0, &mut rng);
         assert_eq!(shop.offers.len(), 4);
         for (i, offer) in shop.offers.iter().enumerate() {
-            assert!(!shop.offers[i + 1..].iter().any(|other| other.item == offer.item));
+            assert!(!shop.offers[i + 1..]
+                .iter()
+                .any(|other| other.item == offer.item));
         }
-        assert!(ShopOffer::for_wave(ShopItem::Medkit, 8, 0.0).price > ShopOffer::for_wave(ShopItem::Medkit, 1, 0.0).price);
+        assert!(
+            ShopOffer::for_wave(ShopItem::Medkit, 8, 0.0).price
+                > ShopOffer::for_wave(ShopItem::Medkit, 1, 0.0).price
+        );
     }
 
     #[test]
@@ -195,7 +227,9 @@ mod tests {
         assert_eq!(ShopItem::CATALOG[0], ShopItem::Weapon(WeaponKind::Pistol));
         assert_eq!(ShopItem::CATALOG[13], ShopItem::RerollToken);
         assert_eq!(ShopItem::CATALOG.len(), 22);
-        assert!(ShopItem::CATALOG[14..].iter().all(|item| matches!(item, ShopItem::Passive(_))));
+        assert!(ShopItem::CATALOG[14..]
+            .iter()
+            .all(|item| matches!(item, ShopItem::Passive(_))));
     }
 
     #[test]
