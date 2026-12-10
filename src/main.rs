@@ -487,6 +487,8 @@ async fn main() {
                     game.wave,
                     game.kills,
                     game.has_evolved_weapon(),
+                    game.boss_kills,
+                    game.relics.len(),
                 );
                 for achievement in newly {
                     toasts.push((format!("Достижение: {}", achievement.name()), 4.0));
