@@ -7,7 +7,10 @@
 //!
 //! Только `arena::` — ни окна, ни macroquad.
 
-use arena::balance::{parse_args, render_json, render_table, run_batch, Command, USAGE};
+use arena::balance::{
+    parse_args, render_json_with_policy, render_table_with_policy, run_batch_with_policy, Command,
+    USAGE,
+};
 use arena::meta::MetaProgress;
 
 fn main() {
@@ -17,17 +20,30 @@ fn main() {
         Ok(Command::Run(options)) => {
             // Чистый профиль без постоянных улучшений: измеряем «базовый» баланс.
             let meta = MetaProgress::default();
-            let report = run_batch(
+            let report = run_batch_with_policy(
                 options.runs,
                 options.seed,
                 options.character,
                 options.difficulty,
                 &meta,
+                options.policy,
             );
             let text = if options.json {
-                render_json(&report, options.character, options.difficulty, options.seed)
+                render_json_with_policy(
+                    &report,
+                    options.character,
+                    options.difficulty,
+                    options.seed,
+                    options.policy,
+                )
             } else {
-                render_table(&report, options.character, options.difficulty, options.seed)
+                render_table_with_policy(
+                    &report,
+                    options.character,
+                    options.difficulty,
+                    options.seed,
+                    options.policy,
+                )
             };
             println!("{text}");
         }
