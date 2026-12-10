@@ -5,7 +5,7 @@
 //! `rand`, времени и порядка хеш-таблиц. Бинарник `balance` (`src/bin/balance.rs`)
 //! — тонкая обёртка над этим модулем.
 
-use crate::bot::Bot;
+use crate::bot::{Bot, BotPolicy};
 use crate::characters::CharacterKind;
 use crate::game::{Difficulty, Game, State};
 use crate::meta::MetaProgress;
@@ -74,7 +74,18 @@ pub fn run_one(
     difficulty: Difficulty,
     meta: &MetaProgress,
 ) -> RunReport {
-    run_one_limited(seed, character, difficulty, meta, MAX_SIM_SECONDS)
+    run_one_with_policy(seed, character, difficulty, meta, BotPolicy::default())
+}
+
+/// Забег с явно заданной политикой бота. Игровые правила и урон не модифицируются.
+pub fn run_one_with_policy(
+    seed: u64,
+    character: CharacterKind,
+    difficulty: Difficulty,
+    meta: &MetaProgress,
+    policy: BotPolicy,
+) -> RunReport {
+    run_one_limited_with_policy(seed, character, difficulty, meta, MAX_SIM_SECONDS, policy)
 }
 
 /// То же, что [`run_one`], но с явным лимитом симулируемых секунд (для тестов).
@@ -85,8 +96,20 @@ pub fn run_one_limited(
     meta: &MetaProgress,
     max_seconds: f32,
 ) -> RunReport {
+    run_one_limited_with_policy(seed, character, difficulty, meta, max_seconds, BotPolicy::default())
+}
+
+/// Короткий/полный забег с явной политикой бота (для калибровки поведения).
+pub fn run_one_limited_with_policy(
+    seed: u64,
+    character: CharacterKind,
+    difficulty: Difficulty,
+    meta: &MetaProgress,
+    max_seconds: f32,
+    policy: BotPolicy,
+) -> RunReport {
     let mut game = Game::new_with_difficulty(character, meta, difficulty, seed);
-    let mut bot = Bot::new();
+    let mut bot = Bot::with_policy(policy);
     let mut bot_rng = Rng::new(seed ^ BOT_SEED_SALT);
     // Экраны левелапа не двигают `elapsed`, поэтому ограничиваем и число шагов.
     let max_steps = (max_seconds / STEP) as u64 * 2 + 600;
@@ -120,15 +143,20 @@ pub fn run_batch(
     difficulty: Difficulty,
     meta: &MetaProgress,
 ) -> BatchReport {
+    run_batch_with_policy(runs, seed_base, character, difficulty, meta, BotPolicy::default())
+}
+
+/// Серия забегов с одной и той же политикой бота.
+pub fn run_batch_with_policy(
+    runs: u32,
+    seed_base: u64,
+    character: CharacterKind,
+    difficulty: Difficulty,
+    meta: &MetaProgress,
+    policy: BotPolicy,
+) -> BatchReport {
     let reports = (0..runs)
-        .map(|index| {
-            run_one(
-                seed_base.wrapping_add(index as u64),
-                character,
-                difficulty,
-                meta,
-            )
-        })
+        .map(|index| run_one_with_policy(seed_base.wrapping_add(index as u64), character, difficulty, meta, policy))
         .collect();
     aggregate(reports)
 }
@@ -194,12 +222,23 @@ pub fn render_table(
     difficulty: Difficulty,
     seed_base: u64,
 ) -> String {
+    render_table_with_policy(report, character, difficulty, seed_base, BotPolicy::default())
+}
+
+pub fn render_table_with_policy(
+    report: &BatchReport,
+    character: CharacterKind,
+    difficulty: Difficulty,
+    seed_base: u64,
+    policy: BotPolicy,
+) -> String {
     let mut out = String::new();
     out.push_str(&format!(
-        "Arena Survivor balance: character={} difficulty={} seed={}\n\n",
+        "Arena Survivor balance: character={} difficulty={} seed={} kite_radius={:.1}\n\n",
         character_key(character),
         difficulty_key(difficulty),
-        seed_base
+        seed_base,
+        policy.kite_radius
     ));
     out.push_str(&format!("{:<20}{}\n", "runs", report.runs.len()));
     out.push_str(&format!(
@@ -253,6 +292,16 @@ pub fn render_json(
     difficulty: Difficulty,
     seed_base: u64,
 ) -> String {
+    render_json_with_policy(report, character, difficulty, seed_base, BotPolicy::default())
+}
+
+pub fn render_json_with_policy(
+    report: &BatchReport,
+    character: CharacterKind,
+    difficulty: Difficulty,
+    seed_base: u64,
+    policy: BotPolicy,
+) -> String {
     let histogram = report
         .wave_histogram()
         .iter()
@@ -261,13 +310,14 @@ pub fn render_json(
         .join(",");
     format!(
         "{{\"character\":\"{}\",\"difficulty\":\"{}\",\"seed\":{},\"runs\":{},\
-         \"win_rate\":{:.4},\"mean_waves\":{:.3},\"mean_seconds\":{:.2},\
+         \"kite_radius\":{:.1},\"win_rate\":{:.4},\"mean_waves\":{:.3},\"mean_seconds\":{:.2},\
          \"mean_kills\":{:.2},\"mean_level\":{:.3},\"mean_damage_dealt\":{:.1},\
          \"mean_damage_taken\":{:.1},\"wave_histogram\":[{}]}}",
         character_key(character),
         difficulty_key(difficulty),
         seed_base,
         report.runs.len(),
+        policy.kite_radius,
         report.win_rate,
         report.mean_waves,
         report.mean_seconds,
@@ -292,6 +342,7 @@ OPTIONS:
     --seed <N>            first seed; run i uses seed + i (default 1)
     --difficulty <D>      normal | cursed | nightmare (default normal)
     --character <C>       ranger | juggernaut | oracle (default ranger)
+    --kite-radius <PX>    bot enemy-avoidance radius in pixels (default 260)
     --json                print one machine-readable JSON line
     --help                show this help
 
@@ -306,6 +357,7 @@ pub struct Options {
     pub seed: u64,
     pub difficulty: Difficulty,
     pub character: CharacterKind,
+    pub policy: BotPolicy,
     pub json: bool,
 }
 
@@ -316,6 +368,7 @@ impl Default for Options {
             seed: 1,
             difficulty: Difficulty::Normal,
             character: CharacterKind::Ranger,
+            policy: BotPolicy::default(),
             json: false,
         }
     }
@@ -342,6 +395,15 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
         match flag {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => options.json = true,
+            "--kite-radius" => {
+                let text = value()?;
+                let radius = text.parse::<f32>()
+                    .map_err(|_| format!("invalid --kite-radius value: {text}"))?;
+                if !radius.is_finite() || !(1.0..=2000.0).contains(&radius) {
+                    return Err("--kite-radius must be between 1 and 2000".to_string());
+                }
+                options.policy.kite_radius = radius;
+            }
             "--runs" => {
                 let text = value()?;
                 options.runs = text
@@ -590,6 +652,8 @@ mod tests {
             "oracle",
             "--difficulty",
             "nightmare",
+            "--kite-radius",
+            "90",
             "--json",
         ]));
         assert_eq!(
@@ -599,6 +663,7 @@ mod tests {
                 seed: 7,
                 difficulty: Difficulty::Nightmare,
                 character: CharacterKind::Oracle,
+                policy: BotPolicy { kite_radius: 90.0, ..BotPolicy::default() },
                 json: true,
             }))
         );
@@ -612,6 +677,9 @@ mod tests {
         assert!(parse_args(&args(&["--runs", "abc"])).is_err());
         assert!(parse_args(&args(&["--difficulty", "easy"])).is_err());
         assert!(parse_args(&args(&["--character", "wizard"])).is_err());
+        assert!(parse_args(&args(&["--kite-radius", "NaN"])).is_err());
+        assert!(parse_args(&args(&["--kite-radius", "0"])).is_err());
+        assert!(parse_args(&args(&["--kite-radius", "2001"])).is_err());
         assert!(parse_args(&args(&["--bogus"])).is_err());
     }
 }
