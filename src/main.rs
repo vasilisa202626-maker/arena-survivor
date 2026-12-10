@@ -750,7 +750,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
             let requirement = match character {
                 CharacterKind::Arcanist => "открытие: волна 10",
                 CharacterKind::Vanguard => "открытие: победа",
-                CharacterKind::Engineer => "открытие: 500 убийств",
+                CharacterKind::Engineer => "открытие: 3 реликвии",
                 _ => "",
             };
             mq::draw_text(requirement, x + 12.0, y + 132.0, 12.0, mq::Color::new(0.95, 0.68, 0.35, 1.0));
