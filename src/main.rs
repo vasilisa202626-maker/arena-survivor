@@ -549,6 +549,7 @@ fn pressed_digit() -> Option<usize> {
         mq::KeyCode::Key7,
         mq::KeyCode::Key8,
         mq::KeyCode::Key9,
+        mq::KeyCode::Key0,
     ];
     DIGITS.iter().position(|key| mq::is_key_pressed(*key))
 }
@@ -791,7 +792,7 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         screen,
     );
 
-    let row_height = 50.0;
+    let row_height = 43.0;
     let start_y = screen.y * 0.20;
     let left = screen.x * 0.16;
     let width = screen.x * 0.68;
@@ -821,7 +822,7 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         mq::draw_text(
             format!("{}", index + 1),
             left + 12.0,
-            y + 27.0,
+            y + 25.0,
             20.0,
             if affordable {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
@@ -829,12 +830,12 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
                 mq::Color::new(0.35, 0.40, 0.48, 1.0)
             },
         );
-        mq::draw_text(upgrade.name(), left + 44.0, y + 24.0, 21.0, mq::WHITE);
+        mq::draw_text(upgrade.name(), left + 44.0, y + 22.0, 19.0, mq::WHITE);
         mq::draw_text(
             upgrade.description(),
             left + 44.0,
-            y + 43.0,
-            14.0,
+            y + 38.0,
+            13.0,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
 
@@ -845,7 +846,7 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.18, 0.22, 0.28, 1.0)
             };
-            mq::draw_rectangle(pip_x, y + 14.0, 10.0, 20.0, pip_color);
+            mq::draw_rectangle(pip_x, y + 11.0, 10.0, 18.0, pip_color);
         }
 
         let label = if maxed {
@@ -864,8 +865,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         mq::draw_text(
             &label,
             left + width - measured.width - 12.0,
-            y + 29.0,
-            18.0,
+            y + 27.0,
+            17.0,
             label_color,
         );
     }
@@ -881,7 +882,7 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
     }
 
     text_center(
-        "1-8 - купить | TAB / ESC / ENTER - назад",
+        "1-0 - купить | TAB / ESC / ENTER - назад",
         screen.y - 22.0,
         19.0,
         mq::Color::new(0.55, 0.62, 0.72, 1.0),
