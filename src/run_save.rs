@@ -357,6 +357,12 @@ mod tests {
         let restored = RunCheckpoint::from_text(legacy).expect("v2 checkpoint remains readable");
         assert!(restored.gear.is_empty());
         assert_eq!(restored.weapons, vec![(WeaponKind::Pistol, 8, true, false)]);
+
+        let legacy_v3 = legacy.replace("run_version=2", "run_version=3")
+            .replace("weapon=0,8,1\\n", "weapon=0,8,1,1\\ngear=0\\n");
+        let restored_v3 = RunCheckpoint::from_text(&legacy_v3).expect("v3 checkpoint remains readable");
+        assert_eq!(restored_v3.gear, vec![(GearKind::WarDrum, 0)]);
+        assert_eq!(restored_v3.weapons, vec![(WeaponKind::Pistol, 8, true, true)]);
     }
 
     #[test]
