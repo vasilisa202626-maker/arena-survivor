@@ -1732,6 +1732,11 @@ impl Game {
                         collected: false,
                     });
                     self.earned_gold += self.gold_gain(40.0);
+                    self.enemies.clear();
+                    self.bullets.clear();
+                    self.enemy_bullets.clear();
+                    self.hazards.clear();
+                    self.mines.clear();
                     self.shop = Some(IntermissionShop::new(self.wave, self.stats.luck, self.stats.shop_discount, &mut self.rng));
                     self.state = State::Shop;
                     self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -70.0), "АРЕНА ЗАЧИЩЕНА: МАГАЗИН", COLOR_CRIT, 2.0, 12.0);
