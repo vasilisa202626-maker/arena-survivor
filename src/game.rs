@@ -10,7 +10,7 @@ use crate::camera::Camera;
 use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
 use crate::relics::RelicKind;
-use crate::gear::GearKind;
+use crate::gear::{GearKind, ItemRarity};
 use crate::shop::IntermissionShop;
 use crate::bosses::BossArchetype;
 use crate::characters::CharacterKind;
@@ -407,7 +407,7 @@ pub enum Choice {
     Evolve(WeaponKind),
     EvolveAlt(WeaponKind),
     Passive(PassiveKind),
-    Gear(GearKind),
+    Gear(GearKind, u8),
     Gold(u32),
     Relic(RelicKind),
 }
@@ -418,7 +418,7 @@ impl Choice {
             Choice::Weapon(kind) => kind.name().to_string(),
             Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
             Choice::EvolveAlt(kind) => format!("АЛЬТ. ЭВОЛЮЦИЯ: {}", kind.alternate_evolved_name()),
-            Choice::Gear(kind) => format!("ЭКИПИРОВКА: {}", kind.name()),
+            Choice::Gear(kind, tier) => format!("{}: {}", ItemRarity::from_tier(tier).name().to_uppercase(), kind.name()),
             Choice::Passive(kind) => kind.name().to_string(),
             Choice::Gold(amount) => format!("+{amount} золота"),
             Choice::Relic(kind) => format!("РЕЛИКВИЯ: {}", kind.name()),
@@ -430,7 +430,7 @@ impl Choice {
             Choice::Weapon(kind) => kind.description().to_string(),
             Choice::Evolve(kind) => format!("{} -> {}: мощь и пробитие", kind.name(), kind.evolved_name()),
             Choice::EvolveAlt(kind) => format!("{} -> {}: особая специализация", kind.name(), kind.alternate_evolved_name()),
-            Choice::Gear(kind) => kind.description().to_string(),
+            Choice::Gear(kind, tier) => format!("{} | качество {}x", kind.description(), ItemRarity::from_tier(tier).multiplier()),
             Choice::Passive(kind) => kind.description().to_string(),
             Choice::Gold(_) => "потратьте на постоянные улучшения".to_string(),
             Choice::Relic(kind) => kind.description().to_string(),
@@ -745,6 +745,7 @@ pub struct Game {
     /// One-time run relics; never written to the meta save.
     pub relics: Vec<RelicKind>,
     pub gear: Vec<GearKind>,
+    pub gear_quality: Vec<u8>,
     pub shop: Option<IntermissionShop>,
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
@@ -824,6 +825,7 @@ impl Game {
             passives: Vec::new(),
             relics: Vec::new(),
             gear: Vec::new(),
+            gear_quality: Vec::new(),
             shop: None,
             shop_might_bonus: 0.0,
             shop_magnet_bonus: 0.0,
@@ -899,10 +901,15 @@ impl Game {
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         for relic in &self.relics { relic.apply(&mut stats); }
         crate::synergy::apply_relic_resonances(&self.relics, &mut stats);
-        for item in &self.gear { item.apply(&mut stats); }
+        for (index, item) in self.gear.iter().enumerate() {
+            item.apply(&mut stats);
+            item.apply_quality(ItemRarity::from_tier(*self.gear_quality.get(index).unwrap_or(&0)), &mut stats);
+        }
+        crate::gear::apply_gear_set(&self.gear, &mut stats);
         let weapon_kinds = self.weapons.iter().map(|weapon| weapon.kind).collect::<Vec<_>>();
         let passive_kinds = self.passives.iter().map(|passive| passive.kind).collect::<Vec<_>>();
         crate::gear::apply_gear_affinities(&self.gear, &weapon_kinds, &passive_kinds, &mut stats);
+        crate::fusion::apply_fusions(&self.weapons, &mut stats);
         stats.might += self.shop_might_bonus;
         stats.magnet += self.shop_magnet_bonus;
         stats.max_hp += self.shop_max_hp_bonus;
@@ -2240,7 +2247,7 @@ impl Game {
             let mut available = GearKind::ALL.to_vec();
             available.retain(|kind| !self.gear.contains(kind));
             self.rng.shuffle(&mut available);
-            if let Some(kind) = available.first() { pool.push(Choice::Gear(*kind)); }
+            if let Some(kind) = available.first() { let rarity = ItemRarity::roll(self.stats.luck, self.rng.next_f32()) as u8; pool.push(Choice::Gear(*kind, rarity)); }
         }
         // Passives.
         for kind in PassiveKind::ALL {
@@ -2283,7 +2290,7 @@ impl Game {
                 );
             }
             Choice::Passive(kind) => self.add_passive(kind),
-            Choice::Gear(kind) => { if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) { self.gear.push(kind); } },
+            Choice::Gear(kind, tier) => { if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) { self.gear.push(kind); self.gear_quality.push(tier.min(3)); } },
             Choice::Relic(kind) => {
                 if self.relics.len() < RelicKind::MAX_SLOTS && !self.relics.contains(&kind) {
                     self.relics.push(kind);
@@ -2459,6 +2466,10 @@ impl Game {
     }
 
     /// Есть ли хотя бы одно эволюционировавшее оружие (для достижений).
+    pub fn active_fusions(&self) -> Vec<crate::fusion::FusionKind> { crate::fusion::active_fusions(&self.weapons) }
+
+    pub fn active_gear_set_name(&self) -> Option<&'static str> { let mut stats = self.stats.clone(); crate::gear::apply_gear_set(&self.gear, &mut stats) }
+
     pub fn has_evolved_weapon(&self) -> bool {
         self.weapons.iter().any(|weapon| weapon.evolved)
     }
@@ -2740,9 +2751,10 @@ mod tests {
     fn gear_choice_applies_stats_and_respects_two_slots() {
         let mut game = new_game(CharacterKind::Ranger, 102);
         let before = game.stats.might;
-        game.apply_choice(Choice::Gear(GearKind::WarDrum), &MetaProgress::default());
+        game.apply_choice(Choice::Gear(GearKind::WarDrum, 0), &MetaProgress::default());
         assert!(game.stats.might > before);
         assert_eq!(game.gear.len(), 1);
+        assert_eq!(game.gear_quality, vec![0]);
     }
 
     #[test]
