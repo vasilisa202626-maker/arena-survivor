@@ -2066,10 +2066,14 @@ impl Game {
                 }
             }
         }
-        // Rare one-time relics add a third build layer with explicit trade-offs.
-        if self.relics.len() < RelicKind::MAX_SLOTS {
-            for kind in RelicKind::ALL {
-                if !self.relics.contains(&kind) { pool.push(Choice::Relic(kind)); }
+        // Relics are deliberately rare: at most one candidate is offered per level-up.
+        // This keeps them exciting without crowding out core weapon/passive decisions.
+        if self.relics.len() < RelicKind::MAX_SLOTS && self.rng.next_f32() < 0.18 {
+            let mut available = RelicKind::ALL.to_vec();
+            available.retain(|kind| !self.relics.contains(kind));
+            self.rng.shuffle(&mut available);
+            if let Some(kind) = available.first() {
+                pool.push(Choice::Relic(*kind));
             }
         }
         // Passives.
