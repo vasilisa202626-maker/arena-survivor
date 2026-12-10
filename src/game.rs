@@ -38,6 +38,85 @@ pub fn arena_rect() -> Rect {
     Rect::from_center(Vec2::ZERO, ARENA_HALF)
 }
 
+/// Run difficulty ("curse" in genre terms): tougher enemies, better rewards.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Difficulty {
+    Normal,
+    Cursed,
+    Nightmare,
+}
+
+impl Difficulty {
+    pub const ALL: [Difficulty; 3] = [
+        Difficulty::Normal,
+        Difficulty::Cursed,
+        Difficulty::Nightmare,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Difficulty::Normal => "Обычная",
+            Difficulty::Cursed => "Проклятая",
+            Difficulty::Nightmare => "Кошмар",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Difficulty::Normal => "стандартные враги и награды",
+            Difficulty::Cursed => "+25% HP и скорости врагов, +25% золота",
+            Difficulty::Nightmare => "+50% HP и скорости врагов, +50% золота",
+        }
+    }
+
+    pub fn hp_mult(self) -> f32 {
+        match self {
+            Difficulty::Normal => 1.0,
+            Difficulty::Cursed => 1.25,
+            Difficulty::Nightmare => 1.5,
+        }
+    }
+
+    pub fn speed_mult(self) -> f32 {
+        match self {
+            Difficulty::Normal => 1.0,
+            Difficulty::Cursed => 1.12,
+            Difficulty::Nightmare => 1.25,
+        }
+    }
+
+    pub fn damage_mult(self) -> f32 {
+        match self {
+            Difficulty::Normal => 1.0,
+            Difficulty::Cursed => 1.15,
+            Difficulty::Nightmare => 1.3,
+        }
+    }
+
+    pub fn gold_mult(self) -> f32 {
+        match self {
+            Difficulty::Normal => 1.0,
+            Difficulty::Cursed => 1.25,
+            Difficulty::Nightmare => 1.5,
+        }
+    }
+
+    pub fn from_index(index: usize) -> Difficulty {
+        Difficulty::ALL
+            .get(index)
+            .copied()
+            .unwrap_or(Difficulty::Normal)
+    }
+
+    pub fn index(self) -> usize {
+        match self {
+            Difficulty::Normal => 0,
+            Difficulty::Cursed => 1,
+            Difficulty::Nightmare => 2,
+        }
+    }
+}
+
 /// Derived combat stats: base + character + meta upgrades + passives.
 #[derive(Debug, Clone)]
 pub struct Stats {
@@ -104,27 +183,27 @@ impl PassiveKind {
 
     pub fn name(self) -> &'static str {
         match self {
-            PassiveKind::Might => "Might",
-            PassiveKind::Armor => "Armor",
-            PassiveKind::Regen => "Regen",
-            PassiveKind::Haste => "Haste",
-            PassiveKind::Area => "Area",
-            PassiveKind::Cooldown => "Cooldown",
-            PassiveKind::Magnet => "Magnet",
-            PassiveKind::Luck => "Luck",
+            PassiveKind::Might => "Мощь",
+            PassiveKind::Armor => "Броня",
+            PassiveKind::Regen => "Регенерация",
+            PassiveKind::Haste => "Скорость",
+            PassiveKind::Area => "Площадь",
+            PassiveKind::Cooldown => "Перезарядка",
+            PassiveKind::Magnet => "Магнит",
+            PassiveKind::Luck => "Удача",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            PassiveKind::Might => "+8% damage",
-            PassiveKind::Armor => "+1 armor",
-            PassiveKind::Regen => "+0.4 HP/s",
-            PassiveKind::Haste => "+6% move speed",
-            PassiveKind::Area => "+10% area",
-            PassiveKind::Cooldown => "-5% cooldown",
-            PassiveKind::Magnet => "+20% pickup range",
-            PassiveKind::Luck => "+8% luck",
+            PassiveKind::Might => "+8% урона",
+            PassiveKind::Armor => "+1 броня",
+            PassiveKind::Regen => "+0.4 HP/с",
+            PassiveKind::Haste => "+6% скорости",
+            PassiveKind::Area => "+10% площади",
+            PassiveKind::Cooldown => "-5% перезарядки",
+            PassiveKind::Magnet => "+20% радиус сбора",
+            PassiveKind::Luck => "+8% удачи",
         }
     }
 
@@ -167,34 +246,34 @@ impl WeaponKind {
 
     pub fn name(self) -> &'static str {
         match self {
-            WeaponKind::Pistol => "Pistol",
-            WeaponKind::Shotgun => "Shotgun",
-            WeaponKind::Orbit => "Orbit",
-            WeaponKind::Aura => "Aura",
-            WeaponKind::Knife => "Knife",
-            WeaponKind::Lightning => "Lightning",
+            WeaponKind::Pistol => "Пистолет",
+            WeaponKind::Shotgun => "Дробовик",
+            WeaponKind::Orbit => "Орбиты",
+            WeaponKind::Aura => "Аура",
+            WeaponKind::Knife => "Ножи",
+            WeaponKind::Lightning => "Молния",
         }
     }
 
     pub fn evolved_name(self) -> &'static str {
         match self {
-            WeaponKind::Pistol => "Railgun",
-            WeaponKind::Shotgun => "Flak",
-            WeaponKind::Orbit => "Storm",
-            WeaponKind::Aura => "Inferno",
-            WeaponKind::Knife => "Bladestorm",
-            WeaponKind::Lightning => "Thunderstorm",
+            WeaponKind::Pistol => "Рельсотрон",
+            WeaponKind::Shotgun => "Шрапнель",
+            WeaponKind::Orbit => "Шторм",
+            WeaponKind::Aura => "Инферно",
+            WeaponKind::Knife => "Вихрь клинков",
+            WeaponKind::Lightning => "Гроза",
         }
     }
 
     pub fn description(self) -> &'static str {
         match self {
-            WeaponKind::Pistol => "auto-aimed shots",
-            WeaponKind::Shotgun => "spread of pellets",
-            WeaponKind::Orbit => "orbs circle the player",
-            WeaponKind::Aura => "damage pulses around you",
-            WeaponKind::Knife => "fast piercing throws",
-            WeaponKind::Lightning => "strikes random enemies",
+            WeaponKind::Pistol => "самонаводящиеся выстрелы",
+            WeaponKind::Shotgun => "веер картечи",
+            WeaponKind::Orbit => "орбы кружат вокруг игрока",
+            WeaponKind::Aura => "импульс урона вокруг",
+            WeaponKind::Knife => "быстрые пробивающие ножи",
+            WeaponKind::Lightning => "удары по случайным врагам",
         }
     }
 
@@ -205,7 +284,8 @@ impl WeaponKind {
             WeaponKind::Orbit => Some(PassiveKind::Area),
             WeaponKind::Aura => Some(PassiveKind::Might),
             WeaponKind::Lightning => Some(PassiveKind::Luck),
-            WeaponKind::Shotgun | WeaponKind::Knife => None,
+            WeaponKind::Shotgun => Some(PassiveKind::Area),
+            WeaponKind::Knife => Some(PassiveKind::Haste),
         }
     }
 
@@ -298,9 +378,9 @@ impl Choice {
     pub fn title(self) -> String {
         match self {
             Choice::Weapon(kind) => kind.name().to_string(),
-            Choice::Evolve(kind) => format!("EVOLVE: {}", kind.evolved_name()),
+            Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
             Choice::Passive(kind) => kind.name().to_string(),
-            Choice::Gold(amount) => format!("+{amount} gold"),
+            Choice::Gold(amount) => format!("+{amount} золота"),
         }
     }
 
@@ -311,7 +391,7 @@ impl Choice {
                 format!("{} -> {}", kind.name(), kind.evolved_name())
             }
             Choice::Passive(kind) => kind.description().to_string(),
-            Choice::Gold(_) => "spend it on permanent upgrades".to_string(),
+            Choice::Gold(_) => "потратьте на постоянные улучшения".to_string(),
         }
     }
 }
@@ -417,6 +497,8 @@ pub struct Enemy {
     pub damage: f32,
     pub attack_cooldown: f32,
     pub hit_flash: f32,
+    /// Bosses go into phase 2 at half health.
+    pub enraged: bool,
     // Boss-only state.
     pub charge_cooldown: f32,
     pub charge_time: f32,
@@ -442,6 +524,7 @@ impl Enemy {
             damage: kind.damage() * damage_scale,
             attack_cooldown: 0.0,
             hit_flash: 0.0,
+            enraged: false,
             charge_cooldown: 2.5,
             charge_time: 0.0,
             charge_dir: Vec2::ZERO,
@@ -511,6 +594,7 @@ pub struct InputState {
 
 pub struct Game {
     pub character: CharacterKind,
+    pub difficulty: Difficulty,
     pub player: Player,
     pub stats: Stats,
     pub enemies: Slab<Enemy>,
@@ -543,12 +627,23 @@ pub struct Game {
 
 impl Game {
     pub fn new(character: CharacterKind, meta: &MetaProgress, seed: u64) -> Game {
+        Game::new_with_difficulty(character, meta, Difficulty::Normal, seed)
+    }
+
+    pub fn new_with_difficulty(
+        character: CharacterKind,
+        meta: &MetaProgress,
+        difficulty: Difficulty,
+        seed: u64,
+    ) -> Game {
         let mut stats = Stats::default();
         meta.apply(&mut stats);
         character.apply(&mut stats);
+        stats.luck += difficulty.gold_mult() - 1.0;
 
         let mut game = Game {
             character,
+            difficulty,
             player: Player {
                 pos: Vec2::ZERO,
                 hp: stats.max_hp,
@@ -665,7 +760,7 @@ impl Game {
                     return;
                 }
                 if input.skip {
-                    self.earned_gold += (15.0 * self.stats.greed).round() as u64;
+                    self.earned_gold += self.gold_gain(15.0);
                     self.state = State::Playing;
                     return;
                 }
@@ -752,10 +847,13 @@ impl Game {
             let to_player = player_pos - enemy.pos;
             let dir = to_player.normalized();
             let mut speed = enemy.speed;
+            if enemy.kind.is_boss() && enemy.enraged {
+                speed *= 1.35;
+            }
 
             // Bosses periodically charge in a straight line.
             if enemy.kind.is_boss() && enemy.charge_time > 0.0 {
-                speed = enemy.speed * 4.0;
+                speed = enemy.speed * if enemy.enraged { 5.0 } else { 4.0 };
             }
 
             let mut pos = if enemy.kind.is_boss() && enemy.charge_time > 0.0 {
@@ -805,7 +903,7 @@ impl Game {
             if charge_cooldown <= 0.0 && charge_time <= 0.0 {
                 new_charge_dir = (player_pos - enemy.pos).normalized();
                 charge_time = 0.55;
-                charge_cooldown = 3.2;
+                charge_cooldown = if enemy.enraged { 2.1 } else { 3.2 };
                 hits.push(Hit {
                     entity,
                     damage: 0.0,
@@ -815,8 +913,9 @@ impl Game {
                 });
             }
             if summon_timer <= 0.0 {
-                summon_timer = 5.0;
-                for _ in 0..2 {
+                summon_timer = if enemy.enraged { 3.0 } else { 5.0 };
+                let adds = if enemy.enraged { 4 } else { 2 };
+                for _ in 0..adds {
                     let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
                     let pos =
                         arena_rect().clamp_point(enemy.pos + Vec2::from_angle(angle) * 70.0, 20.0);
@@ -1127,6 +1226,7 @@ impl Game {
 
     fn apply_hits(&mut self, hits: Vec<Hit>, meta: &MetaProgress) {
         let mut dead: Vec<(Entity, Vec2, EnemyKind)> = Vec::new();
+        let mut enraged: Vec<Vec2> = Vec::new();
         for hit in hits {
             if hit.damage <= 0.0 {
                 if hit.shake {
@@ -1143,6 +1243,10 @@ impl Game {
             let kind = enemy.kind;
             let damage = hit.damage;
             let crit = hit.crit;
+            if enemy.kind.is_boss() && !enemy.enraged && enemy.hp <= enemy.max_hp * 0.5 {
+                enemy.enraged = true;
+                enraged.push(enemy.pos);
+            }
             self.float_texts.spawn(
                 impact + Vec2::new(0.0, -12.0),
                 format!("{:.0}", damage),
@@ -1163,6 +1267,21 @@ impl Game {
                 dead.push((hit.entity, enemy.pos, kind));
             }
             let _ = meta;
+        }
+        for position in enraged {
+            self.camera.shake.add(0.7);
+            self.float_texts.spawn(
+                position + Vec2::new(0.0, -60.0),
+                "ФАЗА 2",
+                Rgba::rgb(255, 120, 120),
+                1.6,
+                14.0,
+            );
+            self.particles.spawn_burst(
+                position,
+                Burst::new(24, 260.0, 3.5, 0.6, &[Rgba::rgb(248, 113, 113)]),
+                &mut self.rng,
+            );
         }
         for (entity, pos, kind) in dead {
             self.kill_enemy(entity, pos, kind);
@@ -1202,14 +1321,14 @@ impl Game {
                 self.camera.shake.add(0.8);
                 if self.final_boss {
                     self.state = State::Victory;
-                    self.earned_gold += (150.0 * self.stats.greed) as u64;
+                    self.earned_gold += self.gold_gain(150.0);
                 } else {
                     self.pickups.push(Pickup {
                         pos: pos + Vec2::new(30.0, 0.0),
                         kind: PickupKind::Chest,
                         collected: false,
                     });
-                    self.earned_gold += (40.0 * self.stats.greed) as u64;
+                    self.earned_gold += self.gold_gain(40.0);
                 }
             }
             EnemyKind::Elite => {
@@ -1268,6 +1387,7 @@ impl Game {
     fn update_pickups(&mut self, dt: f32, meta: &MetaProgress) {
         let pickup_range = 150.0 * self.stats.magnet;
         let player = self.player.pos;
+        let gold_mult = self.stats.greed * self.difficulty.gold_mult();
         let mut gained_xp = 0.0;
         let mut gained_gold: u64 = 0;
         let mut effects: Vec<PickupKind> = Vec::new();
@@ -1292,7 +1412,7 @@ impl Game {
                 match kind {
                     PickupKind::Gem { value } => gained_xp += value * self.stats.growth,
                     PickupKind::Coin { gold } => {
-                        gained_gold += (gold as f32 * self.stats.greed).round() as u64
+                        gained_gold += (gold as f32 * gold_mult).round() as u64
                     }
                     other => effects.push(other),
                 }
@@ -1308,7 +1428,7 @@ impl Game {
             self.earned_gold += gained_gold;
             self.float_texts.spawn(
                 player + Vec2::new(0.0, -28.0),
-                format!("+{gained_gold} gold"),
+                format!("+{gained_gold} золота"),
                 COLOR_COIN,
                 0.7,
                 40.0,
@@ -1350,7 +1470,7 @@ impl Game {
                     .retain(|pickup| !matches!(pickup.kind, PickupKind::Gem { .. }));
                 self.float_texts.spawn(
                     self.player.pos + Vec2::new(0.0, -30.0),
-                    "MAGNET",
+                    "МАГНИТ",
                     Rgba::rgb(96, 165, 250),
                     0.9,
                     30.0,
@@ -1374,7 +1494,7 @@ impl Game {
                 self.apply_hits(hits, meta);
                 self.float_texts.spawn(
                     self.player.pos + Vec2::new(0.0, -30.0),
-                    "BOOM",
+                    "БУМ",
                     Rgba::rgb(251, 146, 60),
                     0.9,
                     30.0,
@@ -1430,10 +1550,10 @@ impl Game {
             }
         }
         let gold = (25.0 + self.rng.range_f32(0.0, 30.0)) * self.stats.greed;
-        self.earned_gold += gold.round() as u64;
+        self.earned_gold += (gold * self.difficulty.gold_mult()).round() as u64;
         self.float_texts.spawn(
             self.player.pos + Vec2::new(0.0, -34.0),
-            format!("+{:.0} gold", gold),
+            format!("+{:.0} золота", gold),
             COLOR_COIN,
             1.0,
             30.0,
@@ -1562,9 +1682,10 @@ impl Game {
         }
         let wave = self.wave.max(1);
         let count = (4 + wave * 2).min(32) as usize;
-        let hp_scale = 1.0 + (wave.saturating_sub(1)) as f32 * 0.15;
-        let speed_scale = 1.0 + (wave.saturating_sub(1)) as f32 * 0.02;
-        let damage_scale = 1.0 + wave as f32 * 0.05;
+        let hp_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.15) * self.difficulty.hp_mult();
+        let speed_scale =
+            (1.0 + (wave.saturating_sub(1)) as f32 * 0.02) * self.difficulty.speed_mult();
+        let damage_scale = (1.0 + wave as f32 * 0.05) * self.difficulty.damage_mult();
         for _ in 0..count {
             let pos = self.spawn_position();
             let kind = if wave >= 4 && self.rng.chance(0.15) {
@@ -1581,18 +1702,18 @@ impl Game {
 
     fn spawn_elite(&mut self) {
         let pos = self.spawn_position();
-        let wave_scale = 1.0 + self.wave as f32 * 0.2;
+        let wave_scale = (1.0 + self.wave as f32 * 0.2) * self.difficulty.hp_mult();
         let elite = Enemy::new(
             EnemyKind::Elite,
             pos,
             wave_scale,
-            1.0,
-            1.0 + self.wave as f32 * 0.04,
+            self.difficulty.speed_mult(),
+            (1.0 + self.wave as f32 * 0.04) * self.difficulty.damage_mult(),
         );
         self.enemies.insert(elite);
         self.float_texts.spawn(
             pos + Vec2::new(0.0, -40.0),
-            "ELITE",
+            "ЭЛИТА",
             Rgba::rgb(249, 115, 22),
             1.6,
             12.0,
@@ -1601,13 +1722,13 @@ impl Game {
 
     fn spawn_boss(&mut self) {
         let pos = self.spawn_position();
-        let wave_scale = 1.0 + self.wave as f32 * 0.25;
+        let wave_scale = (1.0 + self.wave as f32 * 0.25) * self.difficulty.hp_mult();
         let boss = Enemy::new(
             EnemyKind::Boss,
             pos,
             wave_scale,
-            1.0,
-            1.0 + self.wave as f32 * 0.03,
+            self.difficulty.speed_mult(),
+            (1.0 + self.wave as f32 * 0.03) * self.difficulty.damage_mult(),
         );
         let entity = self.enemies.insert(boss);
         self.boss = Some(entity);
@@ -1617,7 +1738,7 @@ impl Game {
         self.camera.shake.add(0.6);
         self.float_texts.spawn(
             pos + Vec2::new(0.0, -70.0),
-            "BOSS",
+            "БОСС",
             Rgba::rgb(248, 113, 113),
             2.2,
             8.0,
@@ -1655,6 +1776,11 @@ impl Game {
 
     pub fn gold_earned(&self) -> u64 {
         self.earned_gold
+    }
+
+    /// Gold from one source, including greed and the difficulty bonus.
+    fn gold_gain(&self, base: f32) -> u64 {
+        (base * self.stats.greed * self.difficulty.gold_mult()).round() as u64
     }
 
     /// World positions of the orbiting orbs, for the renderer.
@@ -1875,7 +2001,7 @@ mod tests {
         game.apply_choice(Choice::Evolve(WeaponKind::Pistol), &MetaProgress::default());
         let weapon = game.weapon(WeaponKind::Pistol).unwrap();
         assert!(weapon.evolved);
-        assert_eq!(weapon.display_name(), "Railgun");
+        assert_eq!(weapon.display_name(), "Рельсотрон");
         assert!(weapon.damage() > before);
     }
 
@@ -2056,5 +2182,70 @@ mod tests {
         assert_eq!(game.elapsed, elapsed);
         game.update(1.0 / 60.0, &pause, &MetaProgress::default());
         assert_eq!(game.state, State::Playing);
+    }
+
+    #[test]
+    fn nightmare_difficulty_scales_enemies_and_rewards() {
+        let meta = MetaProgress::default();
+        let normal =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 30);
+        let nightmare =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Nightmare, 30);
+        let normal_hp: f32 = normal.enemies.iter().map(|(_, enemy)| enemy.max_hp).sum();
+        let nightmare_hp: f32 = nightmare
+            .enemies
+            .iter()
+            .map(|(_, enemy)| enemy.max_hp)
+            .sum();
+        assert!(
+            nightmare_hp > normal_hp * 1.3,
+            "кошмар должен усилить врагов: {normal_hp} -> {nightmare_hp}"
+        );
+        assert!(nightmare.difficulty.gold_mult() > 1.0);
+    }
+
+    #[test]
+    fn boss_enrages_at_half_health() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 31);
+        game.enemies.clear();
+        let boss = game.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(100.0, 0.0),
+            0.1,
+            1.0,
+            1.0,
+        ));
+        game.boss = Some(boss);
+        let total = game.enemies.get(boss).unwrap().max_hp;
+        game.apply_hits(
+            vec![Hit {
+                entity: boss,
+                damage: total * 0.6,
+                pos: Vec2::new(100.0, 0.0),
+                crit: false,
+                shake: false,
+            }],
+            &MetaProgress::default(),
+        );
+        assert!(game.enemies.get(boss).unwrap().enraged);
+    }
+
+    #[test]
+    fn shotgun_and_knife_evolve_with_their_passives() {
+        let mut game = Game::new(CharacterKind::Juggernaut, &MetaProgress::default(), 32);
+        game.weapon_mut(WeaponKind::Shotgun).unwrap().level = WeaponKind::MAX_LEVEL;
+        assert!(!game.evolution_ready(WeaponKind::Shotgun));
+        for _ in 0..3 {
+            game.add_passive(PassiveKind::Area);
+        }
+        assert!(game.evolution_ready(WeaponKind::Shotgun));
+
+        game.weapons.push(Weapon::new(WeaponKind::Knife));
+        game.weapon_mut(WeaponKind::Knife).unwrap().level = WeaponKind::MAX_LEVEL;
+        assert!(!game.evolution_ready(WeaponKind::Knife));
+        for _ in 0..3 {
+            game.add_passive(PassiveKind::Haste);
+        }
+        assert!(game.evolution_ready(WeaponKind::Knife));
     }
 }

@@ -1,3 +1,4 @@
 # Build output (redirected to D: by .cargo/config.toml)
 /target/
 *.exe
+demo-run-err.txt

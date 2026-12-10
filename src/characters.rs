@@ -1,4 +1,4 @@
-//! Playable characters: different starting weapons and stat leanings.
+//! Игровые персонажи: разное стартовое оружие и склонности.
 
 use crate::game::{Stats, WeaponKind};
 
@@ -18,17 +18,17 @@ impl CharacterKind {
 
     pub fn name(self) -> &'static str {
         match self {
-            CharacterKind::Ranger => "Ranger",
-            CharacterKind::Juggernaut => "Juggernaut",
-            CharacterKind::Oracle => "Oracle",
+            CharacterKind::Ranger => "Рейнджер",
+            CharacterKind::Juggernaut => "Джаггернаут",
+            CharacterKind::Oracle => "Оракул",
         }
     }
 
     pub fn tagline(self) -> &'static str {
         match self {
-            CharacterKind::Ranger => "fast feet, reliable pistol",
-            CharacterKind::Juggernaut => "heavy armour, close-range shotgun",
-            CharacterKind::Oracle => "fragile caster with orbiting orbs",
+            CharacterKind::Ranger => "быстрые ноги и пистолет",
+            CharacterKind::Juggernaut => "тяжёлая броня, дробовик",
+            CharacterKind::Oracle => "хрупкий маг с орбитами",
         }
     }
 
@@ -40,7 +40,7 @@ impl CharacterKind {
         }
     }
 
-    /// Stat tweaks applied on top of base and meta stats.
+    /// Бонусы персонажа поверх базовых и мета-статов.
     pub fn apply(self, stats: &mut Stats) {
         match self {
             CharacterKind::Ranger => {
