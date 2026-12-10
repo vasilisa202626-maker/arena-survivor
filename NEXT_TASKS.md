@@ -1,4 +1,4 @@
-# NEXT_TASKS — Arena Survivor 5.0 Dominion
+# NEXT_TASKS — Arena Survivor 5.1 Boss Patterns
 
 ## Dominion 5.0 — реализовано в кандидате
 
