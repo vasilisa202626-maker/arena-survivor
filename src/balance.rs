@@ -355,6 +355,7 @@ USAGE:
 OPTIONS:
     --runs <N>            number of runs (default 100)
     --seed <N>            first seed; run i uses seed + i (default 1)
+    --seed-set <A-B>      inclusive seed range; sets --seed and --runs
     --difficulty <D>      normal | cursed | nightmare (default normal)
     --character <C>       ranger | juggernaut | oracle (default ranger)
     --kite-radius <PX>    bot enemy-avoidance radius in pixels (default 260)
@@ -398,6 +399,9 @@ pub enum Command {
 /// Разбор аргументов командной строки (без имени программы).
 pub fn parse_args(args: &[String]) -> Result<Command, String> {
     let mut options = Options::default();
+    let mut explicit_runs = false;
+    let mut explicit_seed = false;
+    let mut seed_set = false;
     let mut index = 0;
     while index < args.len() {
         let flag = args[index].as_str();
@@ -420,7 +424,36 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
                 }
                 options.policy.kite_radius = radius;
             }
+            "--seed-set" => {
+                if seed_set || explicit_runs || explicit_seed {
+                    return Err("--seed-set cannot be combined with --seed or --runs".to_string());
+                }
+                let text = value()?;
+                let (start, end) = text
+                    .split_once('-')
+                    .ok_or_else(|| "--seed-set must use START-END".to_string())?;
+                let start = start
+                    .parse::<u64>()
+                    .map_err(|_| format!("invalid --seed-set start: {start}"))?;
+                let end = end
+                    .parse::<u64>()
+                    .map_err(|_| format!("invalid --seed-set end: {end}"))?;
+                if end < start {
+                    return Err("--seed-set end must be >= start".to_string());
+                }
+                let count = end - start + 1;
+                if count > u32::MAX as u64 {
+                    return Err("--seed-set contains too many seeds".to_string());
+                }
+                options.seed = start;
+                options.runs = count as u32;
+                seed_set = true;
+            }
             "--runs" => {
+                if seed_set {
+                    return Err("--runs cannot be combined with --seed-set".to_string());
+                }
+                explicit_runs = true;
                 let text = value()?;
                 options.runs = text
                     .parse::<u32>()
@@ -430,6 +463,10 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
                 }
             }
             "--seed" => {
+                if seed_set {
+                    return Err("--seed cannot be combined with --seed-set".to_string());
+                }
+                explicit_seed = true;
                 let text = value()?;
                 options.seed = text
                     .parse::<u64>()
@@ -699,6 +736,12 @@ mod tests {
         assert!(parse_args(&args(&["--kite-radius", "NaN"])).is_err());
         assert!(parse_args(&args(&["--kite-radius", "0"])).is_err());
         assert!(parse_args(&args(&["--kite-radius", "2001"])).is_err());
+        assert!(parse_args(&args(&["--seed-set", "1-100"])).is_ok());
+        assert!(parse_args(&args(&["--seed-set", "1000-1100"])).is_ok());
+        assert!(parse_args(&args(&["--seed-set", "10-9"])).is_err());
+        assert!(parse_args(&args(&["--seed-set", "1-4294967296"])).is_err());
+        assert!(parse_args(&args(&["--seed-set", "1-10", "--runs", "5"])).is_err());
+        assert!(parse_args(&args(&["--seed-set", "1-10", "--seed", "5"])).is_err());
         assert!(parse_args(&args(&["--bogus"])).is_err());
     }
 }
