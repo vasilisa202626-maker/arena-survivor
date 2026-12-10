@@ -24,7 +24,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.0: Dominion".to_owned(),
+        window_title: "Arena Survivor 5.1: Boss Patterns".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -914,6 +914,7 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_enemy_bullets(game, screen_size);
     draw_mines(game, screen_size);
     draw_hazards(game, screen_size);
+    draw_boss_beams(game, screen_size);
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
@@ -1210,6 +1211,23 @@ fn draw_mines(game: &Game, screen: Vec2) {
             3.0 * scale,
             mq::Color::new(1.0, 0.35 * blink, 0.35 * blink, 1.0),
         );
+    }
+}
+
+fn draw_boss_beams(game: &Game, screen: Vec2) {
+    let scale = game.camera.scale(screen);
+    for beam in &game.boss_beams {
+        let direction = Vec2::from_angle(beam.angle);
+        let start = screen_pos(&game.camera, beam.origin, screen);
+        let end = screen_pos(&game.camera, beam.origin + direction * beam.length, screen);
+        if beam.warn > 0.0 {
+            let alpha = 0.35 + (1.0 - (beam.warn / 1.15).clamp(0.0, 1.0)) * 0.45;
+            mq::draw_line(start.x, start.y, end.x, end.y, 2.0 * scale, mq::Color::new(1.0, 0.82, 0.28, alpha));
+            mq::draw_line(start.x, start.y, end.x, end.y, 8.0 * scale, mq::Color::new(1.0, 0.45, 0.12, alpha * 0.18));
+        } else {
+            mq::draw_line(start.x, start.y, end.x, end.y, beam.width * scale, mq::Color::new(0.62, 0.18, 1.0, 0.22));
+            mq::draw_line(start.x, start.y, end.x, end.y, beam.width * 0.36 * scale, mq::Color::new(0.92, 0.78, 1.0, 0.92));
+        }
     }
 }
 
@@ -1586,6 +1604,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .map(|archetype| archetype.profile().name)
             .unwrap_or("БОСС");
         mq::draw_text(boss_name, x, 72.0, 15.0, mq::Color::new(1.0, 0.55, 0.55, 1.0));
+        if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
+            let phase = match enemy.boss_phase { 1 => "ФАЗА I", 2 => "ФАЗА II — ЯРОСТЬ", _ => "ФАЗА III — КАТАКЛИЗМ" };
+            let phase_color = if enemy.boss_phase >= 3 { mq::Color::new(1.0, 0.28, 0.22, 1.0) } else if enemy.boss_phase == 2 { mq::Color::new(1.0, 0.68, 0.24, 1.0) } else { mq::Color::new(0.75, 0.78, 0.86, 1.0) };
+            let phase_size = mq::measure_text(phase, None, 12, 1.0);
+            mq::draw_text(phase, x + bar_width - phase_size.width, 72.0, 12.0, phase_color);
+        }
     }
 
     // Счётчики.
