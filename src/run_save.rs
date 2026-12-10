@@ -9,10 +9,11 @@ use crate::game::{Difficulty, Game, PassiveKind, Pickup, PickupKind, State, Weap
 use crate::math::Vec2;
 use crate::meta::MetaProgress;
 use crate::relics::RelicKind;
+use crate::gear::GearKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 2;
+pub const RUN_SAVE_VERSION: u32 = 3;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -42,9 +43,10 @@ pub struct RunCheckpoint {
     pub rerolls: u32,
     pub earned_gold: u64,
     pub gold_collected: u64,
-    pub weapons: Vec<(WeaponKind, u32, bool)>,
+    pub weapons: Vec<(WeaponKind, u32, bool, bool)>,
     pub passives: Vec<(PassiveKind, u32)>,
     pub relics: Vec<RelicKind>,
+    pub gear: Vec<GearKind>,
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
     pub shop_max_hp_bonus: f32,
@@ -91,9 +93,10 @@ impl RunCheckpoint {
             rerolls: game.rerolls,
             earned_gold: game.earned_gold,
             gold_collected: game.gold_collected,
-            weapons: game.weapons.iter().map(|w| (w.kind, w.level, w.evolved)).collect(),
+            weapons: game.weapons.iter().map(|w| (w.kind, w.level, w.evolved, w.evolved_alt)).collect(),
             passives: game.passives.iter().map(|p| (p.kind, p.level)).collect(),
             relics: game.relics.clone(),
+            gear: game.gear.clone(),
             shop_might_bonus: game.shop_might_bonus,
             shop_magnet_bonus: game.shop_magnet_bonus,
             shop_max_hp_bonus: game.shop_max_hp_bonus,
@@ -144,16 +147,18 @@ impl RunCheckpoint {
             },
             collected: false,
         }).collect();
-        game.weapons = self.weapons.iter().map(|(kind, level, evolved)| {
+        game.weapons = self.weapons.iter().map(|(kind, level, evolved, evolved_alt)| {
             let mut weapon = crate::game::Weapon::new(*kind);
             weapon.level = (*level).clamp(1, WeaponKind::MAX_LEVEL);
             weapon.evolved = *evolved;
+            weapon.evolved_alt = *evolved_alt;
             weapon
         }).collect();
         game.passives = self.passives.iter().map(|(kind, level)| crate::game::Passive {
             kind: *kind, level: (*level).clamp(1, PassiveKind::MAX_LEVEL),
         }).collect();
         game.relics = self.relics.iter().copied().take(RelicKind::MAX_SLOTS).collect();
+        game.gear = self.gear.iter().copied().take(GearKind::MAX_SLOTS).collect();
         game.shop_might_bonus = self.shop_might_bonus;
         game.shop_magnet_bonus = self.shop_magnet_bonus;
         game.shop_max_hp_bonus = self.shop_max_hp_bonus;
@@ -197,17 +202,16 @@ impl RunCheckpoint {
         );
         out.push_str(&format!("elite_kills={}\nboss_kills={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
         out.push_str(&format!("elite_timer={}\nendless={}\n", self.elite_timer, u8::from(self.endless)));
-        for (kind, level, evolved) in &self.weapons {
-            out.push_str(&format!("weapon={},{},{}\n", weapon_index(*kind), level, u8::from(*evolved)));
+        for (kind, level, evolved, evolved_alt) in &self.weapons {
+            out.push_str(&format!("weapon={},{},{},{}\n", weapon_index(*kind), level, u8::from(*evolved), u8::from(*evolved_alt)));
         }
         for (kind, level) in &self.passives {
             out.push_str(&format!("passive={},{}\n", passive_index(*kind), level));
         }
         out.push_str(&format!("shop_rerolls={}\n", self.shop_rerolls));
         for (index, price) in &self.shop_offers { out.push_str(&format!("shop_offer={},{}\n", index, price)); }
-        for relic in &self.relics {
-            out.push_str(&format!("relic={}\n", relic_index(*relic)));
-        }
+        for relic in &self.relics { out.push_str(&format!("relic={}\n", relic_index(*relic))); }
+        for item in &self.gear { out.push_str(&format!("gear={}\n", item.index())); }
         for (x, y, kind, value) in &self.pickups {
             out.push_str(&format!("pickup={},{},{},{}\n", x, y, kind, value));
         }
@@ -219,6 +223,7 @@ impl RunCheckpoint {
         let mut weapons = Vec::new();
         let mut passives = Vec::new();
         let mut relics = Vec::new();
+        let mut gear = Vec::new();
         let mut pickups = Vec::new();
         let mut shop_offers = Vec::new();
         for line in text.lines() {
@@ -231,7 +236,8 @@ impl RunCheckpoint {
                             let kind = *WeaponKind::ALL.get(index).ok_or("Оружие: неизвестный тип")?;
                             let level = parts[1].parse().map_err(|_| "Оружие: уровень")?;
                             let evolved = parts[2].parse::<u8>().unwrap_or(0) != 0;
-                            weapons.push((kind, level, evolved));
+                            let evolved_alt = parts.get(3).and_then(|part| part.parse::<u8>().ok()).unwrap_or(0) != 0;
+                            weapons.push((kind, level, evolved, evolved_alt));
                         }
                     }
                     "passive" => {
@@ -247,6 +253,7 @@ impl RunCheckpoint {
                         let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
                         relics.push(*RelicKind::ALL.get(index).ok_or("Реликвия: неизвестный тип")?);
                     }
+                    "gear" => { let index: usize = value.parse().map_err(|_| "Экипировка: индекс")?; gear.push(GearKind::from_index(index).ok_or("Экипировка: неизвестный тип")?); }
                     "shop_offer" => {
                         let parts: Vec<_> = value.split(',').collect();
                         if parts.len() == 2 { shop_offers.push((parts[0].parse().map_err(|_| "Магазин: индекс")?, parts[1].parse().map_err(|_| "Магазин: цена")?)); }
@@ -287,7 +294,7 @@ impl RunCheckpoint {
             elite_kills:int("elite_kills")? as u32, boss_kills:int("boss_kills")? as u32,
             damage_dealt:float64("damage_dealt")?, damage_taken:float64("damage_taken")?, xp_collected:float64("xp_collected")?, rerolls:int("rerolls")? as u32,
             earned_gold:int("earned_gold")?,
-            gold_collected:int("gold_collected")?, weapons, passives, relics,
+            gold_collected:int("gold_collected")?, weapons, passives, relics, gear,
             shop_might_bonus:number("shop_might_bonus")?,
             shop_magnet_bonus:number("shop_magnet_bonus")?,
             shop_max_hp_bonus:number("shop_max_hp_bonus")?,
@@ -344,6 +351,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn version_two_checkpoint_migrates_without_losing_legacy_weapon_state() {
+        let legacy = "run_version=2\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind=0\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\n";
+        let restored = RunCheckpoint::from_text(legacy).expect("v2 checkpoint remains readable");
+        assert!(restored.gear.is_empty());
+        assert_eq!(restored.weapons, vec![(WeaponKind::Pistol, 8, true, false)]);
+    }
+
+    #[test]
     fn checkpoint_roundtrip_preserves_build_and_progress() {
         let checkpoint = RunCheckpoint {
             version: RUN_SAVE_VERSION, character: CharacterKind::Ranger, difficulty: Difficulty::Cursed,
@@ -352,8 +367,8 @@ mod tests {
             elapsed: 123.0, kills: 77, elite_kills: 2, boss_kills: 1,
             damage_dealt: 1200.0, damage_taken: 80.0, xp_collected: 330.0, rerolls: 2,
             earned_gold: 28, gold_collected: 10,
-            weapons: vec![(WeaponKind::Pistol, 5, true)], passives: vec![(PassiveKind::Might, 3)],
-            relics: vec![RelicKind::EmberCore], shop_might_bonus: 0.08,
+            weapons: vec![(WeaponKind::Pistol, 5, true, true)], passives: vec![(PassiveKind::Might, 3)],
+            relics: vec![RelicKind::EmberCore], gear: vec![GearKind::WarDrum], shop_might_bonus: 0.08,
             shop_magnet_bonus: 0.0, shop_max_hp_bonus: 12.0,
             contract_kind: ContractKind::BossBreaker, contract_progress: 1.0, contract_target: 2.0, contract_reward: 110, contract_completed: false,
             momentum_streak: 12, momentum_best_streak: 24, momentum_grace: 3.0, momentum_overdrive: 5.0, momentum_tier: 2,
