@@ -5,14 +5,14 @@
 
 use arena::characters::CharacterKind;
 use arena::game::{
-    Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats,
-    ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
+    Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
+    WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
 use arena::time::FixedTimestep;
 
-use macroquad::audio::{load_sound_from_bytes, play_sound, PlaySoundParams, Sound};
+use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
 use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
 
@@ -20,7 +20,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 3.0".to_owned(),
+        window_title: "Arena Survivor 4.0".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -48,6 +48,7 @@ struct SoundBank {
     reroll: Option<Sound>,
     victory: Option<Sound>,
     game_over: Option<Sound>,
+    music: Option<Sound>,
 }
 
 #[derive(Default)]
@@ -77,6 +78,7 @@ impl SoundBank {
             reroll: load_sound_from_bytes(&arena::audio::reroll()).await.ok(),
             victory: load_sound_from_bytes(&arena::audio::victory()).await.ok(),
             game_over: load_sound_from_bytes(&arena::audio::game_over()).await.ok(),
+            music: load_sound_from_bytes(&arena::audio::music()).await.ok(),
         }
     }
 
@@ -130,6 +132,32 @@ impl SoundBank {
             GameEvent::Defeat => self.play(self.game_over.as_ref(), muted, 0.8),
             _ => {}
         }
+    }
+
+    fn start_music(&self, muted: bool, music_on: bool) {
+        if muted || !music_on {
+            return;
+        }
+        if let Some(music) = &self.music {
+            play_sound(
+                music,
+                PlaySoundParams {
+                    looped: true,
+                    volume: 0.28,
+                },
+            );
+        }
+    }
+
+    fn stop_music(&self) {
+        if let Some(music) = &self.music {
+            stop_sound(music);
+        }
+    }
+
+    fn restart_music(&self, muted: bool, music_on: bool) {
+        self.stop_music();
+        self.start_music(muted, music_on);
     }
 
     fn tick(&self, dt: f32, cooldowns: &mut SoundCooldowns) {
@@ -193,6 +221,8 @@ async fn main() {
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
+    let mut music_on = true;
+    bank.start_music(muted, music_on);
 
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
     if let Some(demo) = parse_demo() {
@@ -208,8 +238,26 @@ async fn main() {
                     message: "демо-магазин".to_string(),
                 };
             }
-            "run" | "levelup" | "boss" | "bossfight" | "gameover" | "victory" | "pause"
-            | "endless" => {
+            "weapons" => {
+                let character = CharacterKind::ALL[0];
+                let mut game =
+                    Game::new_with_difficulty(character, &meta, Difficulty::Cursed, 20261210);
+                for kind in WeaponKind::ALL {
+                    if let Some(weapon) = game.weapons.iter_mut().find(|weapon| weapon.kind == kind)
+                    {
+                        weapon.level = 5;
+                    } else {
+                        let mut weapon = Weapon::new(kind);
+                        weapon.level = 5;
+                        game.weapons.push(weapon);
+                    }
+                }
+                simulate(&mut game, &meta, "run");
+                run = Some(game);
+                run_banked = true;
+            }
+            "run" | "levelup" | "boss" | "bossfight" | "hazard" | "gameover" | "victory"
+            | "pause" | "endless" => {
                 let character = CharacterKind::ALL[0];
                 let mut game =
                     Game::new_with_difficulty(character, &meta, Difficulty::Cursed, 20261210);
@@ -255,10 +303,23 @@ async fn main() {
             fullscreen = !fullscreen;
             mq::set_fullscreen(fullscreen);
         }
+        if mq::is_key_pressed(mq::KeyCode::N) {
+            music_on = !music_on;
+            bank.restart_music(muted, music_on);
+            toasts.push((
+                if music_on {
+                    "Музыка включена".to_string()
+                } else {
+                    "Музыка выключена".to_string()
+                },
+                1.5,
+            ));
+        }
         if mq::is_key_pressed(mq::KeyCode::M) {
             muted = !muted;
             meta.muted = muted;
             save_meta(&meta, save_path.as_deref());
+            bank.restart_music(muted, music_on);
             toasts.push((
                 if muted {
                     "Звук выключен".to_string()
@@ -480,6 +541,7 @@ fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
         "run" => 420,
         "levelup" | "gameover" => 9_000,
         "boss" | "bossfight" => 6_000,
+        "hazard" => 8_000,
         "victory" | "endless" => 300,
         _ => 300,
     };
@@ -536,12 +598,13 @@ fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
         match target {
             "levelup" if matches!(game.state, State::LevelUp(_)) => break,
             "boss" if game.boss.is_some() => break,
-            "bossfight" => {
+            "bossfight" | "hazard" => {
                 if game.boss.is_some() {
                     if boss_step.is_none() {
                         boss_step = Some(step);
                     }
-                    if step > boss_step.unwrap_or(0) + 200 {
+                    let extra = if target == "hazard" { 420 } else { 200 };
+                    if step > boss_step.unwrap_or(0) + extra {
                         break;
                     }
                 }
@@ -917,12 +980,24 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_bullets(game, screen_size);
     draw_enemies(game, screen_size);
     draw_enemy_bullets(game, screen_size);
+    draw_mines(game, screen_size);
+    draw_hazards(game, screen_size);
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
 
     draw_hud(game, screen);
+    draw_minimap(game, screen);
     draw_low_hp_vignette(game, screen);
+    if game.flash > 0.0 {
+        mq::draw_rectangle(
+            0.0,
+            0.0,
+            screen.x,
+            screen.y,
+            mq::Color::new(1.0, 0.85, 0.85, game.flash * 0.22),
+        );
+    }
 
     if muted {
         let text = "звук: выкл (M)";
@@ -1171,6 +1246,111 @@ fn draw_enemy_bullets(game: &Game, screen: Vec2) {
     }
 }
 
+fn draw_mines(game: &Game, screen: Vec2) {
+    let scale = game.camera.scale(screen);
+    let time = mq::get_time() as f32;
+    for mine in &game.mines {
+        let pos = screen_pos(&game.camera, mine.pos, screen);
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            mine.radius * scale,
+            1.5,
+            mq::Color::new(0.98, 0.45, 0.52, 0.30),
+        );
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            7.0 * scale,
+            mq::Color::new(0.20, 0.16, 0.18, 1.0),
+        );
+        let armed = mine.arm <= 0.0;
+        let blink = if armed {
+            0.35 + 0.65 * ((time * 6.0).sin() * 0.5 + 0.5)
+        } else {
+            0.25
+        };
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            3.0 * scale,
+            mq::Color::new(1.0, 0.35 * blink, 0.35 * blink, 1.0),
+        );
+    }
+}
+
+fn draw_hazards(game: &Game, screen: Vec2) {
+    let scale = game.camera.scale(screen);
+    let time = mq::get_time() as f32;
+    for hazard in &game.hazards {
+        let pos = screen_pos(&game.camera, hazard.pos, screen);
+        let radius = hazard.radius * scale;
+        let pulse = ((time * 9.0).sin() * 0.5 + 0.5) * 0.25 + 0.35;
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            radius,
+            mq::Color::new(0.95, 0.15, 0.20, pulse * 0.45),
+        );
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            radius,
+            2.5,
+            mq::Color::new(1.0, 0.30, 0.30, 0.9),
+        );
+        let shrink = (hazard.warn / 1.15).clamp(0.0, 1.0);
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            radius * shrink,
+            2.0,
+            mq::Color::new(1.0, 0.85, 0.55, 0.85),
+        );
+    }
+}
+
+fn draw_minimap(game: &Game, screen: mq::Vec2) {
+    let width = 150.0;
+    let height = 100.0;
+    let x = screen.x - width - 20.0;
+    let y = 84.0;
+    mq::draw_rectangle(x, y, width, height, mq::Color::new(0.03, 0.04, 0.07, 0.75));
+    mq::draw_rectangle_lines(
+        x,
+        y,
+        width,
+        height,
+        1.5,
+        mq::Color::new(0.25, 0.35, 0.45, 0.9),
+    );
+    let scale_x = width / (2.0 * ARENA_HALF.x);
+    let scale_y = height / (2.0 * ARENA_HALF.y);
+    let to_map = |world: Vec2| {
+        mq::vec2(
+            x + (world.x + ARENA_HALF.x) * scale_x,
+            y + (world.y + ARENA_HALF.y) * scale_y,
+        )
+    };
+
+    for (_, enemy) in game.enemies.iter() {
+        let point = to_map(enemy.pos);
+        let (radius, color) = match enemy.kind {
+            EnemyKind::Boss => (3.5, mq::Color::new(1.0, 0.25, 0.30, 1.0)),
+            EnemyKind::Elite => (2.5, mq::Color::new(1.0, 0.62, 0.20, 1.0)),
+            _ => (1.2, mq::Color::new(0.75, 0.35, 0.35, 0.85)),
+        };
+        mq::draw_circle(point.x, point.y, radius, color);
+    }
+    let player = to_map(game.player.pos);
+    mq::draw_circle(
+        player.x,
+        player.y,
+        3.0,
+        mq::Color::new(0.35, 0.95, 0.90, 1.0),
+    );
+}
+
 fn draw_particles(game: &Game, screen: Vec2) {
     let scale = game.camera.scale(screen);
     for particle in &game.particles.list {
@@ -1187,6 +1367,7 @@ fn draw_particles(game: &Game, screen: Vec2) {
 
 fn draw_bullets(game: &Game, screen: Vec2) {
     let scale = game.camera.scale(screen);
+    let spin = mq::get_time() as f32 * 9.0;
     for bullet in &game.bullets {
         let pos = screen_pos(&game.camera, bullet.pos, screen);
         mq::draw_circle(
@@ -1195,7 +1376,18 @@ fn draw_bullets(game: &Game, screen: Vec2) {
             bullet.radius * scale * 2.6,
             color_alpha(bullet.color, 0.18),
         );
-        mq::draw_circle(pos.x, pos.y, bullet.radius * scale, color(bullet.color));
+        if bullet.boomerang {
+            mq::draw_poly(
+                pos.x,
+                pos.y,
+                4,
+                bullet.radius * scale * 1.4,
+                spin,
+                color(bullet.color),
+            );
+        } else {
+            mq::draw_circle(pos.x, pos.y, bullet.radius * scale, color(bullet.color));
+        }
     }
 }
 
@@ -1657,10 +1849,20 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         color(COLOR_COIN),
         screen,
     );
+    text_center(
+        &format!(
+            "урон нанесён: {:.0} | получено: {:.0} | собрано золота: {}",
+            game.damage_dealt, game.damage_taken, game.gold_collected
+        ),
+        screen.y * 0.38 + 116.0,
+        16.0,
+        mq::Color::new(0.66, 0.72, 0.82, 1.0),
+        screen,
+    );
     if victory {
         text_center(
             "C - бесконечный режим | R - в меню",
-            screen.y * 0.38 + 132.0,
+            screen.y * 0.38 + 156.0,
             21.0,
             mq::Color::new(0.75, 0.85, 0.90, 1.0),
             screen,
@@ -1668,7 +1870,7 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
     } else {
         text_center(
             "R - в меню",
-            screen.y * 0.38 + 132.0,
+            screen.y * 0.38 + 156.0,
             21.0,
             mq::Color::new(0.70, 0.75, 0.85, 1.0),
             screen,

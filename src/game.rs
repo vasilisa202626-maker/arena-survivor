@@ -230,16 +230,20 @@ pub enum WeaponKind {
     Aura,
     Knife,
     Lightning,
+    Boomerang,
+    Mine,
 }
 
 impl WeaponKind {
-    pub const ALL: [WeaponKind; 6] = [
+    pub const ALL: [WeaponKind; 8] = [
         WeaponKind::Pistol,
         WeaponKind::Shotgun,
         WeaponKind::Orbit,
         WeaponKind::Aura,
         WeaponKind::Knife,
         WeaponKind::Lightning,
+        WeaponKind::Boomerang,
+        WeaponKind::Mine,
     ];
 
     pub const MAX_LEVEL: u32 = 8;
@@ -252,6 +256,8 @@ impl WeaponKind {
             WeaponKind::Aura => "Аура",
             WeaponKind::Knife => "Ножи",
             WeaponKind::Lightning => "Молния",
+            WeaponKind::Boomerang => "Бумеранг",
+            WeaponKind::Mine => "Мины",
         }
     }
 
@@ -263,6 +269,8 @@ impl WeaponKind {
             WeaponKind::Aura => "Инферно",
             WeaponKind::Knife => "Вихрь клинков",
             WeaponKind::Lightning => "Гроза",
+            WeaponKind::Boomerang => "Циклон",
+            WeaponKind::Mine => "Минное поле",
         }
     }
 
@@ -274,6 +282,8 @@ impl WeaponKind {
             WeaponKind::Aura => "импульс урона вокруг",
             WeaponKind::Knife => "быстрые пробивающие ножи",
             WeaponKind::Lightning => "удары по случайным врагам",
+            WeaponKind::Boomerang => "возвращающийся диск",
+            WeaponKind::Mine => "взрывные мины под ногами",
         }
     }
 
@@ -286,6 +296,8 @@ impl WeaponKind {
             WeaponKind::Lightning => Some(PassiveKind::Luck),
             WeaponKind::Shotgun => Some(PassiveKind::Area),
             WeaponKind::Knife => Some(PassiveKind::Haste),
+            WeaponKind::Boomerang => Some(PassiveKind::Magnet),
+            WeaponKind::Mine => Some(PassiveKind::Area),
         }
     }
 
@@ -298,6 +310,8 @@ impl WeaponKind {
             WeaponKind::Aura => 1.1,
             WeaponKind::Knife => 0.55,
             WeaponKind::Lightning => 1.6,
+            WeaponKind::Boomerang => 1.1,
+            WeaponKind::Mine => 1.8,
         }
     }
 
@@ -309,6 +323,8 @@ impl WeaponKind {
             WeaponKind::Aura => 12.0,
             WeaponKind::Knife => 7.0,
             WeaponKind::Lightning => 20.0,
+            WeaponKind::Boomerang => 14.0,
+            WeaponKind::Mine => 18.0,
         }
     }
 
@@ -320,6 +336,8 @@ impl WeaponKind {
             WeaponKind::Aura => Rgba::rgb(244, 114, 182),
             WeaponKind::Knife => Rgba::rgb(203, 213, 225),
             WeaponKind::Lightning => Rgba::rgb(167, 139, 250),
+            WeaponKind::Boomerang => Rgba::rgb(45, 212, 191),
+            WeaponKind::Mine => Rgba::rgb(251, 113, 133),
         }
     }
 }
@@ -506,6 +524,8 @@ pub struct Enemy {
     pub summon_timer: f32,
     /// Залп снарядов у босса.
     pub volley_timer: f32,
+    /// Опасные зоны босса.
+    pub hazard_timer: f32,
 }
 
 impl Enemy {
@@ -532,6 +552,7 @@ impl Enemy {
             charge_dir: Vec2::ZERO,
             summon_timer: 5.0,
             volley_timer: 4.0,
+            hazard_timer: 3.0,
         }
     }
 }
@@ -567,6 +588,26 @@ pub struct EnemyBullet {
     pub life: f32,
 }
 
+/// Мина, которую ставит оружие «Мины».
+#[derive(Debug, Clone)]
+pub struct Mine {
+    pub pos: Vec2,
+    pub radius: f32,
+    pub damage: f32,
+    /// Секунды до взведения.
+    pub arm: f32,
+    pub age: f32,
+}
+
+/// Телеграфируемая опасная зона босса: предупреждение, затем взрыв.
+#[derive(Debug, Clone)]
+pub struct Hazard {
+    pub pos: Vec2,
+    pub radius: f32,
+    pub warn: f32,
+    pub damage: f32,
+}
+
 #[derive(Debug, Clone)]
 pub struct Bullet {
     pub pos: Vec2,
@@ -578,6 +619,8 @@ pub struct Bullet {
     pub color: Rgba,
     pub hit: Vec<Entity>,
     pub dead: bool,
+    /// Летит к цели, затем возвращается к игроку.
+    pub boomerang: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -659,7 +702,16 @@ pub struct Game {
     pub final_boss: bool,
     pub endless: bool,
     pub enemy_bullets: Vec<EnemyBullet>,
+    pub mines: Vec<Mine>,
+    pub hazards: Vec<Hazard>,
     pub events: Vec<GameEvent>,
+    /// Статистика забега.
+    pub damage_dealt: f64,
+    pub damage_taken: f64,
+    pub gold_collected: u64,
+    pub xp_collected: f64,
+    /// Вспышка экрана при важных событиях.
+    pub flash: f32,
 }
 
 impl Game {
@@ -716,7 +768,14 @@ impl Game {
             final_boss: false,
             endless: false,
             enemy_bullets: Vec::new(),
+            mines: Vec::new(),
+            hazards: Vec::new(),
             events: Vec::new(),
+            damage_dealt: 0.0,
+            damage_taken: 0.0,
+            gold_collected: 0,
+            xp_collected: 0.0,
+            flash: 0.0,
         };
         game.wave = 1;
         game.spawn_wave();
@@ -827,6 +886,7 @@ impl Game {
         self.float_texts.update(dt);
         self.camera.shake.update(dt);
         self.muzzle_flash = (self.muzzle_flash - dt * 6.0).max(0.0);
+        self.flash = (self.flash - dt * 3.5).max(0.0);
         self.orbit_angle += dt * 1.8;
         self.orbit_tick -= dt;
 
@@ -844,6 +904,8 @@ impl Game {
         self.update_weapons(dt, input, meta);
         self.update_bullets(dt, meta);
         self.update_enemy_bullets(dt);
+        self.update_mines(dt, meta);
+        self.update_hazards(dt);
         self.update_pickups(dt, meta);
         self.update_director(dt);
         self.contact_damage(dt);
@@ -934,7 +996,7 @@ impl Game {
         }
 
         // Advance boss timers separately to keep the borrow simple.
-        let mut boss_updates: Vec<(Entity, f32, f32, f32, f32, Vec2)> = Vec::new();
+        let mut boss_updates: Vec<(Entity, f32, f32, f32, f32, f32, Vec2)> = Vec::new();
         let mut spawned: Vec<Enemy> = Vec::new();
         let mut volleys: Vec<EnemyBullet> = Vec::new();
         for (entity, enemy) in self.enemies.iter() {
@@ -945,6 +1007,7 @@ impl Game {
             let mut charge_time = (enemy.charge_time - dt).max(0.0);
             let mut summon_timer = enemy.summon_timer - dt;
             let mut volley_timer = enemy.volley_timer - dt;
+            let mut hazard_timer = enemy.hazard_timer - dt;
             let mut new_charge_dir = enemy.charge_dir;
             if charge_cooldown <= 0.0 && charge_time <= 0.0 {
                 new_charge_dir = (player_pos - enemy.pos).normalized();
@@ -993,23 +1056,48 @@ impl Game {
                     life: 4.0,
                 });
             }
+            if hazard_timer <= 0.0 {
+                hazard_timer = if enemy.enraged { 3.2 } else { 4.8 };
+                let count = if enemy.enraged { 3 } else { 2 };
+                for _ in 0..count {
+                    let offset = Vec2::from_angle(self.rng.range_f32(0.0, std::f32::consts::TAU))
+                        * self.rng.range_f32(20.0, 140.0);
+                    self.hazards.push(Hazard {
+                        pos: player_pos + offset,
+                        radius: if enemy.enraged { 90.0 } else { 75.0 },
+                        warn: 1.15,
+                        damage: 18.0 * self.difficulty.damage_mult(),
+                    });
+                }
+                self.events.push(GameEvent::Bomb);
+                self.camera.shake.add(0.2);
+            }
             boss_updates.push((
                 entity,
                 charge_cooldown,
                 charge_time,
                 summon_timer,
                 volley_timer,
+                hazard_timer,
                 new_charge_dir,
             ));
         }
-        for (entity, charge_cooldown, charge_time, summon_timer, volley_timer, charge_dir) in
-            boss_updates
+        for (
+            entity,
+            charge_cooldown,
+            charge_time,
+            summon_timer,
+            volley_timer,
+            hazard_timer,
+            charge_dir,
+        ) in boss_updates
         {
             if let Some(boss) = self.enemies.get_mut(entity) {
                 boss.charge_cooldown = charge_cooldown;
                 boss.charge_time = charge_time;
                 boss.summon_timer = summon_timer;
                 boss.volley_timer = volley_timer;
+                boss.hazard_timer = hazard_timer;
                 boss.charge_dir = charge_dir;
             }
         }
@@ -1075,6 +1163,7 @@ impl Game {
                             color: kind.color(),
                             hit: Vec::new(),
                             dead: false,
+                            boomerang: false,
                         });
                         self.muzzle_flash = 1.0;
                     } else {
@@ -1091,6 +1180,7 @@ impl Game {
                             color: kind.color(),
                             hit: Vec::new(),
                             dead: false,
+                            boomerang: false,
                         });
                         self.muzzle_flash = 1.0;
                     }
@@ -1115,6 +1205,7 @@ impl Game {
                             color: kind.color(),
                             hit: Vec::new(),
                             dead: false,
+                            boomerang: false,
                         });
                     }
                     self.muzzle_flash = 1.0;
@@ -1135,7 +1226,46 @@ impl Game {
                             color: kind.color(),
                             hit: Vec::new(),
                             dead: false,
+                            boomerang: false,
                         });
+                    }
+                }
+                WeaponKind::Boomerang => {
+                    let count = if evolved { 3 } else { 1 } + level / 5;
+                    let crit = self.rng.chance(self.stats.crit_chance);
+                    let damage = if crit { damage * 2.0 } else { damage };
+                    for index in 0..count {
+                        let offset = (index as f32 - (count - 1) as f32 / 2.0) * 0.35;
+                        let dir = aim_dir.rotated(offset);
+                        new_bullets.push(Bullet {
+                            pos: self.player.pos + dir * (PLAYER_RADIUS + 6.0),
+                            vel: dir * 560.0,
+                            damage,
+                            life: 1.7,
+                            pierce: 6 + level / 2 + if evolved { 4 } else { 0 },
+                            radius: 8.0,
+                            color: kind.color(),
+                            hit: Vec::new(),
+                            dead: false,
+                            boomerang: true,
+                        });
+                    }
+                }
+                WeaponKind::Mine => {
+                    let count = if evolved { 2 } else { 1 } + level / 6;
+                    let radius = (60.0 + level as f32 * 4.0 + if evolved { 30.0 } else { 0.0 })
+                        * self.stats.area;
+                    let blast = damage * if evolved { 1.4 } else { 1.0 };
+                    for _ in 0..count {
+                        if self.mines.len() < 14 {
+                            self.mines.push(Mine {
+                                pos: self.player.pos,
+                                radius,
+                                damage: blast,
+                                arm: 0.35,
+                                age: 0.0,
+                            });
+                        }
                     }
                 }
                 WeaponKind::Aura => {
@@ -1259,6 +1389,14 @@ impl Game {
             let bullet = &mut self.bullets[index];
             bullet.life -= dt;
             bullet.pos += bullet.vel * dt;
+            if bullet.boomerang && bullet.life < 0.9 {
+                let home = self.player.pos - bullet.pos;
+                if home.len() < 24.0 {
+                    bullet.dead = true;
+                    continue;
+                }
+                bullet.vel = home.normalized() * 640.0;
+            }
             if bullet.life <= 0.0
                 || bullet.pos.x < arena.min.x - 250.0
                 || bullet.pos.x > arena.max.x + 250.0
@@ -1336,6 +1474,8 @@ impl Game {
         if damage_taken > 0.0 {
             self.player.hp -= damage_taken;
             self.player.invuln = 0.45;
+            self.damage_taken += damage_taken as f64;
+            self.flash = 0.5;
             self.events.push(GameEvent::Hurt);
             self.camera.shake.add(0.45);
             self.float_texts.spawn(
@@ -1369,6 +1509,7 @@ impl Game {
                 continue;
             };
             enemy.hp -= hit.damage;
+            self.damage_dealt += hit.damage as f64;
             enemy.hit_flash = 0.1;
             let impact = hit.pos;
             let kind = enemy.kind;
@@ -1402,6 +1543,7 @@ impl Game {
         }
         for position in enraged {
             self.events.push(GameEvent::BossEnrage);
+            self.flash = 0.55;
             self.camera.shake.add(0.7);
             self.float_texts.spawn(
                 position + Vec2::new(0.0, -60.0),
@@ -1502,6 +1644,8 @@ impl Game {
         }
         self.player.hp -= damage;
         self.player.invuln = 0.45;
+        self.damage_taken += damage as f64;
+        self.flash = 0.5;
         self.events.push(GameEvent::Hurt);
         self.camera.shake.add(0.5);
         self.float_texts.spawn(
@@ -1519,6 +1663,102 @@ impl Game {
     }
 
     // -------------------------------------------------------------- pickups
+
+    fn update_mines(&mut self, dt: f32, meta: &MetaProgress) {
+        let mut survivors: Vec<Mine> = Vec::new();
+        let mut hits: Vec<Hit> = Vec::new();
+        let mut explosions: Vec<Vec2> = Vec::new();
+
+        for mut mine in self.mines.drain(..) {
+            mine.arm = (mine.arm - dt).max(0.0);
+            mine.age += dt;
+            let mut explode = mine.age >= 8.0;
+            if mine.arm <= 0.0 {
+                for (entity, enemy) in self.enemies.iter() {
+                    if enemy.pos.dist(mine.pos) <= mine.radius + enemy.kind.radius() {
+                        hits.push(Hit {
+                            entity,
+                            damage: mine.damage,
+                            pos: enemy.pos,
+                            crit: false,
+                            shake: false,
+                        });
+                        explode = true;
+                    }
+                }
+            }
+            if explode {
+                explosions.push(mine.pos);
+            } else {
+                survivors.push(mine);
+            }
+        }
+        self.mines = survivors;
+
+        for position in explosions {
+            self.events.push(GameEvent::Bomb);
+            self.camera.shake.add(0.25);
+            self.particles.spawn_burst(
+                position,
+                Burst::new(
+                    10,
+                    190.0,
+                    3.0,
+                    0.35,
+                    &[Rgba::rgb(251, 113, 133), Rgba::rgb(255, 255, 255)],
+                ),
+                &mut self.rng,
+            );
+        }
+        self.apply_hits(hits, meta);
+    }
+
+    fn update_hazards(&mut self, dt: f32) {
+        let player_pos = self.player.pos;
+        let invuln = self.player.invuln;
+        let armor = self.stats.armor;
+        let mut damage_taken = 0.0f32;
+        let mut survivors: Vec<Hazard> = Vec::new();
+
+        for mut hazard in self.hazards.drain(..) {
+            hazard.warn -= dt;
+            if hazard.warn > 0.0 {
+                survivors.push(hazard);
+                continue;
+            }
+            if invuln <= 0.0 && player_pos.dist(hazard.pos) <= hazard.radius + PLAYER_RADIUS {
+                damage_taken = (hazard.damage - armor).max(1.0);
+            }
+            self.camera.shake.add(0.3);
+            self.particles.spawn_burst(
+                hazard.pos,
+                Burst::new(
+                    14,
+                    220.0,
+                    3.5,
+                    0.4,
+                    &[Rgba::rgb(248, 113, 113), Rgba::rgb(255, 200, 120)],
+                ),
+                &mut self.rng,
+            );
+        }
+        self.hazards = survivors;
+
+        if damage_taken > 0.0 {
+            self.player.hp -= damage_taken;
+            self.player.invuln = 0.45;
+            self.damage_taken += damage_taken as f64;
+            self.flash = 0.45;
+            self.events.push(GameEvent::Hurt);
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -24.0),
+                format!("-{:.0}", damage_taken),
+                Rgba::rgb(248, 113, 113),
+                0.8,
+                35.0,
+            );
+        }
+    }
 
     fn update_pickups(&mut self, dt: f32, meta: &MetaProgress) {
         let pickup_range = 150.0 * self.stats.magnet;
@@ -1563,6 +1803,9 @@ impl Game {
         for effect in effects {
             self.apply_pickup_effect(effect, meta);
         }
+
+        self.gold_collected += gained_gold;
+        self.xp_collected += gained_xp as f64;
 
         if gained_gold > 0 {
             self.earned_gold += gained_gold;
@@ -1884,6 +2127,7 @@ impl Game {
             self.final_boss = true;
         }
         self.camera.shake.add(0.6);
+        self.flash = 0.4;
         self.float_texts.spawn(
             pos + Vec2::new(0.0, -70.0),
             "БОСС",
@@ -2079,6 +2323,7 @@ mod tests {
             color: COLOR_BULLET,
             hit: Vec::new(),
             dead: false,
+            boomerang: false,
         });
         game.update_bullets(1.0 / 60.0, &MetaProgress::default());
         assert_eq!(game.kills, 1);
@@ -2509,5 +2754,112 @@ mod tests {
         let position = game.enemies.get(entity).unwrap().pos;
         game.kill_enemy(entity, position, EnemyKind::Chaser);
         assert!(game.events.contains(&GameEvent::Kill));
+    }
+
+    #[test]
+    fn boomerang_returns_to_the_player() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 50);
+        game.enemies.clear();
+        game.bullets.push(Bullet {
+            pos: game.player.pos + Vec2::new(200.0, 0.0),
+            vel: Vec2::new(600.0, 0.0),
+            damage: 10.0,
+            life: 0.85,
+            pierce: 3,
+            radius: 8.0,
+            color: COLOR_BULLET,
+            hit: Vec::new(),
+            dead: false,
+            boomerang: true,
+        });
+        game.update_bullets(1.0 / 60.0, &MetaProgress::default());
+        assert!(
+            game.bullets[0].vel.x < 0.0,
+            "бумеранг должен развернуться к игроку"
+        );
+    }
+
+    #[test]
+    fn mine_explodes_near_enemy() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 51);
+        game.enemies.clear();
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            Vec2::new(40.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.mines.push(Mine {
+            pos: Vec2::new(40.0, 0.0),
+            radius: 60.0,
+            damage: 100.0,
+            arm: 0.0,
+            age: 0.0,
+        });
+        game.update_mines(1.0 / 60.0, &MetaProgress::default());
+        assert!(game.mines.is_empty());
+        assert!(game.enemies.get(entity).is_none(), "враг погиб от взрыва");
+        assert!(game.events.contains(&GameEvent::Bomb));
+    }
+
+    #[test]
+    fn hazard_explosion_damages_player() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 52);
+        game.enemies.clear();
+        game.player.invuln = 0.0;
+        let hp_before = game.player.hp;
+        game.hazards.push(Hazard {
+            pos: game.player.pos,
+            radius: 80.0,
+            warn: 0.0,
+            damage: 20.0,
+        });
+        game.update_hazards(0.02);
+        assert!(game.player.hp < hp_before);
+        assert!(game.hazards.is_empty());
+        assert!(game.damage_taken > 0.0);
+    }
+
+    #[test]
+    fn boss_spawns_telegraphed_hazards() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 53);
+        game.enemies.clear();
+        let boss = game.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(150.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.boss = Some(boss);
+        game.enemies.get_mut(boss).unwrap().hazard_timer = 0.0;
+        game.rebuild_spatial();
+        game.move_enemies(0.1);
+        assert!(!game.hazards.is_empty(), "босс оставляет опасные зоны");
+    }
+
+    #[test]
+    fn run_stats_track_damage() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 54);
+        game.enemies.clear();
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Tank,
+            Vec2::new(60.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.apply_hits(
+            vec![Hit {
+                entity,
+                damage: 7.0,
+                pos: Vec2::new(60.0, 0.0),
+                crit: false,
+                shake: false,
+            }],
+            &MetaProgress::default(),
+        );
+        assert!((game.damage_dealt - 7.0).abs() < 1e-6);
     }
 }

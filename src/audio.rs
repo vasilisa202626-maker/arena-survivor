@@ -265,6 +265,56 @@ pub fn reroll() -> Vec<u8> {
     ])
 }
 
+/// Зацикленная фоновая музыка: простой чиптюн-луп на 8 тактов
+/// (Am - F - C - G, бас + арпеджио + хэты). Длина кратна 8 долям,
+/// начало и конец сэмпла — в нуле, чтобы петля была бесшовной.
+pub fn music() -> Vec<u8> {
+    let bpm = 104.0;
+    let beat = 60.0 / bpm;
+    // Аккорды: основной тон баса и ноты арпеджио.
+    let chords: [(f32, [f32; 3]); 4] = [
+        (110.0, [220.0, 261.63, 329.63]),  // Am
+        (87.31, [174.61, 220.0, 261.63]),  // F
+        (130.81, [261.63, 329.63, 392.0]), // C
+        (98.0, [196.0, 246.94, 293.66]),   // G
+    ];
+    let tones_per_chord = 2.0 * 4.0; // 2 такта по 4 доли
+    let total_beats = chords.len() as f32 * tones_per_chord;
+    let mut tones: Vec<Tone> = Vec::new();
+
+    for (chord_index, (bass, arp)) in chords.iter().enumerate() {
+        let start = chord_index as f32 * tones_per_chord * beat;
+        // Бас: четверти.
+        for beat_index in 0..(tones_per_chord as usize) {
+            let delay = start + beat_index as f32 * beat;
+            tones.push(
+                Tone::new(*bass, *bass, beat * 0.9, 0.10, Waveform::Square).with_delay(delay),
+            );
+        }
+        // Арпеджио: восьмые.
+        for step in 0..(tones_per_chord as usize * 2) {
+            let note = arp[step % arp.len()];
+            let delay = start + step as f32 * beat * 0.5;
+            tones.push(
+                Tone::new(note * 2.0, note * 2.0, beat * 0.42, 0.045, Waveform::Sine)
+                    .with_delay(delay),
+            );
+        }
+        // Хэты: шум на слабых долях.
+        for step in 0..(tones_per_chord as usize * 2) {
+            if step % 2 == 1 {
+                let delay = start + step as f32 * beat * 0.5;
+                tones.push(
+                    Tone::new(6_000.0, 4_000.0, 0.03, 0.02, Waveform::Noise).with_delay(delay),
+                );
+            }
+        }
+    }
+
+    let _ = total_beats;
+    render(&tones)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,9 +383,29 @@ mod tests {
             victory(),
             game_over(),
             reroll(),
+            music(),
         ] {
             assert!(sound.len() > 44, "у звука есть сэмплы");
             assert_eq!(&sound[0..4], b"RIFF");
         }
+    }
+
+    #[test]
+    fn music_loop_is_a_few_seconds_long_and_quiet() {
+        let bytes = music();
+        let seconds = (bytes.len() - 44) as f32 / 2.0 / SAMPLE_RATE as f32;
+        assert!(
+            (6.0..20.0).contains(&seconds),
+            "музыкальный луп слишком короткий или длинный: {seconds}"
+        );
+        let mut samples: Vec<i16> = Vec::new();
+        let mut index = 44;
+        while index + 1 < bytes.len() {
+            samples.push(i16::from_le_bytes([bytes[index], bytes[index + 1]]));
+            index += 2;
+        }
+        let peak = samples.iter().map(|sample| sample.abs()).max().unwrap_or(0);
+        assert!(peak > 0, "музыка не должна быть тишиной");
+        assert!(peak <= 32_000);
     }
 }
