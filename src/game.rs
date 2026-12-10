@@ -10,6 +10,7 @@ use crate::camera::Camera;
 use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
 use crate::relics::RelicKind;
+use crate::shop::IntermissionShop;
 use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
@@ -680,6 +681,7 @@ pub enum State {
     Playing,
     Paused,
     LevelUp(Vec<Choice>),
+    Shop,
     GameOver,
     Victory,
 }
@@ -693,6 +695,8 @@ pub struct InputState {
     pub skip: bool,
     pub restart: bool,
     pub toggle_pause: bool,
+    pub shop_buy: Option<usize>,
+    pub shop_reroll: bool,
 }
 
 pub struct Game {
@@ -712,6 +716,10 @@ pub struct Game {
     pub passives: Vec<Passive>,
     /// One-time run relics; never written to the meta save.
     pub relics: Vec<RelicKind>,
+    pub shop: Option<IntermissionShop>,
+    pub shop_might_bonus: f32,
+    pub shop_magnet_bonus: f32,
+    pub shop_max_hp_bonus: f32,
     pub wave: u32,
     pub wave_timer: f32,
     pub elite_timer: f32,
@@ -785,6 +793,10 @@ impl Game {
             weapons: vec![Weapon::new(character.starting_weapon())],
             passives: Vec::new(),
             relics: Vec::new(),
+            shop: None,
+            shop_might_bonus: 0.0,
+            shop_magnet_bonus: 0.0,
+            shop_max_hp_bonus: 0.0,
             wave: 0,
             wave_timer: 1.0,
             elite_timer: ELITE_INTERVAL,
@@ -854,6 +866,9 @@ impl Game {
         }
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         for relic in &self.relics { relic.apply(&mut stats); }
+        stats.might += self.shop_might_bonus;
+        stats.magnet += self.shop_magnet_bonus;
+        stats.max_hp += self.shop_max_hp_bonus;
         let hp_bonus = stats.max_hp - self.stats.max_hp;
         if hp_bonus > 0.0 {
             self.player.hp += hp_bonus;
@@ -891,6 +906,29 @@ impl Game {
             State::Paused => {
                 if input.toggle_pause {
                     self.state = State::Playing;
+                }
+                return;
+            }
+            State::Shop => {
+                if input.shop_reroll {
+                    if let Some(shop) = self.shop.as_mut() {
+                        let cost = shop.reroll_cost();
+                        if self.earned_gold >= cost as u64 {
+                            self.earned_gold -= cost as u64;
+                            shop.roll(self.stats.luck, self.stats.shop_discount, &mut self.rng);
+                        }
+                    }
+                }
+                if let Some(index) = input.shop_buy {
+                    if let Some(mut shop) = self.shop.take() {
+                        if shop.buy(index, self).is_ok() { self.recompute_stats(meta); }
+                        self.shop = Some(shop);
+                    }
+                }
+                if input.skip || self.shop.as_ref().is_some_and(|shop| shop.offers.is_empty()) {
+                    self.shop = None;
+                    self.state = State::Playing;
+                    self.wave_timer = self.wave_timer.max(1.0);
                 }
                 return;
             }
@@ -1681,6 +1719,9 @@ impl Game {
                         collected: false,
                     });
                     self.earned_gold += self.gold_gain(40.0);
+                    self.shop = Some(IntermissionShop::new(self.wave, self.stats.luck, self.stats.shop_discount, &mut self.rng));
+                    self.state = State::Shop;
+                    self.float_texts.spawn(self.player.pos + Vec2::new(0.0, -70.0), "АРЕНА ЗАЧИЩЕНА: МАГАЗИН", COLOR_CRIT, 2.0, 12.0);
                 }
             }
             EnemyKind::Elite => {
