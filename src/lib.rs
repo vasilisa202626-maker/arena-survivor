@@ -20,6 +20,7 @@ pub mod meta;
 pub mod momentum;
 pub mod particles;
 pub mod rng;
+pub mod relics;
 pub mod spatial;
 pub mod synergy;
 pub mod time;
