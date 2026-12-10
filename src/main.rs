@@ -12,6 +12,7 @@ use arena::game::{
 };
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
+use arena::gear::ItemRarity;
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
@@ -1519,9 +1520,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     });
 
     if !game.gear.is_empty() {
-        let gear_names = game.gear.iter().map(|item| item.name()).collect::<Vec<_>>().join(" / ");
+        let gear_names = game.gear.iter().enumerate().map(|(index, item)| format!("{} [{}]", item.name(), ItemRarity::from_tier(*game.gear_quality.get(index).unwrap_or(&0)).name())).collect::<Vec<_>>().join(" / ");
         mq::draw_text(&format!("ЭКИПИРОВКА: {}", gear_names), 22.0, 166.0, 13.0, mq::Color::new(0.42, 0.92, 0.72, 1.0));
+        if let Some(set_name) = game.active_gear_set_name() { mq::draw_text(set_name, 22.0, 184.0, 12.0, mq::Color::new(1.0,0.78,0.30,1.0)); }
     }
+
+    let fusions = game.active_fusions();
+    if !fusions.is_empty() { let names = fusions.iter().map(|fusion| fusion.name()).collect::<Vec<_>>().join(" / "); mq::draw_text(&format!("СЛИЯНИЕ: {}", names), 22.0, 202.0, 12.0, mq::Color::new(0.80,0.58,1.0,1.0)); }
 
     if !game.relics.is_empty() {
         let relic_names = game.relics.iter().map(|relic| relic.name()).collect::<Vec<_>>().join(" / ");
@@ -1837,7 +1842,7 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
             Choice::Passive(_) => mq::Color::new(0.30, 0.85, 0.80, 1.0),
             Choice::Gold(_) => color(COLOR_COIN),
             Choice::Relic(kind) => color(kind.color()),
-            Choice::Gear(_) => mq::Color::new(0.30, 0.92, 0.72, 1.0),
+            Choice::Gear(_, tier) => match ItemRarity::from_tier(tier) { ItemRarity::Common => mq::Color::new(0.30,0.92,0.72,1.0), ItemRarity::Rare => mq::Color::new(0.25,0.62,1.0,1.0), ItemRarity::Epic => mq::Color::new(0.72,0.38,1.0,1.0), ItemRarity::Legendary => mq::Color::new(1.0,0.72,0.18,1.0) },
         };
         mq::draw_rectangle(
             x,
