@@ -1,5 +1,5 @@
 //! Intermission shop catalogue and deterministic offer generation.
-use crate::game::{Game, PassiveKind, WeaponKind};
+use crate::game::{Game, WeaponKind};
 use crate::rng::Rng;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +88,7 @@ impl IntermissionShop {
     pub fn new(wave: u32, luck: f32, discount: f32, rng: &mut Rng) -> Self {
         let mut shop = Self { offers: Vec::new(), rerolls: 0, wave };
         shop.roll(luck, discount, rng);
+        shop.rerolls = 0;
         shop
     }
 
@@ -132,12 +133,11 @@ impl IntermissionShop {
                 game.player.hp = (game.player.hp + game.player.max_hp * 0.40).min(game.player.max_hp);
             }
             ShopItem::Vitality => {
-                game.player.max_hp += 12.0;
-                game.stats.max_hp += 12.0;
-                game.player.hp = (game.player.hp + 12.0).min(game.player.max_hp);
+                game.shop_max_hp_bonus += 12.0;
+                game.player.hp = (game.player.hp + 12.0).min(game.player.max_hp + 12.0);
             }
-            ShopItem::Might => game.stats.might += 0.08,
-            ShopItem::Magnet => game.stats.magnet += 0.25,
+            ShopItem::Might => game.shop_might_bonus += 0.08,
+            ShopItem::Magnet => game.shop_magnet_bonus += 0.25,
             ShopItem::GoldCache => game.earned_gold += 25,
             ShopItem::RerollToken => game.rerolls = game.rerolls.saturating_add(1),
         }
