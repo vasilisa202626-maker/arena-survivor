@@ -1749,7 +1749,18 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             mq::draw_rectangle_lines(x, y, card_width, card_height, 2.0, accent);
             mq::draw_text(format!("{}", index + 1), x + 14.0, y + 32.0, 26.0, accent);
             mq::draw_text(offer.item.name(), x + 48.0, y + 31.0, 18.0, mq::WHITE);
-            mq::draw_text(offer.item.description(), x + 14.0, y + 76.0, 15.0, mq::Color::new(0.72, 0.78, 0.88, 1.0));
+            let mut description_lines = [String::new(), String::new()];
+            for word in offer.item.description().split_whitespace() {
+                let candidate = if description_lines[0].is_empty() { word.to_string() } else { format!("{} {}", description_lines[0], word) };
+                if mq::measure_text(&candidate, None, 13, 1.0).width <= card_width - 28.0 {
+                    description_lines[0] = candidate;
+                } else {
+                    if !description_lines[1].is_empty() { description_lines[1].push(' '); }
+                    description_lines[1].push_str(word);
+                }
+            }
+            mq::draw_text(&description_lines[0], x + 14.0, y + 76.0, 13.0, mq::Color::new(0.72, 0.78, 0.88, 1.0));
+            mq::draw_text(&description_lines[1], x + 14.0, y + 94.0, 13.0, mq::Color::new(0.72, 0.78, 0.88, 1.0));
             mq::draw_text(format!("{} золота", offer.price), x + 14.0, y + 142.0, 19.0, color(COLOR_COIN));
             mq::draw_text("нажмите для покупки", x + 14.0, y + 174.0, 13.0, accent);
         }
