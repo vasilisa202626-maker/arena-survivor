@@ -23,6 +23,8 @@ pub struct RunCheckpoint {
     pub seed: u64,
     pub wave: u32,
     pub wave_timer: f32,
+    pub elite_timer: f32,
+    pub endless: bool,
     pub level: u32,
     pub xp: f32,
     pub xp_next: f32,
@@ -68,6 +70,8 @@ impl RunCheckpoint {
             seed: game.rng.state(),
             wave: game.wave,
             wave_timer: game.wave_timer,
+            elite_timer: game.elite_timer,
+            endless: game.endless,
             level: game.level,
             xp: game.xp,
             xp_next: game.xp_next,
@@ -152,6 +156,8 @@ impl RunCheckpoint {
         game.recompute_stats(meta);
         game.wave = self.wave.max(1);
         game.wave_timer = self.wave_timer.max(1.0);
+        game.elite_timer = self.elite_timer.max(0.0);
+        game.endless = self.endless;
         game.level = self.level.max(1);
         game.xp = self.xp.max(0.0);
         game.xp_next = self.xp_next.max(1.0);
@@ -185,6 +191,7 @@ impl RunCheckpoint {
             self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
         );
         out.push_str(&format!("elite_kills={}\nboss_kills={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
+        out.push_str(&format!("elite_timer={}\nendless={}\n", self.elite_timer, u8::from(self.endless)));
         for (kind, level, evolved) in &self.weapons {
             out.push_str(&format!("weapon={},{},{}\n", weapon_index(*kind), level, u8::from(*evolved)));
         }
@@ -261,7 +268,7 @@ impl RunCheckpoint {
         let difficulty = Difficulty::from_index(int("difficulty")? as usize);
         Ok(Self {
             version, character, difficulty, seed:int("seed")?, wave:int("wave")? as u32,
-            wave_timer:number("wave_timer")?, level:int("level")? as u32, xp:number("xp")?,
+            wave_timer:number("wave_timer")?, elite_timer:number("elite_timer")?, endless:int("endless")? != 0, level:int("level")? as u32, xp:number("xp")?,
             xp_next:number("xp_next")?, hp:number("hp")?, max_hp:number("max_hp")?,
             player_x:number("player_x")?, player_y:number("player_y")?, elapsed:number("elapsed")?,
             kills:int("kills")? as u32,
@@ -323,7 +330,7 @@ mod tests {
     fn checkpoint_roundtrip_preserves_build_and_progress() {
         let checkpoint = RunCheckpoint {
             version: RUN_SAVE_VERSION, character: CharacterKind::Ranger, difficulty: Difficulty::Cursed,
-            seed: 99, wave: 7, wave_timer: 3.5, level: 8, xp: 12.0, xp_next: 45.0,
+            seed: 99, wave: 7, wave_timer: 3.5, elite_timer: 2.0, endless: true, level: 8, xp: 12.0, xp_next: 45.0,
             hp: 72.0, max_hp: 110.0, player_x: 12.0, player_y: -7.0,
             elapsed: 123.0, kills: 77, elite_kills: 2, boss_kills: 1,
             damage_dealt: 1200.0, damage_taken: 80.0, xp_collected: 330.0, rerolls: 2,
