@@ -105,6 +105,71 @@ impl MetaUpgrade {
     }
 }
 
+/// Достижения, которые открываются за забеги.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Achievement {
+    FirstVictory,
+    Wave10,
+    Kills100,
+    Kills500,
+    Evolved,
+    Rich,
+}
+
+impl Achievement {
+    pub const ALL: [Achievement; 6] = [
+        Achievement::FirstVictory,
+        Achievement::Wave10,
+        Achievement::Kills100,
+        Achievement::Kills500,
+        Achievement::Evolved,
+        Achievement::Rich,
+    ];
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Achievement::FirstVictory => "Первая победа",
+            Achievement::Wave10 => "До волны 10",
+            Achievement::Kills100 => "100 убийств",
+            Achievement::Kills500 => "500 убийств",
+            Achievement::Evolved => "Первая эволюция",
+            Achievement::Rich => "500 золота",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Achievement::FirstVictory => "победите финального босса",
+            Achievement::Wave10 => "дойдите до 10-й волны",
+            Achievement::Kills100 => "убейте 100 врагов за забег",
+            Achievement::Kills500 => "убейте 500 врагов за забег",
+            Achievement::Evolved => "эволюционируйте оружие",
+            Achievement::Rich => "накопите 500 золота",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Achievement::FirstVictory => "ach_victory",
+            Achievement::Wave10 => "ach_wave10",
+            Achievement::Kills100 => "ach_kills100",
+            Achievement::Kills500 => "ach_kills500",
+            Achievement::Evolved => "ach_evolved",
+            Achievement::Rich => "ach_rich",
+        }
+    }
+
+    fn from_key(key: &str) -> Option<Achievement> {
+        Achievement::ALL
+            .into_iter()
+            .find(|achievement| achievement.key() == key)
+    }
+}
+
 /// Лучший результат и общее число забегов.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Records {
@@ -153,6 +218,9 @@ pub struct MetaProgress {
     pub records: Records,
     /// Последняя выбранная сложность (индекс в `Difficulty::ALL`).
     pub difficulty: u8,
+    pub achievements: [bool; 6],
+    /// Звук выключен игроком.
+    pub muted: bool,
 }
 
 impl MetaProgress {
@@ -192,11 +260,56 @@ impl MetaProgress {
         }
     }
 
+    pub fn unlocked(&self, achievement: Achievement) -> bool {
+        self.achievements[achievement.index()]
+    }
+
+    pub fn unlocked_count(&self) -> usize {
+        self.achievements
+            .iter()
+            .filter(|unlocked| **unlocked)
+            .count()
+    }
+
+    /// Проверить условия достижений; вернуть только новые.
+    pub fn evaluate_achievements(
+        &mut self,
+        victory: bool,
+        wave: u32,
+        kills: u32,
+        evolved: bool,
+    ) -> Vec<Achievement> {
+        let conditions = [
+            (Achievement::FirstVictory, victory),
+            (Achievement::Wave10, wave >= 10),
+            (Achievement::Kills100, kills >= 100),
+            (Achievement::Kills500, kills >= 500),
+            (Achievement::Evolved, evolved),
+            (Achievement::Rich, self.gold >= 500),
+        ];
+        let mut unlocked = Vec::new();
+        for (achievement, reached) in conditions {
+            if reached && !self.unlocked(achievement) {
+                self.achievements[achievement.index()] = true;
+                unlocked.push(achievement);
+            }
+        }
+        unlocked
+    }
+
     pub fn to_text(&self) -> String {
         let mut text = format!("gold={}\n", self.gold);
         text.push_str(&format!("difficulty={}\n", self.difficulty));
+        text.push_str(&format!("muted={}\n", u8::from(self.muted)));
         for upgrade in MetaUpgrade::ALL {
             text.push_str(&format!("{}={}\n", upgrade.key(), self.level(upgrade)));
+        }
+        for achievement in Achievement::ALL {
+            text.push_str(&format!(
+                "{}={}\n",
+                achievement.key(),
+                u8::from(self.achievements[achievement.index()])
+            ));
         }
         text.push_str(&format!("runs={}\n", self.records.runs));
         text.push_str(&format!("best_wave={}\n", self.records.best_wave));
@@ -217,6 +330,7 @@ impl MetaProgress {
             match key.trim() {
                 "gold" => progress.gold = value.parse().unwrap_or(0),
                 "difficulty" => progress.difficulty = value.parse().unwrap_or(0).min(2),
+                "muted" => progress.muted = value.parse::<u8>().unwrap_or(0) != 0,
                 "runs" => progress.records.runs = value.parse().unwrap_or(0),
                 "best_wave" => progress.records.best_wave = value.parse().unwrap_or(0),
                 "best_kills" => progress.records.best_kills = value.parse().unwrap_or(0),
@@ -227,6 +341,9 @@ impl MetaProgress {
                     if let Some(upgrade) = MetaUpgrade::from_key(other) {
                         progress.levels[upgrade.index()] =
                             value.parse().unwrap_or(0).min(MetaUpgrade::MAX_LEVEL);
+                    } else if let Some(achievement) = Achievement::from_key(other) {
+                        progress.achievements[achievement.index()] =
+                            value.parse::<u8>().unwrap_or(0) != 0;
                     }
                 }
             }
@@ -333,6 +450,8 @@ mod tests {
         progress.difficulty = 2;
         progress.records.best_wave = 11;
         progress.records.runs = 4;
+        progress.muted = true;
+        progress.achievements[Achievement::Evolved.index()] = true;
         progress.save(&path).unwrap();
         let loaded = MetaProgress::load(&path);
         assert_eq!(loaded, progress);
@@ -348,5 +467,22 @@ mod tests {
         let progress = MetaProgress::from_text("gold=99\nмусор\nmight=999\nunknown=5\n");
         assert_eq!(progress.gold, 99);
         assert_eq!(progress.level(MetaUpgrade::Might), MetaUpgrade::MAX_LEVEL);
+    }
+
+    #[test]
+    fn achievements_unlock_once() {
+        let mut progress = MetaProgress::default();
+        let unlocked = progress.evaluate_achievements(false, 10, 120, false);
+        assert_eq!(unlocked.len(), 2, "волна 10 и 100 убийств");
+        assert!(progress.unlocked(Achievement::Wave10));
+        assert!(progress.unlocked(Achievement::Kills100));
+        assert_eq!(progress.unlocked_count(), 2);
+
+        let again = progress.evaluate_achievements(false, 10, 120, false);
+        assert!(again.is_empty(), "повторно не выдаются");
+
+        let evolved = progress.evaluate_achievements(true, 15, 600, true);
+        assert_eq!(evolved.len(), 3, "победа, 500 убийств, эволюция");
+        assert_eq!(progress.unlocked_count(), 5);
     }
 }

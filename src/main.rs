@@ -5,13 +5,14 @@
 
 use arena::characters::CharacterKind;
 use arena::game::{
-    Choice, Difficulty, EnemyKind, Game, InputState, PickupKind, State, Stats, ARENA_HALF,
-    COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
+    Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats,
+    ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::math::{Rgba, Vec2};
-use arena::meta::{MetaProgress, MetaUpgrade};
+use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
 use arena::time::FixedTimestep;
 
+use macroquad::audio::{load_sound_from_bytes, play_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
 use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
 
@@ -19,13 +20,125 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 2.1".to_owned(),
+        window_title: "Arena Survivor 3.0".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
         high_dpi: false,
         window_resizable: true,
         ..Default::default()
+    }
+}
+
+/// Все звуки загружаются из процедурных WAV-байтов при старте.
+#[derive(Default)]
+struct SoundBank {
+    shoot: Option<Sound>,
+    hit: Option<Sound>,
+    kill: Option<Sound>,
+    pickup: Option<Sound>,
+    coin: Option<Sound>,
+    level_up: Option<Sound>,
+    evolve: Option<Sound>,
+    hurt: Option<Sound>,
+    boss: Option<Sound>,
+    phase_two: Option<Sound>,
+    chest: Option<Sound>,
+    bomb: Option<Sound>,
+    reroll: Option<Sound>,
+    victory: Option<Sound>,
+    game_over: Option<Sound>,
+}
+
+#[derive(Default)]
+struct SoundCooldowns {
+    shoot: f32,
+    hit: f32,
+    kill: f32,
+    pickup: f32,
+    coin: f32,
+}
+
+impl SoundBank {
+    async fn load() -> SoundBank {
+        SoundBank {
+            shoot: load_sound_from_bytes(&arena::audio::shoot()).await.ok(),
+            hit: load_sound_from_bytes(&arena::audio::hit()).await.ok(),
+            kill: load_sound_from_bytes(&arena::audio::kill()).await.ok(),
+            pickup: load_sound_from_bytes(&arena::audio::pickup()).await.ok(),
+            coin: load_sound_from_bytes(&arena::audio::coin()).await.ok(),
+            level_up: load_sound_from_bytes(&arena::audio::level_up()).await.ok(),
+            evolve: load_sound_from_bytes(&arena::audio::evolve()).await.ok(),
+            hurt: load_sound_from_bytes(&arena::audio::hurt()).await.ok(),
+            boss: load_sound_from_bytes(&arena::audio::boss()).await.ok(),
+            phase_two: load_sound_from_bytes(&arena::audio::phase_two()).await.ok(),
+            chest: load_sound_from_bytes(&arena::audio::chest()).await.ok(),
+            bomb: load_sound_from_bytes(&arena::audio::bomb()).await.ok(),
+            reroll: load_sound_from_bytes(&arena::audio::reroll()).await.ok(),
+            victory: load_sound_from_bytes(&arena::audio::victory()).await.ok(),
+            game_over: load_sound_from_bytes(&arena::audio::game_over()).await.ok(),
+        }
+    }
+
+    fn play(&self, sound: Option<&Sound>, muted: bool, volume: f32) {
+        if muted {
+            return;
+        }
+        if let Some(sound) = sound {
+            play_sound(
+                sound,
+                PlaySoundParams {
+                    looped: false,
+                    volume,
+                },
+            );
+        }
+    }
+
+    /// Реакция на игровые события; частые звуки придушены кулдаунами.
+    fn handle(&self, event: GameEvent, muted: bool, cooldowns: &mut SoundCooldowns) {
+        match event {
+            GameEvent::Shoot if cooldowns.shoot <= 0.0 => {
+                self.play(self.shoot.as_ref(), muted, 0.35);
+                cooldowns.shoot = 0.06;
+            }
+            GameEvent::Hit if cooldowns.hit <= 0.0 => {
+                self.play(self.hit.as_ref(), muted, 0.30);
+                cooldowns.hit = 0.03;
+            }
+            GameEvent::Kill if cooldowns.kill <= 0.0 => {
+                self.play(self.kill.as_ref(), muted, 0.35);
+                cooldowns.kill = 0.06;
+            }
+            GameEvent::Pickup if cooldowns.pickup <= 0.0 => {
+                self.play(self.pickup.as_ref(), muted, 0.30);
+                cooldowns.pickup = 0.04;
+            }
+            GameEvent::Coin if cooldowns.coin <= 0.0 => {
+                self.play(self.coin.as_ref(), muted, 0.35);
+                cooldowns.coin = 0.05;
+            }
+            GameEvent::LevelUp => self.play(self.level_up.as_ref(), muted, 0.6),
+            GameEvent::Evolve => self.play(self.evolve.as_ref(), muted, 0.7),
+            GameEvent::Hurt => self.play(self.hurt.as_ref(), muted, 0.6),
+            GameEvent::BossSpawn => self.play(self.boss.as_ref(), muted, 0.7),
+            GameEvent::BossEnrage => self.play(self.phase_two.as_ref(), muted, 0.7),
+            GameEvent::Chest => self.play(self.chest.as_ref(), muted, 0.6),
+            GameEvent::Bomb => self.play(self.bomb.as_ref(), muted, 0.7),
+            GameEvent::Reroll => self.play(self.reroll.as_ref(), muted, 0.5),
+            GameEvent::Victory => self.play(self.victory.as_ref(), muted, 0.8),
+            GameEvent::Defeat => self.play(self.game_over.as_ref(), muted, 0.8),
+            _ => {}
+        }
+    }
+
+    fn tick(&self, dt: f32, cooldowns: &mut SoundCooldowns) {
+        let _ = self;
+        cooldowns.shoot = (cooldowns.shoot - dt).max(0.0);
+        cooldowns.hit = (cooldowns.hit - dt).max(0.0);
+        cooldowns.kill = (cooldowns.kill - dt).max(0.0);
+        cooldowns.pickup = (cooldowns.pickup - dt).max(0.0);
+        cooldowns.coin = (cooldowns.coin - dt).max(0.0);
     }
 }
 
@@ -75,6 +188,11 @@ async fn main() {
     let mut run_banked = false;
     let mut clock = FixedTimestep::new(STEP as f64, 5);
     let mut last = mq::get_time();
+    let bank = SoundBank::load().await;
+    let mut muted = meta.muted;
+    let mut cooldowns = SoundCooldowns::default();
+    let mut toasts: Vec<(String, f32)> = Vec::new();
+    let mut fullscreen = false;
 
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
     if let Some(demo) = parse_demo() {
@@ -84,15 +202,42 @@ async fn main() {
                 meta.levels = [2, 1, 3, 0, 1, 0, 2, 1];
                 meta.records.best_wave = 9;
                 meta.records.best_kills = 137;
+                meta.achievements[Achievement::Wave10.index()] = true;
+                meta.achievements[Achievement::Kills100.index()] = true;
                 screen = Screen::MetaShop {
                     message: "демо-магазин".to_string(),
                 };
             }
-            "run" | "levelup" | "boss" | "gameover" | "victory" => {
+            "run" | "levelup" | "boss" | "bossfight" | "gameover" | "victory" | "pause"
+            | "endless" => {
                 let character = CharacterKind::ALL[0];
                 let mut game =
                     Game::new_with_difficulty(character, &meta, Difficulty::Cursed, 20261210);
                 simulate(&mut game, &meta, demo.as_str());
+                match demo.as_str() {
+                    "pause" => game.state = State::Paused,
+                    "victory" | "endless" => {
+                        // Демо-кадр: показываем экран победы с правдоподобной статистикой.
+                        game.state = State::Victory;
+                        game.wave = WAVES_TO_WIN;
+                        game.kills = 428;
+                        game.elapsed = 297.0;
+                        game.level = 12;
+                        game.earned_gold = 342;
+                        game.boss = None;
+                        if demo == "endless" {
+                            game.continue_endless();
+                            game.player.hp = game.player.max_hp;
+                            game.wave_timer = 0.1;
+                            simulate(&mut game, &meta, "run");
+                            game.state = State::Playing;
+                            game.enemies.clear();
+                            game.enemy_bullets.clear();
+                            game.player.hp = game.player.max_hp;
+                        }
+                    }
+                    _ => {}
+                }
                 run = Some(game);
                 run_banked = true;
             }
@@ -105,6 +250,30 @@ async fn main() {
         let frame_dt = (now - last).max(0.0);
         last = now;
         let screen_size = mq::vec2(mq::screen_width(), mq::screen_height());
+
+        if mq::is_key_pressed(mq::KeyCode::F11) {
+            fullscreen = !fullscreen;
+            mq::set_fullscreen(fullscreen);
+        }
+        if mq::is_key_pressed(mq::KeyCode::M) {
+            muted = !muted;
+            meta.muted = muted;
+            save_meta(&meta, save_path.as_deref());
+            toasts.push((
+                if muted {
+                    "Звук выключен".to_string()
+                } else {
+                    "Звук включён".to_string()
+                },
+                1.5,
+            ));
+        }
+        let frame_dt_f32 = frame_dt as f32;
+        for toast in &mut toasts {
+            toast.1 -= frame_dt_f32;
+        }
+        toasts.retain(|toast| toast.1 > 0.0);
+        bank.tick(frame_dt_f32, &mut cooldowns);
 
         match &mut screen {
             Screen::Title {
@@ -173,12 +342,34 @@ async fn main() {
         }
 
         let mut leave_run: Option<(usize, Difficulty)> = None;
+        let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
         if let Some(game) = run.as_mut() {
             let input = read_run_input(game, screen_size);
             let steps = clock.advance(frame_dt);
+            let mut events: Vec<GameEvent> = Vec::new();
             for _ in 0..steps {
                 game.update(STEP, &input, &meta);
+                events.extend(game.events.iter().copied());
             }
+            for event in events {
+                bank.handle(event, muted, &mut cooldowns);
+            }
+
+            if matches!(game.state, State::Paused) {
+                if mq::is_key_pressed(mq::KeyCode::R) {
+                    restart_run = Some((game.character, game.difficulty));
+                }
+                if mq::is_key_pressed(mq::KeyCode::Q) {
+                    meta.gold += game.gold_earned();
+                    save_meta(&meta, save_path.as_deref());
+                    run_banked = true;
+                    leave_run = Some((game.character.index(), game.difficulty));
+                }
+            }
+            if matches!(game.state, State::Victory) && mq::is_key_pressed(mq::KeyCode::C) {
+                game.continue_endless();
+            }
+
             let finished = matches!(game.state, State::GameOver | State::Victory);
             if finished && !run_banked {
                 meta.gold += game.gold_earned();
@@ -189,12 +380,32 @@ async fn main() {
                     game.level,
                     game.gold_earned(),
                 );
+                let victory = matches!(game.state, State::Victory);
+                let newly = meta.evaluate_achievements(
+                    victory,
+                    game.wave,
+                    game.kills,
+                    game.has_evolved_weapon(),
+                );
+                for achievement in newly {
+                    toasts.push((format!("Достижение: {}", achievement.name()), 4.0));
+                }
                 save_meta(&meta, save_path.as_deref());
                 run_banked = true;
             }
             if finished && mq::is_key_pressed(mq::KeyCode::R) {
                 leave_run = Some((game.character.index(), game.difficulty));
             }
+        }
+        if let Some((character, difficulty)) = restart_run {
+            run = Some(Game::new_with_difficulty(
+                character,
+                &meta,
+                difficulty,
+                next_seed(),
+            ));
+            run_banked = false;
+            cooldowns = SoundCooldowns::default();
         }
         if let Some((character_index, difficulty)) = leave_run {
             run = None;
@@ -206,7 +417,7 @@ async fn main() {
         }
 
         if let Some(game) = run.as_ref() {
-            draw_run(game, screen_size);
+            draw_run(game, screen_size, muted);
         } else {
             match &screen {
                 Screen::Title {
@@ -216,6 +427,7 @@ async fn main() {
                 Screen::MetaShop { message } => draw_meta_shop(&meta, message, screen_size),
             }
         }
+        draw_toasts(&toasts, screen_size);
 
         mq::next_frame().await;
     }
@@ -267,10 +479,11 @@ fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
     let max_steps = match target {
         "run" => 420,
         "levelup" | "gameover" => 9_000,
-        "boss" => 6_000,
-        "victory" => 30_000,
+        "boss" | "bossfight" => 6_000,
+        "victory" | "endless" => 300,
         _ => 300,
     };
+    let mut boss_step: Option<usize> = None;
     for step in 0..max_steps {
         let t = step as f32 * STEP;
         // Простой ИИ: отходим от ближних врагов и целимся в ближайшего.
@@ -323,13 +536,25 @@ fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
         match target {
             "levelup" if matches!(game.state, State::LevelUp(_)) => break,
             "boss" if game.boss.is_some() => break,
+            "bossfight" => {
+                if game.boss.is_some() {
+                    if boss_step.is_none() {
+                        boss_step = Some(step);
+                    }
+                    if step > boss_step.unwrap_or(0) + 200 {
+                        break;
+                    }
+                }
+            }
             "gameover" if matches!(game.state, State::GameOver) => break,
             "victory" if matches!(game.state, State::Victory) => break,
+            "endless" if matches!(game.state, State::Victory) => break,
             _ => {}
         }
         if matches!(game.state, State::GameOver | State::Victory)
             && target != "gameover"
             && target != "victory"
+            && target != "endless"
         {
             break;
         }
@@ -681,7 +906,7 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 // ------------------------------------------------------------------- забег
 
-fn draw_run(game: &Game, screen: mq::Vec2) {
+fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
 
@@ -691,20 +916,96 @@ fn draw_run(game: &Game, screen: mq::Vec2) {
     draw_particles(game, screen_size);
     draw_bullets(game, screen_size);
     draw_enemies(game, screen_size);
+    draw_enemy_bullets(game, screen_size);
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
 
     draw_hud(game, screen);
+    draw_low_hp_vignette(game, screen);
+
+    if muted {
+        let text = "звук: выкл (M)";
+        let size = mq::measure_text(text, None, 15, 1.0);
+        mq::draw_text(
+            text,
+            screen.x - size.width - 22.0,
+            screen.y - 64.0,
+            15.0,
+            mq::Color::new(0.55, 0.55, 0.62, 1.0),
+        );
+    }
 
     match &game.state {
         State::LevelUp(choices) => draw_level_up(game, choices, screen),
         State::GameOver => draw_end_screen(game, false, screen),
         State::Victory => draw_end_screen(game, true, screen),
-        State::Paused => draw_centered_overlay("ПАУЗА", "Esc - продолжить", screen),
+        State::Paused => draw_pause_screen(screen),
         State::Playing => {}
     }
     draw_crosshair();
+}
+
+/// Красная рамка при низком HP.
+fn draw_low_hp_vignette(game: &Game, screen: mq::Vec2) {
+    let hp = game.hp_fraction();
+    if hp >= 0.35 {
+        return;
+    }
+    let pulse = ((mq::get_time() as f32 * 4.0).sin() * 0.5 + 0.5) * 0.25;
+    let strength = (0.35 - hp) / 0.35;
+    let alpha = 0.15 + pulse * strength;
+    let color = mq::Color::new(0.9, 0.1, 0.15, alpha);
+    mq::draw_rectangle_lines(2.0, 2.0, screen.x - 4.0, screen.y - 4.0, 10.0, color);
+    mq::draw_rectangle(
+        0.0,
+        screen.y - 60.0,
+        screen.x,
+        60.0,
+        mq::Color::new(0.6, 0.05, 0.1, alpha * 0.5),
+    );
+}
+
+fn draw_pause_screen(screen: mq::Vec2) {
+    mq::draw_rectangle(
+        0.0,
+        0.0,
+        screen.x,
+        screen.y,
+        mq::Color::new(0.02, 0.02, 0.05, 0.78),
+    );
+    text_center("ПАУЗА", screen.y * 0.30, 56.0, mq::WHITE, screen);
+    let lines = [
+        "Esc / P - продолжить",
+        "R - начать заново",
+        "Q - в меню (золото сохранится)",
+        "M - звук вкл/выкл",
+        "F11 - полный экран",
+    ];
+    for (index, line) in lines.iter().enumerate() {
+        text_center(
+            line,
+            screen.y * 0.30 + 60.0 + index as f32 * 34.0,
+            22.0,
+            mq::Color::new(0.78, 0.82, 0.90, 1.0),
+            screen,
+        );
+    }
+}
+
+fn draw_toasts(toasts: &[(String, f32)], screen: mq::Vec2) {
+    for (index, (text, life)) in toasts.iter().enumerate() {
+        let alpha = life.clamp(0.0, 1.0);
+        let color = mq::Color::new(0.98, 0.85, 0.35, alpha);
+        let measured = mq::measure_text(text, None, 20, 1.0);
+        mq::draw_text(
+            text,
+            (screen.x - measured.width) / 2.0,
+            36.0 + index as f32 * 28.0,
+            20.0,
+            color,
+        );
+    }
 }
 
 fn draw_arena(game: &Game, screen: Vec2) {
@@ -846,6 +1147,27 @@ fn draw_pickups(game: &Game, screen: Vec2) {
                 );
             }
         }
+    }
+}
+
+fn draw_enemy_bullets(game: &Game, screen: Vec2) {
+    let scale = game.camera.scale(screen);
+    for bullet in &game.enemy_bullets {
+        let pos = screen_pos(&game.camera, bullet.pos, screen);
+        let radius = bullet.radius * scale;
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            radius * 2.2,
+            mq::Color::new(0.95, 0.25, 0.55, 0.20),
+        );
+        mq::draw_circle(pos.x, pos.y, radius, mq::Color::new(0.98, 0.35, 0.65, 1.0));
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            radius * 0.45,
+            mq::Color::new(1.0, 0.85, 0.95, 1.0),
+        );
     }
 }
 
@@ -1056,7 +1378,11 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     // Волна и таймер.
-    let wave_text = format!("ВОЛНА {} / {}", game.wave, WAVES_TO_WIN);
+    let wave_text = if game.endless {
+        format!("ВОЛНА {} | БЕСКОНЕЧНО", game.wave)
+    } else {
+        format!("ВОЛНА {} / {}", game.wave, WAVES_TO_WIN)
+    };
     let wave_size = mq::measure_text(&wave_text, None, 22, 1.0);
     mq::draw_text(
         &wave_text,
@@ -1065,10 +1391,15 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         22.0,
         white,
     );
+    let shown_time = if game.endless {
+        game.elapsed
+    } else {
+        game.time_left()
+    };
     let timer_text = format!(
         "{:02}:{:02}",
-        (game.time_left() / 60.0) as u32,
-        (game.time_left() % 60.0) as u32
+        (shown_time / 60.0) as u32,
+        (shown_time % 60.0) as u32
     );
     let timer_size = mq::measure_text(&timer_text, None, 20, 1.0);
     mq::draw_text(
@@ -1223,24 +1554,6 @@ fn draw_crosshair() {
     mq::draw_circle_lines(x, y, 12.0, 1.5, color);
 }
 
-fn draw_centered_overlay(title: &str, subtitle: &str, screen: mq::Vec2) {
-    mq::draw_rectangle(
-        0.0,
-        0.0,
-        screen.x,
-        screen.y,
-        mq::Color::new(0.02, 0.02, 0.05, 0.72),
-    );
-    text_center(title, screen.y / 2.0, 56.0, mq::WHITE, screen);
-    text_center(
-        subtitle,
-        screen.y / 2.0 + 44.0,
-        24.0,
-        mq::Color::new(0.7, 0.75, 0.85, 1.0),
-        screen,
-    );
-}
-
 fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
     mq::draw_rectangle(
         0.0,
@@ -1322,10 +1635,15 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         "ИГРА ОКОНЧЕНА"
     };
     text_center(title, screen.y * 0.38, 56.0, mq::WHITE, screen);
+    let progress = if game.endless {
+        format!("волна {} (бесконечно)", game.wave)
+    } else {
+        format!("волна {} / {}", game.wave, WAVES_TO_WIN)
+    };
     text_center(
         &format!(
-            "волна {} / {} | убийств {} | {:.0} с | уровень {}",
-            game.wave, WAVES_TO_WIN, game.kills, game.elapsed, game.level
+            "{} | убийств {} | {:.0} с | уровень {}",
+            progress, game.kills, game.elapsed, game.level
         ),
         screen.y * 0.38 + 50.0,
         23.0,
@@ -1339,11 +1657,21 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         color(COLOR_COIN),
         screen,
     );
-    text_center(
-        "R - в меню",
-        screen.y * 0.38 + 132.0,
-        21.0,
-        mq::Color::new(0.70, 0.75, 0.85, 1.0),
-        screen,
-    );
+    if victory {
+        text_center(
+            "C - бесконечный режим | R - в меню",
+            screen.y * 0.38 + 132.0,
+            21.0,
+            mq::Color::new(0.75, 0.85, 0.90, 1.0),
+            screen,
+        );
+    } else {
+        text_center(
+            "R - в меню",
+            screen.y * 0.38 + 132.0,
+            21.0,
+            mq::Color::new(0.70, 0.75, 0.85, 1.0),
+            screen,
+        );
+    }
 }

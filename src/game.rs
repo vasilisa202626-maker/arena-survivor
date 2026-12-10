@@ -504,6 +504,8 @@ pub struct Enemy {
     pub charge_time: f32,
     pub charge_dir: Vec2,
     pub summon_timer: f32,
+    /// Залп снарядов у босса.
+    pub volley_timer: f32,
 }
 
 impl Enemy {
@@ -529,8 +531,40 @@ impl Enemy {
             charge_time: 0.0,
             charge_dir: Vec2::ZERO,
             summon_timer: 5.0,
+            volley_timer: 4.0,
         }
     }
+}
+
+/// Одно сообщение о произошедшем — рендер/звук реагируют на них.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GameEvent {
+    Shoot,
+    Hit,
+    Kill,
+    Pickup,
+    Coin,
+    LevelUp,
+    Evolve,
+    BossSpawn,
+    BossEnrage,
+    Hurt,
+    Chest,
+    Bomb,
+    Reroll,
+    Wave,
+    Victory,
+    Defeat,
+}
+
+/// Вражеский снаряд (сейчас — залпы босса).
+#[derive(Debug, Clone)]
+pub struct EnemyBullet {
+    pub pos: Vec2,
+    pub vel: Vec2,
+    pub damage: f32,
+    pub radius: f32,
+    pub life: f32,
 }
 
 #[derive(Debug, Clone)]
@@ -623,6 +657,9 @@ pub struct Game {
     pub orbit_tick: f32,
     pub boss: Option<Entity>,
     pub final_boss: bool,
+    pub endless: bool,
+    pub enemy_bullets: Vec<EnemyBullet>,
+    pub events: Vec<GameEvent>,
 }
 
 impl Game {
@@ -677,6 +714,9 @@ impl Game {
             orbit_tick: 0.0,
             boss: None,
             final_boss: false,
+            endless: false,
+            enemy_bullets: Vec::new(),
+            events: Vec::new(),
         };
         game.wave = 1;
         game.spawn_wave();
@@ -739,6 +779,7 @@ impl Game {
     // --------------------------------------------------------------- update
 
     pub fn update(&mut self, dt: f32, input: &InputState, meta: &MetaProgress) {
+        self.events.clear();
         match self.state.clone() {
             State::GameOver | State::Victory => {
                 if input.restart {
@@ -757,6 +798,7 @@ impl Game {
                 if input.reroll && self.rerolls > 0 {
                     self.rerolls -= 1;
                     self.state = State::LevelUp(self.roll_choices(meta));
+                    self.events.push(GameEvent::Reroll);
                     return;
                 }
                 if input.skip {
@@ -801,6 +843,7 @@ impl Game {
 
         self.update_weapons(dt, input, meta);
         self.update_bullets(dt, meta);
+        self.update_enemy_bullets(dt);
         self.update_pickups(dt, meta);
         self.update_director(dt);
         self.contact_damage(dt);
@@ -808,6 +851,7 @@ impl Game {
         if self.player.hp <= 0.0 {
             self.player.hp = 0.0;
             self.state = State::GameOver;
+            self.events.push(GameEvent::Defeat);
             self.camera.shake.add(0.9);
             self.particles.spawn_burst(
                 self.player.pos,
@@ -890,8 +934,9 @@ impl Game {
         }
 
         // Advance boss timers separately to keep the borrow simple.
-        let mut boss_updates: Vec<(Entity, f32, f32, f32, Vec2)> = Vec::new();
+        let mut boss_updates: Vec<(Entity, f32, f32, f32, f32, Vec2)> = Vec::new();
         let mut spawned: Vec<Enemy> = Vec::new();
+        let mut volleys: Vec<EnemyBullet> = Vec::new();
         for (entity, enemy) in self.enemies.iter() {
             if !enemy.kind.is_boss() {
                 continue;
@@ -899,6 +944,7 @@ impl Game {
             let mut charge_cooldown = enemy.charge_cooldown - dt;
             let mut charge_time = (enemy.charge_time - dt).max(0.0);
             let mut summon_timer = enemy.summon_timer - dt;
+            let mut volley_timer = enemy.volley_timer - dt;
             let mut new_charge_dir = enemy.charge_dir;
             if charge_cooldown <= 0.0 && charge_time <= 0.0 {
                 new_charge_dir = (player_pos - enemy.pos).normalized();
@@ -922,20 +968,54 @@ impl Game {
                     spawned.push(Enemy::new(EnemyKind::Runner, pos, 1.2, 1.0, 1.0));
                 }
             }
+            // Залп: кольцо снарядов + один прицельный в игрока.
+            if volley_timer <= 0.0 {
+                volley_timer = if enemy.enraged { 2.4 } else { 3.8 };
+                let count = if enemy.enraged { 14 } else { 10 };
+                let damage = 10.0 * self.difficulty.damage_mult() * (1.0 + self.wave as f32 * 0.01);
+                let speed = if enemy.enraged { 250.0 } else { 215.0 };
+                for index in 0..count {
+                    let angle = index as f32 * std::f32::consts::TAU / count as f32;
+                    volleys.push(EnemyBullet {
+                        pos: enemy.pos,
+                        vel: Vec2::from_angle(angle) * speed,
+                        damage,
+                        radius: 7.0,
+                        life: 4.0,
+                    });
+                }
+                let aimed = (player_pos - enemy.pos).normalized() * (speed + 40.0);
+                volleys.push(EnemyBullet {
+                    pos: enemy.pos,
+                    vel: aimed,
+                    damage: damage * 1.2,
+                    radius: 8.0,
+                    life: 4.0,
+                });
+            }
             boss_updates.push((
                 entity,
                 charge_cooldown,
                 charge_time,
                 summon_timer,
+                volley_timer,
                 new_charge_dir,
             ));
         }
-        for (entity, charge_cooldown, charge_time, summon_timer, charge_dir) in boss_updates {
+        for (entity, charge_cooldown, charge_time, summon_timer, volley_timer, charge_dir) in
+            boss_updates
+        {
             if let Some(boss) = self.enemies.get_mut(entity) {
                 boss.charge_cooldown = charge_cooldown;
                 boss.charge_time = charge_time;
                 boss.summon_timer = summon_timer;
+                boss.volley_timer = volley_timer;
                 boss.charge_dir = charge_dir;
+            }
+        }
+        for bullet in volleys {
+            if self.enemy_bullets.len() < 200 {
+                self.enemy_bullets.push(bullet);
             }
         }
         for enemy in spawned {
@@ -1149,6 +1229,9 @@ impl Game {
         }
 
         self.apply_hits(hits, meta);
+        if !new_bullets.is_empty() {
+            self.events.push(GameEvent::Shoot);
+        }
         for bullet in new_bullets {
             if self.bullets.len() < 600 {
                 self.bullets.push(bullet);
@@ -1222,6 +1305,54 @@ impl Game {
         self.apply_hits(hits, meta);
     }
 
+    /// Полёт вражеских снарядов и урон игроку.
+    fn update_enemy_bullets(&mut self, dt: f32) {
+        for bullet in &mut self.enemy_bullets {
+            bullet.life -= dt;
+            bullet.pos += bullet.vel * dt;
+        }
+
+        let arena = arena_rect();
+        let player_pos = self.player.pos;
+        let invuln = self.player.invuln;
+        let armor = self.stats.armor;
+        let mut damage_taken = 0.0f32;
+        self.enemy_bullets.retain(|bullet| {
+            if bullet.life <= 0.0
+                || bullet.pos.x < arena.min.x - 200.0
+                || bullet.pos.x > arena.max.x + 200.0
+                || bullet.pos.y < arena.min.y - 200.0
+                || bullet.pos.y > arena.max.y + 200.0
+            {
+                return false;
+            }
+            if invuln <= 0.0 && bullet.pos.dist(player_pos) < bullet.radius + PLAYER_RADIUS {
+                damage_taken = (bullet.damage - armor).max(1.0);
+                return false;
+            }
+            true
+        });
+
+        if damage_taken > 0.0 {
+            self.player.hp -= damage_taken;
+            self.player.invuln = 0.45;
+            self.events.push(GameEvent::Hurt);
+            self.camera.shake.add(0.45);
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -24.0),
+                format!("-{:.0}", damage_taken),
+                Rgba::rgb(248, 113, 113),
+                0.8,
+                35.0,
+            );
+            self.particles.spawn_burst(
+                self.player.pos,
+                Burst::new(6, 140.0, 2.0, 0.3, &[Rgba::rgb(239, 68, 68)]),
+                &mut self.rng,
+            );
+        }
+    }
+
     // --------------------------------------------------------------- damage
 
     fn apply_hits(&mut self, hits: Vec<Hit>, meta: &MetaProgress) {
@@ -1247,6 +1378,7 @@ impl Game {
                 enemy.enraged = true;
                 enraged.push(enemy.pos);
             }
+            self.events.push(GameEvent::Hit);
             self.float_texts.spawn(
                 impact + Vec2::new(0.0, -12.0),
                 format!("{:.0}", damage),
@@ -1269,6 +1401,7 @@ impl Game {
             let _ = meta;
         }
         for position in enraged {
+            self.events.push(GameEvent::BossEnrage);
             self.camera.shake.add(0.7);
             self.float_texts.spawn(
                 position + Vec2::new(0.0, -60.0),
@@ -1291,6 +1424,7 @@ impl Game {
     fn kill_enemy(&mut self, entity: Entity, pos: Vec2, kind: EnemyKind) {
         self.enemies.remove(entity);
         self.kills += 1;
+        self.events.push(GameEvent::Kill);
         self.pickups.push(Pickup {
             pos,
             kind: PickupKind::Gem { value: kind.xp() },
@@ -1321,6 +1455,7 @@ impl Game {
                 self.camera.shake.add(0.8);
                 if self.final_boss {
                     self.state = State::Victory;
+                    self.events.push(GameEvent::Victory);
                     self.earned_gold += self.gold_gain(150.0);
                 } else {
                     self.pickups.push(Pickup {
@@ -1367,6 +1502,7 @@ impl Game {
         }
         self.player.hp -= damage;
         self.player.invuln = 0.45;
+        self.events.push(GameEvent::Hurt);
         self.camera.shake.add(0.5);
         self.float_texts.spawn(
             self.player.pos + Vec2::new(0.0, -24.0),
@@ -1410,9 +1546,13 @@ impl Game {
             if distance < PLAYER_RADIUS + 12.0 {
                 self.pickups[index].collected = true;
                 match kind {
-                    PickupKind::Gem { value } => gained_xp += value * self.stats.growth,
+                    PickupKind::Gem { value } => {
+                        gained_xp += value * self.stats.growth;
+                        self.events.push(GameEvent::Pickup);
+                    }
                     PickupKind::Coin { gold } => {
-                        gained_gold += (gold as f32 * gold_mult).round() as u64
+                        gained_gold += (gold as f32 * gold_mult).round() as u64;
+                        self.events.push(GameEvent::Coin);
                     }
                     other => effects.push(other),
                 }
@@ -1490,6 +1630,8 @@ impl Game {
                         shake: false,
                     });
                 }
+                self.enemy_bullets.clear();
+                self.events.push(GameEvent::Bomb);
                 self.camera.shake.add(0.7);
                 self.apply_hits(hits, meta);
                 self.float_texts.spawn(
@@ -1501,6 +1643,7 @@ impl Game {
                 );
             }
             PickupKind::Chest => {
+                self.events.push(GameEvent::Chest);
                 self.open_chest(meta);
             }
             PickupKind::Gem { .. } | PickupKind::Coin { .. } => {}
@@ -1581,6 +1724,7 @@ impl Game {
             self.level += 1;
         }
         let choices = self.roll_choices(meta);
+        self.events.push(GameEvent::LevelUp);
         self.state = State::LevelUp(choices);
     }
 
@@ -1635,6 +1779,7 @@ impl Game {
                     weapon.evolved = true;
                     weapon.level = WeaponKind::MAX_LEVEL;
                 }
+                self.events.push(GameEvent::Evolve);
                 self.float_texts.spawn(
                     self.player.pos + Vec2::new(0.0, -36.0),
                     format!("{}!", kind.evolved_name()),
@@ -1653,9 +1798,11 @@ impl Game {
 
     fn update_director(&mut self, dt: f32) {
         self.wave_timer -= dt;
-        if self.wave_timer <= 0.0 && self.wave < WAVES_TO_WIN {
+        let can_advance = self.wave < WAVES_TO_WIN || self.endless;
+        if self.wave_timer <= 0.0 && can_advance {
             self.wave += 1;
             self.wave_timer = WAVE_INTERVAL;
+            self.events.push(GameEvent::Wave);
             self.spawn_wave();
             if self.wave.is_multiple_of(BOSS_EVERY_N_WAVES) {
                 self.spawn_boss();
@@ -1732,7 +1879,8 @@ impl Game {
         );
         let entity = self.enemies.insert(boss);
         self.boss = Some(entity);
-        if self.wave >= WAVES_TO_WIN {
+        self.events.push(GameEvent::BossSpawn);
+        if self.wave == WAVES_TO_WIN {
             self.final_boss = true;
         }
         self.camera.shake.add(0.6);
@@ -1776,6 +1924,31 @@ impl Game {
 
     pub fn gold_earned(&self) -> u64 {
         self.earned_gold
+    }
+
+    /// Есть ли хотя бы одно эволюционировавшее оружие (для достижений).
+    pub fn has_evolved_weapon(&self) -> bool {
+        self.weapons.iter().any(|weapon| weapon.evolved)
+    }
+
+    /// После победы можно продолжить бесконечно: волны идут дальше, боссы
+    /// возвращаются каждые три волны.
+    pub fn continue_endless(&mut self) {
+        if self.state != State::Victory {
+            return;
+        }
+        self.endless = true;
+        self.final_boss = false;
+        self.state = State::Playing;
+        self.wave_timer = WAVE_INTERVAL;
+        self.camera.shake.add(0.5);
+        self.float_texts.spawn(
+            self.player.pos + Vec2::new(0.0, -48.0),
+            "БЕСКОНЕЧНЫЙ РЕЖИМ",
+            COLOR_CRIT,
+            2.0,
+            10.0,
+        );
     }
 
     /// Gold from one source, including greed and the difficulty bonus.
@@ -2247,5 +2420,94 @@ mod tests {
             game.add_passive(PassiveKind::Haste);
         }
         assert!(game.evolution_ready(WeaponKind::Knife));
+    }
+
+    #[test]
+    fn boss_fires_volleys_of_enemy_bullets() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 40);
+        game.enemies.clear();
+        let boss = game.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(200.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.boss = Some(boss);
+        game.enemies.get_mut(boss).unwrap().volley_timer = 0.0;
+        game.rebuild_spatial();
+        game.move_enemies(1.0 / 60.0);
+        assert!(
+            game.enemy_bullets.len() >= 10,
+            "залп босса: {}",
+            game.enemy_bullets.len()
+        );
+    }
+
+    #[test]
+    fn enemy_bullets_damage_the_player() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 41);
+        game.enemies.clear();
+        game.player.invuln = 0.0;
+        let hp_before = game.player.hp;
+        game.enemy_bullets.push(EnemyBullet {
+            pos: game.player.pos,
+            vel: Vec2::ZERO,
+            damage: 12.0,
+            radius: 7.0,
+            life: 1.0,
+        });
+        game.update_enemy_bullets(1.0 / 60.0);
+        assert!(game.player.hp < hp_before);
+        assert!(game.enemy_bullets.is_empty());
+        assert!(game.events.contains(&GameEvent::Hurt));
+    }
+
+    #[test]
+    fn bomb_clears_enemy_bullets() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 42);
+        game.enemies.clear();
+        game.enemy_bullets.push(EnemyBullet {
+            pos: Vec2::new(200.0, 0.0),
+            vel: Vec2::ZERO,
+            damage: 10.0,
+            radius: 7.0,
+            life: 2.0,
+        });
+        game.apply_pickup_effect(PickupKind::Bomb, &MetaProgress::default());
+        assert!(game.enemy_bullets.is_empty());
+        assert!(game.events.contains(&GameEvent::Bomb));
+    }
+
+    #[test]
+    fn endless_mode_keeps_spawning_after_victory() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 43);
+        game.enemies.clear();
+        game.wave = WAVES_TO_WIN;
+        game.state = State::Victory;
+        game.continue_endless();
+        assert_eq!(game.state, State::Playing);
+        assert!(game.endless);
+        game.wave_timer = 0.001;
+        game.update(1.0 / 60.0, &idle_input(), &MetaProgress::default());
+        assert!(game.wave > WAVES_TO_WIN);
+        assert!(game.events.contains(&GameEvent::Wave));
+    }
+
+    #[test]
+    fn kills_emit_events_for_sound() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 44);
+        game.enemies.clear();
+        game.events.clear();
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            Vec2::new(50.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        let position = game.enemies.get(entity).unwrap().pos;
+        game.kill_enemy(entity, position, EnemyKind::Chaser);
+        assert!(game.events.contains(&GameEvent::Kill));
     }
 }

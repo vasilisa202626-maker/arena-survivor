@@ -5,6 +5,7 @@
 //! lives in the binary (`main.rs`) so the whole simulation can be tested
 //! headlessly.
 
+pub mod audio;
 pub mod camera;
 pub mod characters;
 pub mod ecs;
