@@ -4,9 +4,10 @@
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
 use arena::bot::Bot;
+use arena::biomes;
 use arena::characters::CharacterKind;
 use arena::game::{
-    Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
+    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
     WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::math::{Rgba, Vec2};
@@ -22,7 +23,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 4.0".to_owned(),
+        window_title: "Arena Survivor 4.1".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -1067,7 +1068,8 @@ fn draw_toasts(toasts: &[(String, f32)], screen: mq::Vec2) {
 }
 
 fn draw_arena(game: &Game, screen: Vec2) {
-    let grid_color = mq::Color::new(0.10, 0.13, 0.18, 1.0);
+    let biome = biomes::for_wave(game.wave);
+    let grid_color = color_alpha(biome.grid, 0.92);
     let step = 100.0;
     let mut x = -ARENA_HALF.x;
     while x <= ARENA_HALF.x {
@@ -1095,7 +1097,7 @@ fn draw_arena(game: &Game, screen: Vec2) {
         size.x,
         size.y,
         3.0,
-        mq::Color::new(0.25, 0.35, 0.45, 1.0),
+        color(biome.border),
     );
 }
 
@@ -1406,13 +1408,20 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             }
         }
         if enemy.kind == EnemyKind::Elite {
-            mq::draw_circle_lines(
-                pos.x,
-                pos.y,
-                radius * 1.5,
-                2.5,
-                mq::Color::new(1.0, 0.65, 0.2, 0.7),
-            );
+            let affix_color = match enemy.affix {
+                Some(EliteAffix::Swift) => mq::Color::new(0.30, 0.85, 1.0, 0.9),
+                Some(EliteAffix::Bulwark) => mq::Color::new(0.75, 0.78, 0.88, 0.95),
+                Some(EliteAffix::Ravager) => mq::Color::new(1.0, 0.28, 0.22, 0.95),
+                None => mq::Color::new(1.0, 0.65, 0.2, 0.7),
+            };
+            mq::draw_circle_lines(pos.x, pos.y, radius * 1.5, 2.5, affix_color);
+            let pip = match enemy.affix {
+                Some(EliteAffix::Swift) => 3,
+                Some(EliteAffix::Bulwark) => 4,
+                Some(EliteAffix::Ravager) => 5,
+                None => 2,
+            };
+            mq::draw_poly(pos.x, pos.y - radius - 5.0, pip, 4.0 * scale, 0.0, affix_color);
         }
         mq::draw_circle(
             pos.x,
@@ -1527,6 +1536,20 @@ fn draw_float_texts(game: &Game, screen: Vec2) {
 fn draw_hud(game: &Game, screen: mq::Vec2) {
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
+
+    let biome = biomes::for_wave(game.wave);
+    mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    let contract = &game.contract;
+    let contract_line = if contract.completed {
+        format!("КОНТРАКТ: {} | ВЫПОЛНЕНО | +{} зол.", contract.title(), contract.reward)
+    } else {
+        format!("КОНТРАКТ: {} | {} | {}", contract.title(), contract.progress_text(), contract.description())
+    };
+    mq::draw_text(&contract_line, 22.0, 104.0, 13.0, if contract.completed {
+        mq::Color::new(0.98, 0.82, 0.38, 1.0)
+    } else {
+        mq::Color::new(0.65, 0.73, 0.84, 1.0)
+    });
 
     // Здоровье.
     let hp_width = 250.0;
@@ -1684,6 +1707,24 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.70, 0.78, 0.88, 1.0),
         );
         px += chip_width + 7.0;
+    }
+
+    let synergies = game.active_synergies();
+    if !synergies.is_empty() {
+        let names = synergies.iter().take(3).map(|item| item.name()).collect::<Vec<_>>().join(" / ");
+        let extra = synergies.len().saturating_sub(3);
+        let label = if extra > 0 { format!("СИНЕРГИИ: {} +{}", names, extra) } else { format!("СИНЕРГИИ: {}", names) };
+        mq::draw_text(&label, 22.0, screen.y - 112.0, 14.0, mq::Color::new(0.98, 0.82, 0.38, 1.0));
+    }
+    let momentum = &game.momentum;
+    if let Some(label) = momentum.label() {
+        mq::draw_text(
+            &format!("{} | серия {} | бонус урона +{:.0}% | {:.0}с", label, momentum.streak, (momentum.damage_multiplier() - 1.0) * 100.0, momentum.overdrive),
+            22.0,
+            screen.y - 132.0,
+            14.0,
+            mq::Color::new(1.0, 0.58, 0.30, 1.0),
+        );
     }
 
     // Полоса опыта.

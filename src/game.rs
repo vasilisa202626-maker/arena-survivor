@@ -7,6 +7,8 @@
 //! repeatable stages with a final boss.
 
 use crate::camera::Camera;
+use crate::contracts::RunContract;
+use crate::momentum::KillMomentum;
 use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
@@ -505,10 +507,24 @@ impl EnemyKind {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EliteAffix {
+    Swift,
+    Bulwark,
+    Ravager,
+}
+
+impl EliteAffix {
+    pub fn name(self) -> &'static str {
+        match self { Self::Swift => "Стремительный", Self::Bulwark => "Бронированный", Self::Ravager => "Разрушитель" }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Enemy {
     pub pos: Vec2,
     pub kind: EnemyKind,
+    pub affix: Option<EliteAffix>,
     pub hp: f32,
     pub max_hp: f32,
     pub speed: f32,
@@ -540,6 +556,7 @@ impl Enemy {
         Enemy {
             pos,
             kind,
+            affix: None,
             hp: max_hp,
             max_hp,
             speed: kind.speed() * speed_scale,
@@ -712,6 +729,12 @@ pub struct Game {
     pub xp_collected: f64,
     /// Вспышка экрана при важных событиях.
     pub flash: f32,
+    /// Kill-chain state is run-local and deliberately excluded from meta saves.
+    pub momentum: KillMomentum,
+    /// Optional run objective; never persisted to the meta save.
+    pub contract: RunContract,
+    pub elite_kills: u32,
+    pub boss_kills: u32,
 }
 
 impl Game {
@@ -776,6 +799,10 @@ impl Game {
             gold_collected: 0,
             xp_collected: 0.0,
             flash: 0.0,
+            momentum: KillMomentum::default(),
+            contract: RunContract::for_seed(seed),
+            elite_kills: 0,
+            boss_kills: 0,
         };
         game.wave = 1;
         game.spawn_wave();
@@ -813,6 +840,7 @@ impl Game {
         for passive in &self.passives {
             passive.kind.apply(passive.level, &mut stats);
         }
+        crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         let hp_bonus = stats.max_hp - self.stats.max_hp;
         if hp_bonus > 0.0 {
             self.player.hp += hp_bonus;
@@ -882,6 +910,7 @@ impl Game {
         }
 
         self.elapsed += dt;
+        self.momentum.update(dt);
         self.particles.update(dt);
         self.float_texts.update(dt);
         self.camera.shake.update(dt);
@@ -908,6 +937,24 @@ impl Game {
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
         self.update_director(dt);
+        if self.contract.update(
+            self.kills,
+            self.elite_kills,
+            self.boss_kills,
+            self.xp_collected,
+            self.elapsed,
+            self.has_evolved_weapon(),
+        ) {
+            self.earned_gold += self.contract.reward;
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -58.0),
+                format!("КОНТРАКТ ВЫПОЛНЕН! +{} золота", self.contract.reward),
+                COLOR_CRIT,
+                2.0,
+                16.0,
+            );
+            self.camera.shake.add(0.25);
+        }
         self.contact_damage(dt);
 
         if self.player.hp <= 0.0 {
@@ -953,6 +1000,7 @@ impl Game {
             let to_player = player_pos - enemy.pos;
             let dir = to_player.normalized();
             let mut speed = enemy.speed;
+            if enemy.affix == Some(EliteAffix::Swift) { speed *= 1.30; }
             if enemy.kind.is_boss() && enemy.enraged {
                 speed *= 1.35;
             }
@@ -1134,8 +1182,8 @@ impl Game {
             let kind = self.weapons[weapon_index].kind;
             let evolved = self.weapons[weapon_index].evolved;
             let level = self.weapons[weapon_index].level;
-            let damage = self.weapons[weapon_index].damage() * self.stats.might;
-            let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown).max(0.05);
+            let damage = self.weapons[weapon_index].damage() * self.stats.might * self.momentum.damage_multiplier();
+            let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown * self.momentum.cooldown_multiplier()).max(0.05);
             self.weapons[weapon_index].timer -= dt;
             if self.weapons[weapon_index].timer > 0.0 {
                 continue;
@@ -1337,7 +1385,7 @@ impl Game {
                 .weapon(WeaponKind::Orbit)
                 .map(|weapon| weapon.damage())
                 .unwrap_or(8.0)
-                * self.stats.might;
+                * self.stats.might * self.momentum.damage_multiplier();
             let radius = 70.0 * self.stats.area;
             let count = orbit_count(level, evolved);
             for index in 0..count {
@@ -1508,12 +1556,13 @@ impl Game {
             let Some(enemy) = self.enemies.get_mut(hit.entity) else {
                 continue;
             };
-            enemy.hp -= hit.damage;
-            self.damage_dealt += hit.damage as f64;
+            let actual_damage = if enemy.affix == Some(EliteAffix::Bulwark) { hit.damage * 0.78 } else { hit.damage };
+            enemy.hp -= actual_damage;
+            self.damage_dealt += actual_damage as f64;
             enemy.hit_flash = 0.1;
             let impact = hit.pos;
             let kind = enemy.kind;
-            let damage = hit.damage;
+            let damage = actual_damage;
             let crit = hit.crit;
             if enemy.kind.is_boss() && !enemy.enraged && enemy.hp <= enemy.max_hp * 0.5 {
                 enemy.enraged = true;
@@ -1566,7 +1615,20 @@ impl Game {
     fn kill_enemy(&mut self, entity: Entity, pos: Vec2, kind: EnemyKind) {
         self.enemies.remove(entity);
         self.kills += 1;
+        if kind == EnemyKind::Elite { self.elite_kills += 1; }
+        if kind == EnemyKind::Boss { self.boss_kills += 1; }
         self.events.push(GameEvent::Kill);
+        if self.momentum.on_kill() {
+            let label = self.momentum.label().unwrap_or("РАЗГОН");
+            self.float_texts.spawn(
+                pos + Vec2::new(0.0, -48.0),
+                format!("{}!", label),
+                COLOR_CRIT,
+                1.1,
+                24.0,
+            );
+            self.camera.shake.add(0.12);
+        }
         self.pickups.push(Pickup {
             pos,
             kind: PickupKind::Gem { value: kind.xp() },
@@ -1844,11 +1906,14 @@ impl Game {
                         pulled.push(pickup.kind);
                     }
                 }
+                let mut magnet_xp = 0.0;
                 for gem in pulled {
                     if let PickupKind::Gem { value } = gem {
-                        self.xp += value * self.stats.growth;
+                        magnet_xp += value * self.stats.growth;
                     }
                 }
+                self.xp += magnet_xp;
+                self.xp_collected += magnet_xp as f64;
                 self.pickups
                     .retain(|pickup| !matches!(pickup.kind, PickupKind::Gem { .. }));
                 self.float_texts.spawn(
@@ -2072,15 +2137,19 @@ impl Game {
         }
         let wave = self.wave.max(1);
         let count = (4 + wave * 2).min(32) as usize;
-        let hp_scale = wave_hp_scale(wave, self.difficulty);
-        let speed_scale =
-            (1.0 + (wave.saturating_sub(1)) as f32 * 0.02) * self.difficulty.speed_mult();
-        let damage_scale = wave_damage_scale(wave, self.difficulty);
+        let biome = crate::biomes::for_wave(wave);
+        let (biome_hp, biome_speed, biome_damage) = biome.enemy_scaling();
+        let (tank_chance, runner_chance) = biome.enemy_mix();
+        let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp;
+        let speed_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.02)
+            * self.difficulty.speed_mult() * biome_speed;
+        let damage_scale = wave_damage_scale(wave, self.difficulty) * biome_damage;
         for _ in 0..count {
             let pos = self.spawn_position();
-            let kind = if wave >= 4 && self.rng.chance(0.15) {
+            let roll = self.rng.next_f32();
+            let kind = if wave >= 4 && roll < tank_chance {
                 EnemyKind::Tank
-            } else if wave >= 2 && self.rng.chance(0.3) {
+            } else if wave >= 2 && roll < tank_chance + runner_chance {
                 EnemyKind::Runner
             } else {
                 EnemyKind::Chaser
@@ -2093,17 +2162,28 @@ impl Game {
     fn spawn_elite(&mut self) {
         let pos = self.spawn_position();
         let wave_scale = (1.0 + self.wave as f32 * 0.2) * self.difficulty.hp_mult();
-        let elite = Enemy::new(
+        let mut elite = Enemy::new(
             EnemyKind::Elite,
             pos,
             wave_scale,
             self.difficulty.speed_mult(),
             (1.0 + self.wave as f32 * 0.04) * self.difficulty.damage_mult(),
         );
+        let affix = match self.rng.next_u64() % 3 {
+            0 => EliteAffix::Swift,
+            1 => EliteAffix::Bulwark,
+            _ => EliteAffix::Ravager,
+        };
+        elite.affix = Some(affix);
+        match affix {
+            EliteAffix::Swift => elite.speed *= 1.30,
+            EliteAffix::Bulwark => { elite.hp *= 1.35; elite.max_hp *= 1.35; },
+            EliteAffix::Ravager => elite.damage *= 1.25,
+        }
         self.enemies.insert(elite);
         self.float_texts.spawn(
             pos + Vec2::new(0.0, -40.0),
-            "ЭЛИТА",
+            format!("ЭЛИТА: {}", affix.name()),
             Rgba::rgb(249, 115, 22),
             1.6,
             12.0,
@@ -2138,6 +2218,10 @@ impl Game {
     }
 
     // ------------------------------------------------------------- helpers
+
+    pub fn active_synergies(&self) -> Vec<crate::synergy::BuildSynergy> {
+        crate::synergy::active(&self.weapons, &self.passives)
+    }
 
     pub fn hp_fraction(&self) -> f32 {
         if self.player.max_hp <= 0.0 {
