@@ -155,17 +155,46 @@ impl Bot {
                 40.0 + tier as f32 * 8.0
             }
             Choice::Weapon(kind) => match game.weapon(kind) {
-                Some(weapon) => 100.0 + weapon.level as f32,
-                None => 80.0 - 5.0 * game.weapons.len().min(MAX_WEAPONS) as f32,
+                Some(weapon) => 88.0 + weapon.level as f32 * 1.5,
+                None => {
+                    let owned = game.weapons.len().min(MAX_WEAPONS);
+                    if owned < 3 {
+                        96.0 - owned as f32 * 3.0
+                    } else {
+                        66.0 - (owned - 3) as f32 * 5.0
+                    }
+                }
             },
             Choice::Passive(kind) => {
-                let mut score = 10.0 * self.policy.weight(kind);
+                let mut score = 12.0 * self.policy.weight(kind);
+                let health = game.hp_fraction();
+                // Бот раньше переоценивал урон и недобирал защиту. Вес лечения,
+                // брони и скорости теперь адаптируется к состоянию забега.
+                score += match kind {
+                    PassiveKind::Armor => (1.0 - health).max(0.0) * 22.0,
+                    PassiveKind::Regen => (1.0 - health).max(0.0) * 25.0,
+                    PassiveKind::Haste => {
+                        if game.wave >= 5 {
+                            5.0
+                        } else {
+                            0.0
+                        }
+                    }
+                    PassiveKind::Might | PassiveKind::Cooldown => {
+                        if health > 0.55 {
+                            7.0
+                        } else {
+                            2.0
+                        }
+                    }
+                    _ => 0.0,
+                };
                 if self.policy.prefer_evolutions {
                     if self.completes_evolution(game, kind) {
                         // Оружие уже на максимуме и ждёт эту пассивку.
                         score += 150.0;
                     } else if self.pairs_with_owned_weapon(game, kind) {
-                        score += 5.0;
+                        score += 7.0;
                     }
                 }
                 score
@@ -635,5 +664,24 @@ mod tests {
         let b = Bot::new().decide(&game, &mut Rng::new(99));
         assert_eq!(a.move_dir, b.move_dir);
         assert_eq!(a.aim, b.aim);
+    }
+
+    #[test]
+    fn bot_adapts_passive_choices_to_low_health() {
+        let mut game = quiet_game(44);
+        game.player.hp = game.player.max_hp * 0.25;
+        let bot = Bot::new();
+        let armor = bot.score_choice(&game, Choice::Passive(PassiveKind::Armor));
+        let might = bot.score_choice(&game, Choice::Passive(PassiveKind::Might));
+        assert!(armor > might);
+    }
+
+    #[test]
+    fn bot_builds_a_broader_arsenal_before_overstacking_one_weapon() {
+        let game = quiet_game(45);
+        let bot = Bot::new();
+        let new_weapon = bot.score_choice(&game, Choice::Weapon(WeaponKind::Knife));
+        let passive = bot.score_choice(&game, Choice::Passive(PassiveKind::Might));
+        assert!(new_weapon > passive);
     }
 }

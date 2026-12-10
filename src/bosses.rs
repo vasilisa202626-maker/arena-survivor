@@ -8,6 +8,8 @@ pub enum BossArchetype {
     Stormcaller,
     Devourer,
     Harbinger,
+    EclipseMonarch,
+    AbyssalTwin,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,9 +56,58 @@ const DEVOURER: &[BossAttack] = &[
     BossAttack::Minefield,
     BossAttack::GroundRupture,
 ];
+const WARDEN_FINAL: &[BossAttack] = &[
+    BossAttack::Charge,
+    BossAttack::GroundRupture,
+    BossAttack::Minefield,
+];
+const RAVAGER_FINAL: &[BossAttack] = &[
+    BossAttack::Charge,
+    BossAttack::Volley,
+    BossAttack::GroundRupture,
+];
+const ARTILLERIST_FINAL: &[BossAttack] = &[
+    BossAttack::Volley,
+    BossAttack::BeamSweep,
+    BossAttack::Minefield,
+];
+const BROODMOTHER_FINAL: &[BossAttack] = &[
+    BossAttack::Summon,
+    BossAttack::Minefield,
+    BossAttack::BeamSweep,
+];
+const HARBINGER_FINAL: &[BossAttack] = &[
+    BossAttack::BeamSweep,
+    BossAttack::GroundRupture,
+    BossAttack::Summon,
+    BossAttack::Minefield,
+];
+const STORMCALLER_FINAL: &[BossAttack] = &[
+    BossAttack::BeamSweep,
+    BossAttack::Volley,
+    BossAttack::GroundRupture,
+];
+const DEVOURER_FINAL: &[BossAttack] = &[
+    BossAttack::Summon,
+    BossAttack::Minefield,
+    BossAttack::GroundRupture,
+    BossAttack::BeamSweep,
+];
+const ECLIPSE_FINAL: &[BossAttack] = &[
+    BossAttack::BeamSweep,
+    BossAttack::Charge,
+    BossAttack::Minefield,
+    BossAttack::Summon,
+];
+const ABYSSAL_FINAL: &[BossAttack] = &[
+    BossAttack::GroundRupture,
+    BossAttack::Volley,
+    BossAttack::Summon,
+    BossAttack::BeamSweep,
+];
 
 impl BossArchetype {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 9] = [
         Self::Warden,
         Self::Ravager,
         Self::Artillerist,
@@ -64,6 +115,8 @@ impl BossArchetype {
         Self::Stormcaller,
         Self::Devourer,
         Self::Harbinger,
+        Self::EclipseMonarch,
+        Self::AbyssalTwin,
     ];
 
     pub fn profile(self) -> BossProfile {
@@ -138,6 +191,26 @@ impl BossArchetype {
                 phase_two_at: 0.72,
                 phase_three_at: 0.38,
             },
+            Self::EclipseMonarch => BossProfile {
+                archetype: self,
+                name: "Монарх затмения",
+                title: "Тайный владыка архива",
+                hp: 1.82,
+                speed: 1.12,
+                damage: 1.38,
+                phase_two_at: 0.72,
+                phase_three_at: 0.34,
+            },
+            Self::AbyssalTwin => BossProfile {
+                archetype: self,
+                name: "Близнецы бездны",
+                title: "Тайная стража цитадели",
+                hp: 2.05,
+                speed: 0.96,
+                damage: 1.48,
+                phase_two_at: 0.68,
+                phase_three_at: 0.32,
+            },
         }
     }
 
@@ -148,6 +221,8 @@ impl BossArchetype {
             9 => Self::Stormcaller,
             12 => Self::Devourer,
             15 => Self::Harbinger,
+            24 => Self::EclipseMonarch,
+            30 => Self::AbyssalTwin,
             wave if wave >= 18 => {
                 let roster = [
                     Self::Artillerist,
@@ -162,19 +237,42 @@ impl BossArchetype {
     }
 
     pub fn phase_plan(self, phase: u8) -> PhasePlan {
-        let attacks = match self {
-            Self::Warden => WARDEN,
-            Self::Ravager => RAVAGER,
-            Self::Artillerist => ARTILLERIST,
-            Self::Broodmother => BROODMOTHER,
-            Self::Stormcaller => STORMCALLER,
-            Self::Devourer => DEVOURER,
-            Self::Harbinger => HARBINGER,
+        let phase = phase.clamp(1, 3);
+        let attacks = if phase == 3 {
+            match self {
+                Self::Warden => WARDEN_FINAL,
+                Self::Ravager => RAVAGER_FINAL,
+                Self::Artillerist => ARTILLERIST_FINAL,
+                Self::Broodmother => BROODMOTHER_FINAL,
+                Self::Stormcaller => STORMCALLER_FINAL,
+                Self::Devourer => DEVOURER_FINAL,
+                Self::Harbinger => HARBINGER_FINAL,
+                Self::EclipseMonarch => ECLIPSE_FINAL,
+                Self::AbyssalTwin => ABYSSAL_FINAL,
+            }
+        } else {
+            match self {
+                Self::Warden => WARDEN,
+                Self::Ravager => RAVAGER,
+                Self::Artillerist => ARTILLERIST,
+                Self::Broodmother => BROODMOTHER,
+                Self::Stormcaller => STORMCALLER,
+                Self::Devourer => DEVOURER,
+                Self::Harbinger => HARBINGER,
+                Self::EclipseMonarch => HARBINGER,
+                Self::AbyssalTwin => DEVOURER,
+            }
         };
         PhasePlan {
-            phase: phase.clamp(1, 3),
+            phase,
             attacks,
-            warning_seconds: if phase >= 3 { 1000 } else { 1200 },
+            warning_seconds: if phase >= 3 {
+                850
+            } else if phase == 2 {
+                1050
+            } else {
+                1200
+            },
         }
     }
 }
@@ -183,10 +281,19 @@ impl BossArchetype {
 mod tests {
     use super::*;
     #[test]
-    fn boss_roster_has_seven_distinct_profiles() {
+    fn boss_roster_has_nine_distinct_profiles() {
         for (i, boss) in BossArchetype::ALL.iter().enumerate() {
             assert!(!BossArchetype::ALL[i + 1..].contains(boss));
             assert!(!boss.profile().name.is_empty());
+        }
+    }
+    #[test]
+    fn final_phase_adds_a_distinct_attack_and_shortens_warnings() {
+        for boss in BossArchetype::ALL {
+            let phase_one = boss.phase_plan(1);
+            let phase_three = boss.phase_plan(3);
+            assert!(phase_three.attacks.len() > phase_one.attacks.len());
+            assert!(phase_three.warning_seconds < phase_one.warning_seconds);
         }
     }
     #[test]
@@ -196,6 +303,8 @@ mod tests {
         assert_eq!(BossArchetype::for_wave(12), BossArchetype::Devourer);
         assert_eq!(BossArchetype::for_wave(18), BossArchetype::Artillerist);
         assert_eq!(BossArchetype::for_wave(21), BossArchetype::Broodmother);
+        assert_eq!(BossArchetype::for_wave(24), BossArchetype::EclipseMonarch);
+        assert_eq!(BossArchetype::for_wave(30), BossArchetype::AbyssalTwin);
         assert_ne!(BossArchetype::for_wave(3), BossArchetype::for_wave(6));
     }
 }

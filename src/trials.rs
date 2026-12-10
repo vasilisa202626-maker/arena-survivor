@@ -1,0 +1,105 @@
+//! Short, biome-bound trials. Progress is run-local and deterministic.
+use crate::biomes::BiomeKind;
+use crate::game::EnemyKind;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RealmTrial {
+    pub name: &'static str,
+    pub description: &'static str,
+    pub progress: u32,
+    pub target: u32,
+    pub reward: u64,
+    pub completed: bool,
+}
+
+impl RealmTrial {
+    pub fn for_biome(biome: BiomeKind) -> Self {
+        let (name, description, target, reward) = match biome {
+            BiomeKind::AshenFoundry => ("Испытание кузни", "Наберите 24 очка охоты", 24, 65),
+            BiomeKind::VerdantRift => ("Зачистка разлома", "Наберите 28 очков охоты", 28, 75),
+            BiomeKind::FrozenSanctum => ("Стойкость святилища", "Наберите 22 очка охоты", 22, 70),
+            BiomeKind::VoidCore => ("Охота в пустоте", "Наберите 30 очков охоты", 30, 90),
+            BiomeKind::SunkenArchive => ("Архивный дозор", "Наберите 26 очков охоты", 26, 85),
+            BiomeKind::CrimsonCitadel => ("Кровавый поход", "Наберите 32 очка охоты", 32, 100),
+        };
+        Self {
+            name,
+            description,
+            progress: 0,
+            target,
+            reward,
+            completed: false,
+        }
+    }
+
+    /// Regular enemy = 1, elite = 3, boss = 6 trial points.
+    /// Returns true only once, on the frame the trial is completed.
+    pub fn register_kill(&mut self, kind: EnemyKind) -> bool {
+        if self.completed {
+            return false;
+        }
+        let points = match kind {
+            EnemyKind::Chaser | EnemyKind::Runner | EnemyKind::Tank => 1,
+            EnemyKind::Elite => 3,
+            EnemyKind::Boss => 6,
+        };
+        self.progress = self.progress.saturating_add(points).min(self.target);
+        if self.progress >= self.target {
+            self.completed = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn fraction(self) -> f32 {
+        self.progress as f32 / self.target.max(1) as f32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_realm_has_a_distinct_trial_and_reward() {
+        let trials: Vec<_> = [
+            BiomeKind::AshenFoundry,
+            BiomeKind::VerdantRift,
+            BiomeKind::FrozenSanctum,
+            BiomeKind::VoidCore,
+            BiomeKind::SunkenArchive,
+            BiomeKind::CrimsonCitadel,
+        ]
+        .into_iter()
+        .map(RealmTrial::for_biome)
+        .collect();
+        for (index, trial) in trials.iter().enumerate() {
+            assert!(!trial.name.is_empty() && !trial.description.is_empty());
+            assert!(trial.target >= 20 && trial.reward >= 60);
+            assert!(!trials[index + 1..]
+                .iter()
+                .any(|other| other.name == trial.name));
+        }
+    }
+
+    #[test]
+    fn elite_and_boss_kills_advance_trials_faster_and_reward_once() {
+        let mut trial = RealmTrial::for_biome(BiomeKind::AshenFoundry);
+        let target = trial.target;
+        assert!(target >= 20, "цель испытания задаётся профилем биома");
+        assert!(!trial.register_kill(EnemyKind::Elite));
+        assert_eq!(trial.progress, 3);
+        // Босс даёт 6 очков: добиваем цель, но награда должна сработать ровно раз.
+        let mut completions = 0;
+        for _ in 0..10 {
+            if trial.register_kill(EnemyKind::Boss) {
+                completions += 1;
+            }
+        }
+        assert!(trial.completed);
+        assert_eq!(completions, 1);
+        assert_eq!(trial.progress, target);
+        assert!(!trial.register_kill(EnemyKind::Boss));
+    }
+}

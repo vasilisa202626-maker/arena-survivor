@@ -26,7 +26,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.4: Legendary Convergence".to_owned(),
+        window_title: "Arena Survivor 5.10: World Dominion".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -765,7 +765,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
     );
 
     let card_width = 232.0;
-    let card_height = 142.0;
+    let card_height = 176.0;
     let gap = 14.0;
     let total = card_width * 3.0 + gap * 2.0;
     let start_x = (screen.x - total) / 2.0;
@@ -824,6 +824,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         );
         let mut stats = Stats::default();
         character.apply(&mut stats);
+        arena::hero_traits::HeroTrait::for_character(*character).apply(&mut stats);
         mq::draw_text(
             format!(
                 "HP {:.0} | броня {:.0} | мощь {:.0}%",
@@ -836,6 +837,21 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
             13.0,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
+        let signature = arena::hero_traits::HeroTrait::for_character(*character);
+        mq::draw_text(
+            signature.name,
+            x + 12.0,
+            y + 132.0,
+            13.0,
+            mq::Color::new(0.40, 0.88, 0.78, 1.0),
+        );
+        mq::draw_text(
+            signature.description,
+            x + 12.0,
+            y + 151.0,
+            11.0,
+            mq::Color::new(0.62, 0.70, 0.80, 1.0),
+        );
         if !unlocked {
             let requirement = match character {
                 CharacterKind::Arcanist => "открытие: волна 10",
@@ -846,7 +862,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
             mq::draw_text(
                 requirement,
                 x + 12.0,
-                y + 132.0,
+                y + 169.0,
                 12.0,
                 mq::Color::new(0.95, 0.68, 0.35, 1.0),
             );
@@ -1677,6 +1693,21 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
 
     let biome = biomes::for_wave(game.wave);
     mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
+    mq::draw_text(
+        format!("СОБЫТИЕ: {}", arena_event.name),
+        22.0,
+        122.0,
+        14.0,
+        color(biome.accent),
+    );
+    mq::draw_text(
+        arena_event.description,
+        22.0,
+        139.0,
+        12.0,
+        mq::Color::new(0.72, 0.78, 0.88, 1.0),
+    );
     let contract = &game.contract;
     let contract_line = if contract.completed {
         format!(
@@ -1695,7 +1726,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     mq::draw_text(
         &contract_line,
         22.0,
-        104.0,
+        158.0,
         13.0,
         if contract.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
@@ -1735,6 +1766,29 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             );
         }
     }
+
+    let trial = &game.realm_trial;
+    mq::draw_text(
+        format!(
+            "ИСПЫТАНИЕ: {} | {}/{}{}",
+            trial.name,
+            trial.progress,
+            trial.target,
+            if trial.completed {
+                " | ВЫПОЛНЕНО"
+            } else {
+                ""
+            }
+        ),
+        22.0,
+        220.0,
+        12.0,
+        if trial.completed {
+            mq::Color::new(0.98, 0.82, 0.38, 1.0)
+        } else {
+            mq::Color::new(0.72, 0.82, 0.94, 1.0)
+        },
+    );
 
     let fusions = game.active_fusions();
     if !fusions.is_empty() {

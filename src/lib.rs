@@ -5,6 +5,7 @@
 //! lives in the binary (`main.rs`) so the whole simulation can be tested
 //! headlessly.
 
+pub mod arena_events;
 pub mod audio;
 pub mod balance;
 pub mod biomes;
@@ -18,6 +19,7 @@ pub mod floating;
 pub mod fusion;
 pub mod game;
 pub mod gear;
+pub mod hero_traits;
 pub mod math;
 pub mod meta;
 pub mod momentum;
@@ -29,3 +31,4 @@ pub mod shop;
 pub mod spatial;
 pub mod synergy;
 pub mod time;
+pub mod trials;

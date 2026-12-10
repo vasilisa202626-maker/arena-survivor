@@ -17,9 +17,13 @@ pub enum RelicKind {
     VoidPrism,
     GoldScarab,
     EchoCrown,
+    LeviathanScale,
+    PhoenixAsh,
+    RiftCompass,
+    BloodMoonIdol,
 }
 impl RelicKind {
-    pub const ALL: [RelicKind; 12] = [
+    pub const ALL: [RelicKind; 16] = [
         Self::EmberCore,
         Self::BastionSigil,
         Self::ChronoGear,
@@ -32,6 +36,10 @@ impl RelicKind {
         Self::VoidPrism,
         Self::GoldScarab,
         Self::EchoCrown,
+        Self::LeviathanScale,
+        Self::PhoenixAsh,
+        Self::RiftCompass,
+        Self::BloodMoonIdol,
     ];
     pub const MAX_SLOTS: usize = 3;
     pub fn name(self) -> &'static str {
@@ -48,6 +56,10 @@ impl RelicKind {
             Self::VoidPrism => "Призма пустоты",
             Self::GoldScarab => "Золотой скарабей",
             Self::EchoCrown => "Корона эха",
+            Self::LeviathanScale => "Чешуя левиафана",
+            Self::PhoenixAsh => "Пепел феникса",
+            Self::RiftCompass => "Компас разлома",
+            Self::BloodMoonIdol => "Идол кровавой луны",
         }
     }
     pub fn description(self) -> &'static str {
@@ -64,6 +76,10 @@ impl RelicKind {
             Self::VoidPrism => "+18% площади, но +8% перезарядки",
             Self::GoldScarab => "+28% жадности, но -8% мощи",
             Self::EchoCrown => "+5% мощи, +5% крит. шанса и +8% удачи",
+            Self::LeviathanScale => "+24 максимального HP и +1 броня, но -8% скорости",
+            Self::PhoenixAsh => "+1 HP/с и +12% мощи, но -12 максимального HP",
+            Self::RiftCompass => "+16% площади и +12% магнита, но +6% перезарядки",
+            Self::BloodMoonIdol => "+12% крит. шанса и +14% скорости, но -10% жадности",
         }
     }
     pub fn color(self) -> Rgba {
@@ -73,7 +89,10 @@ impl RelicKind {
             Self::ChronoGear | Self::VoidPrism => Rgba::rgb(167, 139, 250),
             Self::HuntersLens | Self::WindFeather => Rgba::rgb(96, 165, 250),
             Self::FortuneDie | Self::GoldScarab => Rgba::rgb(250, 204, 21),
-            Self::CollectorsBell | Self::EchoCrown => Rgba::rgb(74, 222, 128),
+            Self::CollectorsBell | Self::EchoCrown | Self::PhoenixAsh => Rgba::rgb(74, 222, 128),
+            Self::LeviathanScale => Rgba::rgb(34, 211, 238),
+            Self::RiftCompass => Rgba::rgb(129, 140, 248),
+            Self::BloodMoonIdol => Rgba::rgb(244, 63, 94),
         }
     }
     /// Apply a relic after character, meta, passive and synergy bonuses.
@@ -129,6 +148,26 @@ impl RelicKind {
                 stats.crit_chance += 0.05;
                 stats.luck += 0.08;
             }
+            Self::LeviathanScale => {
+                stats.max_hp += 24.0;
+                stats.armor += 1.0;
+                stats.move_speed *= 0.92;
+            }
+            Self::PhoenixAsh => {
+                stats.regen += 1.0;
+                stats.might += 0.12;
+                stats.max_hp = (stats.max_hp - 12.0).max(30.0);
+            }
+            Self::RiftCompass => {
+                stats.area += 0.16;
+                stats.magnet += 0.12;
+                stats.cooldown += 0.06;
+            }
+            Self::BloodMoonIdol => {
+                stats.crit_chance += 0.12;
+                stats.move_speed += 14.0;
+                stats.greed *= 0.90;
+            }
         }
     }
 }
@@ -136,11 +175,11 @@ impl RelicKind {
 mod tests {
     use super::*;
     #[test]
-    fn relic_catalog_has_twelve_unique_choices() {
+    fn relic_catalog_has_sixteen_unique_choices() {
         for (index, relic) in RelicKind::ALL.iter().enumerate() {
             assert!(!RelicKind::ALL[index + 1..].contains(relic));
         }
-        assert_eq!(RelicKind::ALL.len(), 12);
+        assert_eq!(RelicKind::ALL.len(), 16);
     }
     #[test]
     fn relics_have_names_and_descriptions() {
@@ -162,5 +201,34 @@ mod tests {
         RelicKind::BastionSigil.apply(&mut stats);
         assert_eq!(stats.armor, 2.0);
         assert!(stats.move_speed < 230.0);
+    }
+}
+
+#[cfg(test)]
+mod ascension_tests {
+    use super::*;
+
+    #[test]
+    fn new_relics_apply_distinct_tradeoffs() {
+        let base = Stats::default();
+        let mut leviathan = base.clone();
+        RelicKind::LeviathanScale.apply(&mut leviathan);
+        assert!(leviathan.max_hp > base.max_hp && leviathan.armor > base.armor);
+        assert!(leviathan.move_speed < base.move_speed);
+
+        let mut phoenix = base.clone();
+        RelicKind::PhoenixAsh.apply(&mut phoenix);
+        assert!(phoenix.regen > base.regen && phoenix.might > base.might);
+        assert!(phoenix.max_hp < base.max_hp);
+
+        let mut compass = base.clone();
+        RelicKind::RiftCompass.apply(&mut compass);
+        assert!(compass.area > base.area && compass.magnet > base.magnet);
+        assert!(compass.cooldown > base.cooldown);
+
+        let mut idol = base.clone();
+        RelicKind::BloodMoonIdol.apply(&mut idol);
+        assert!(idol.crit_chance > base.crit_chance && idol.move_speed > base.move_speed);
+        assert!(idol.greed < base.greed);
     }
 }

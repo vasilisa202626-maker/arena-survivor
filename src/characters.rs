@@ -38,7 +38,7 @@ impl CharacterKind {
         match self {
             CharacterKind::Ranger => "быстрые ноги и пистолет",
             CharacterKind::Juggernaut => "тяжёлая броня, дробовик",
-            CharacterKind::Oracle => "хрупкий маг с орбитами",
+            CharacterKind::Oracle => "маг орбитального ближнего боя",
             CharacterKind::Arcanist => "молнии, удача и контроль",
             CharacterKind::Vanguard => "непробиваемая линия обороны",
             CharacterKind::Engineer => "мины, площадь и сбор ресурсов",
@@ -64,30 +64,36 @@ impl CharacterKind {
                 stats.crit_chance += 0.03;
             }
             CharacterKind::Juggernaut => {
-                stats.max_hp += 30.0;
-                stats.armor += 2.0;
-                stats.move_speed -= 12.0;
+                stats.max_hp += 36.0;
+                stats.armor += 2.5;
+                stats.move_speed -= 8.0;
             }
             CharacterKind::Oracle => {
-                stats.might += 0.15;
-                stats.regen += 0.5;
-                stats.max_hp -= 10.0;
+                // Орбиты требуют близкой дистанции: устойчивость и площадь
+                // компенсируют риск ближнего боя, не превращая героя в танка.
+                stats.might += 0.18;
+                stats.regen += 0.8;
+                stats.area += 0.12;
+                stats.max_hp -= 5.0;
             }
             CharacterKind::Arcanist => {
-                stats.cooldown -= 0.08;
-                stats.luck += 0.18;
-                stats.max_hp -= 12.0;
+                stats.cooldown -= 0.10;
+                stats.luck += 0.20;
+                stats.max_hp -= 6.0;
             }
             CharacterKind::Vanguard => {
-                stats.max_hp += 42.0;
-                stats.armor += 2.0;
-                stats.move_speed -= 22.0;
-                stats.might -= 0.05;
+                // Аура должна наносить урон в гуще врагов; усиливаем её
+                // выживаемость и убираем чрезмерный штраф к мобильности.
+                stats.max_hp += 48.0;
+                stats.armor += 2.5;
+                stats.regen += 0.25;
+                stats.move_speed -= 14.0;
             }
             CharacterKind::Engineer => {
-                stats.area += 0.18;
-                stats.magnet += 0.25;
-                stats.move_speed -= 8.0;
+                stats.area += 0.22;
+                stats.magnet += 0.30;
+                stats.regen += 0.2;
+                stats.move_speed -= 5.0;
             }
         }
     }
@@ -139,5 +145,29 @@ mod tests {
         assert!(ranger.move_speed > juggernaut.move_speed);
         assert!(juggernaut.max_hp > ranger.max_hp);
         assert!(juggernaut.armor > ranger.armor);
+    }
+
+    #[test]
+    fn close_range_characters_have_enough_sustain_to_commit() {
+        let mut oracle = Stats::default();
+        CharacterKind::Oracle.apply(&mut oracle);
+        let mut vanguard = Stats::default();
+        CharacterKind::Vanguard.apply(&mut vanguard);
+        assert!(oracle.regen >= 0.8);
+        assert!(oracle.area > 1.0);
+        assert!(vanguard.max_hp >= 148.0);
+        assert!(vanguard.armor >= 2.5);
+        assert!(vanguard.move_speed >= 210.0);
+    }
+
+    #[test]
+    fn every_character_keeps_viable_base_health_and_mobility() {
+        for character in CharacterKind::ALL {
+            let mut stats = Stats::default();
+            character.apply(&mut stats);
+            assert!(stats.max_hp >= 90.0, "{} health", character.name());
+            assert!(stats.move_speed >= 200.0, "{} speed", character.name());
+            assert!(stats.cooldown >= 0.8, "{} cooldown", character.name());
+        }
     }
 }

@@ -6,7 +6,7 @@
 //! bosses, boss health bars, permanent gold progression between runs and short
 //! repeatable stages with a final boss.
 
-use crate::bosses::BossArchetype;
+use crate::bosses::{BossArchetype, BossAttack};
 use crate::camera::Camera;
 use crate::characters::CharacterKind;
 use crate::contracts::RunContract;
@@ -21,6 +21,7 @@ use crate::relics::RelicKind;
 use crate::rng::Rng;
 use crate::shop::IntermissionShop;
 use crate::spatial::SpatialHash;
+use crate::trials::RealmTrial;
 
 /// Half of the playable arena.
 pub const ARENA_HALF: Vec2 = Vec2::new(1200.0, 800.0);
@@ -803,6 +804,8 @@ pub struct Game {
     pub enemy_bullets: Vec<EnemyBullet>,
     pub mines: Vec<Mine>,
     pub hazards: Vec<Hazard>,
+    /// Timer for deterministic, biome-specific arena hazard pulses.
+    pub biome_hazard_timer: f32,
     pub boss_beams: Vec<BossBeam>,
     pub events: Vec<GameEvent>,
     /// Статистика забега.
@@ -816,6 +819,8 @@ pub struct Game {
     pub momentum: KillMomentum,
     /// Optional run objective; never persisted to the meta save.
     pub contract: RunContract,
+    /// Current biome challenge; resets on each realm transition.
+    pub realm_trial: RealmTrial,
     pub elite_kills: u32,
     pub boss_kills: u32,
 }
@@ -834,6 +839,7 @@ impl Game {
         let mut stats = Stats::default();
         meta.apply(&mut stats);
         character.apply(&mut stats);
+        crate::hero_traits::HeroTrait::for_character(character).apply(&mut stats);
         stats.luck += difficulty.gold_mult() - 1.0;
 
         let mut game = Game {
@@ -883,6 +889,7 @@ impl Game {
             enemy_bullets: Vec::new(),
             mines: Vec::new(),
             hazards: Vec::new(),
+            biome_hazard_timer: 8.0,
             boss_beams: Vec::new(),
             events: Vec::new(),
             damage_dealt: 0.0,
@@ -892,6 +899,7 @@ impl Game {
             flash: 0.0,
             momentum: KillMomentum::default(),
             contract: RunContract::for_seed(seed),
+            realm_trial: RealmTrial::for_biome(crate::biomes::for_wave(1).kind),
             elite_kills: 0,
             boss_kills: 0,
         };
@@ -928,6 +936,23 @@ impl Game {
         let mut stats = Stats::default();
         meta.apply(&mut stats);
         self.character.apply(&mut stats);
+        crate::hero_traits::HeroTrait::for_character(self.character).apply(&mut stats);
+        // boss_kills is already part of the run checkpoint, so mastery survives continue.
+        match self.character {
+            CharacterKind::Juggernaut => {
+                stats.armor += self.boss_kills as f32 * 1.5;
+            }
+            CharacterKind::Oracle => {
+                stats.max_hp += self.boss_kills as f32 * 18.0;
+            }
+            CharacterKind::Vanguard => {
+                stats.armor += self.boss_kills as f32;
+            }
+            CharacterKind::Engineer => {
+                stats.magnet += self.boss_kills as f32 * 0.20;
+            }
+            CharacterKind::Ranger | CharacterKind::Arcanist => {}
+        }
         for passive in &self.passives {
             passive.kind.apply(passive.level, &mut stats);
         }
@@ -1219,7 +1244,17 @@ impl Game {
             let mut hazard_timer = enemy.hazard_timer - dt;
             let mut special_timer = enemy.special_timer - dt;
             let mut new_charge_dir = enemy.charge_dir;
-            if charge_cooldown <= 0.0 && charge_time <= 0.0 {
+            let boss_profile = enemy.boss_archetype.unwrap_or(BossArchetype::Warden);
+            let phase_plan = boss_profile.phase_plan(enemy.boss_phase);
+            let phase_attacks = phase_plan.attacks;
+            let attack_warning = phase_plan.warning_seconds as f32 / 1000.0;
+            let can_charge = phase_attacks.contains(&BossAttack::Charge);
+            let can_summon = phase_attacks.contains(&BossAttack::Summon);
+            let can_volley = phase_attacks.contains(&BossAttack::Volley);
+            let can_hazard = phase_attacks.contains(&BossAttack::GroundRupture)
+                || phase_attacks.contains(&BossAttack::Minefield);
+            let can_beam = phase_attacks.contains(&BossAttack::BeamSweep);
+            if can_charge && charge_cooldown <= 0.0 && charge_time <= 0.0 {
                 new_charge_dir = (player_pos - enemy.pos).normalized();
                 charge_time = 0.55;
                 charge_cooldown = if enemy.enraged { 2.1 } else { 3.2 };
@@ -1231,7 +1266,7 @@ impl Game {
                     shake: true,
                 });
             }
-            if summon_timer <= 0.0 {
+            if can_summon && summon_timer <= 0.0 {
                 summon_timer = if enemy.enraged { 3.0 } else { 5.0 };
                 let adds = if enemy.boss_archetype == Some(BossArchetype::Devourer) {
                     if enemy.enraged {
@@ -1257,7 +1292,7 @@ impl Game {
                 }
             }
             // Залп: кольцо снарядов + один прицельный в игрока.
-            if volley_timer <= 0.0 {
+            if can_volley && volley_timer <= 0.0 {
                 volley_timer = if enemy.enraged { 2.4 } else { 3.8 };
                 let damage = 10.0 * self.difficulty.damage_mult() * (1.0 + self.wave as f32 * 0.01);
                 let speed = if enemy.enraged { 250.0 } else { 215.0 };
@@ -1300,13 +1335,13 @@ impl Game {
                     });
                 }
             }
-            if hazard_timer <= 0.0 {
+            if can_hazard && hazard_timer <= 0.0 {
                 hazard_timer = if enemy.enraged { 3.2 } else { 4.8 };
                 if enemy.boss_archetype == Some(BossArchetype::Warden) {
                     self.hazards.push(Hazard {
                         pos: enemy.pos,
                         radius: if enemy.boss_phase >= 3 { 220.0 } else { 176.0 },
-                        warn: 1.25,
+                        warn: attack_warning,
                         damage: (22.0 + self.wave as f32 * 0.35) * self.difficulty.damage_mult(),
                     });
                 } else if matches!(
@@ -1331,7 +1366,7 @@ impl Game {
                                 84.0,
                             ),
                             radius: if enemy.boss_phase >= 3 { 62.0 } else { 54.0 },
-                            warn: 1.35,
+                            warn: attack_warning,
                             damage: 15.0 * self.difficulty.damage_mult(),
                         });
                     }
@@ -1344,7 +1379,7 @@ impl Game {
                         self.hazards.push(Hazard {
                             pos: player_pos + offset,
                             radius: if enemy.enraged { 90.0 } else { 75.0 },
-                            warn: 1.15,
+                            warn: attack_warning,
                             damage: 18.0 * self.difficulty.damage_mult(),
                         });
                     }
@@ -1352,15 +1387,7 @@ impl Game {
                 self.events.push(GameEvent::Bomb);
                 self.camera.shake.add(0.2);
             }
-            if matches!(
-                enemy.boss_archetype,
-                Some(
-                    BossArchetype::Artillerist
-                        | BossArchetype::Stormcaller
-                        | BossArchetype::Harbinger
-                )
-            ) && special_timer <= 0.0
-            {
+            if can_beam && special_timer <= 0.0 {
                 let phase_factor = if enemy.boss_phase >= 3 {
                     0.78
                 } else if enemy.boss_phase == 2 {
@@ -1394,7 +1421,7 @@ impl Game {
                     } else {
                         42.0
                     },
-                    warn: 1.15,
+                    warn: attack_warning,
                     life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
                     damage: (17.0 + self.wave as f32 * 0.45) * self.difficulty.damage_mult(),
                 });
@@ -2021,11 +2048,63 @@ impl Game {
     fn kill_enemy(&mut self, entity: Entity, pos: Vec2, kind: EnemyKind) {
         self.enemies.remove(entity);
         self.kills += 1;
+        if self.realm_trial.register_kill(kind) {
+            self.earned_gold += self.realm_trial.reward;
+            self.float_texts.spawn(
+                pos + Vec2::new(0.0, -58.0),
+                format!("ИСПЫТАНИЕ ПРОЙДЕНО: +{} ЗОЛОТА", self.realm_trial.reward),
+                COLOR_CRIT,
+                2.2,
+                16.0,
+            );
+            self.camera.shake.add(0.3);
+        }
         if kind == EnemyKind::Elite {
             self.elite_kills += 1;
         }
         if kind == EnemyKind::Boss {
             self.boss_kills += 1;
+            // Every boss victory advances the hero's signature mastery.
+            let reward_text = match self.character {
+                CharacterKind::Ranger => {
+                    self.player.hp =
+                        (self.player.hp + self.player.max_hp * 0.20).min(self.player.max_hp);
+                    "ОСОБЕННОСТЬ: ЛЕЧЕНИЕ +20% HP"
+                }
+                CharacterKind::Juggernaut => {
+                    self.stats.armor += 1.5;
+                    "ОСОБЕННОСТЬ: +1,5 БРОНИ"
+                }
+                CharacterKind::Oracle => {
+                    self.stats.max_hp += 18.0;
+                    self.player.max_hp += 18.0;
+                    self.player.hp =
+                        (self.player.hp + self.player.max_hp * 0.18).min(self.player.max_hp);
+                    "ОСОБЕННОСТЬ: +18 HP И ЛЕЧЕНИЕ"
+                }
+                CharacterKind::Arcanist => {
+                    let bonus = self.gold_gain(25.0);
+                    self.earned_gold += bonus;
+                    "ОСОБЕННОСТЬ: +25 ЗОЛОТА"
+                }
+                CharacterKind::Vanguard => {
+                    self.stats.armor += 1.0;
+                    self.player.hp =
+                        (self.player.hp + self.player.max_hp * 0.10).min(self.player.max_hp);
+                    "ОСОБЕННОСТЬ: +1 БРОНЯ И ЛЕЧЕНИЕ"
+                }
+                CharacterKind::Engineer => {
+                    self.stats.magnet += 0.20;
+                    "ОСОБЕННОСТЬ: +20% МАГНИТА"
+                }
+            };
+            self.float_texts.spawn(
+                pos + Vec2::new(0.0, -76.0),
+                reward_text,
+                COLOR_CRIT,
+                2.0,
+                12.0,
+            );
         }
         self.events.push(GameEvent::Kill);
         if self.momentum.on_kill() {
@@ -2643,9 +2722,29 @@ impl Game {
             return;
         }
         if self.wave_timer > 0.0 {
+            let biome = crate::biomes::for_wave(self.wave);
+            let event = crate::arena_events::for_wave(self.wave, biome.kind);
+            self.biome_hazard_timer -= dt;
+            if self.biome_hazard_timer <= 0.0 && self.hazards.len() < 8 {
+                let (interval, count, radius, damage, warning) = biome.hazard_profile();
+                self.biome_hazard_timer = interval;
+                for index in 0..count {
+                    let angle = self.rng.range_f32(0.0, std::f32::consts::TAU)
+                        + index as f32 * std::f32::consts::TAU / count as f32;
+                    let distance = self.rng.range_f32(110.0, 300.0);
+                    let pos = arena_rect()
+                        .clamp_point(self.player.pos + Vec2::from_angle(angle) * distance, radius);
+                    self.hazards.push(Hazard {
+                        pos,
+                        radius,
+                        warn: warning,
+                        damage: damage * self.difficulty.damage_mult(),
+                    });
+                }
+            }
             self.elite_timer -= dt;
             if self.elite_timer <= 0.0 {
-                self.elite_timer = ELITE_INTERVAL;
+                self.elite_timer = ELITE_INTERVAL * event.elite_interval;
                 if self.elapsed > 20.0 {
                     self.spawn_elite();
                 }
@@ -2664,15 +2763,51 @@ impl Game {
             return;
         }
         let wave = self.wave.max(1);
-        let count = (4 + wave * 2).min(32) as usize;
         let biome = crate::biomes::for_wave(wave);
         let (biome_hp, biome_speed, biome_damage) = biome.enemy_scaling();
-        let (tank_chance, runner_chance) = biome.enemy_mix();
-        let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp;
+        let event = crate::arena_events::for_wave(wave, biome.kind);
+        let (base_tank_chance, base_runner_chance) = biome.enemy_mix();
+        let tank_chance = (base_tank_chance + event.tank_delta).clamp(0.03, 0.65);
+        let runner_chance =
+            (base_runner_chance + event.runner_delta).clamp(0.03, (1.0 - tank_chance).max(0.03));
+        let base_count = 4_u32.saturating_add(wave.saturating_mul(2));
+        let count = (base_count as f32 * event.count).round().clamp(4.0, 40.0) as usize;
+        let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp * event.hp;
         let speed_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.02)
             * self.difficulty.speed_mult()
-            * biome_speed;
-        let damage_scale = wave_damage_scale(wave, self.difficulty) * biome_damage;
+            * biome_speed
+            * event.speed;
+        let damage_scale = wave_damage_scale(wave, self.difficulty) * biome_damage * event.damage;
+        // A hidden cache may appear when entering a new realm (waves 5, 9, 13...).
+        // Its position and appearance are driven by the run seed.
+        if wave > 1 && (wave - 1).is_multiple_of(4) && self.rng.next_f32() < 0.35 {
+            let angle = self.rng.range_f32(0.0, std::f32::consts::TAU);
+            let cache_pos =
+                arena_rect().clamp_point(self.player.pos + Vec2::from_angle(angle) * 190.0, 18.0);
+            self.pickups.push(Pickup {
+                pos: cache_pos,
+                kind: PickupKind::Chest,
+                collected: false,
+            });
+            self.float_texts.spawn(
+                cache_pos + Vec2::new(0.0, -30.0),
+                "ТАЙНЫЙ СХРОН",
+                COLOR_COIN,
+                1.8,
+                12.0,
+            );
+        }
+        self.biome_hazard_timer = biome.hazard_profile().0 * 0.65;
+        if wave > 1 && (wave - 1).is_multiple_of(4) {
+            self.realm_trial = RealmTrial::for_biome(biome.kind);
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -92.0),
+                format!("НОВОЕ ИСПЫТАНИЕ: {}", self.realm_trial.name),
+                biome.accent,
+                2.0,
+                13.0,
+            );
+        }
         for _ in 0..count {
             let pos = self.spawn_position();
             let roll = self.rng.next_f32();
@@ -2736,19 +2871,24 @@ impl Game {
         );
         boss.boss_archetype = Some(archetype);
         boss.volley_timer = match archetype {
-            BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger => {
-                2.4
-            }
+            BossArchetype::Artillerist
+            | BossArchetype::Stormcaller
+            | BossArchetype::Harbinger
+            | BossArchetype::EclipseMonarch
+            | BossArchetype::AbyssalTwin => 2.4,
             _ => 4.0,
         };
         boss.summon_timer = match archetype {
-            BossArchetype::Broodmother | BossArchetype::Devourer | BossArchetype::Harbinger => 3.2,
+            BossArchetype::Broodmother
+            | BossArchetype::Devourer
+            | BossArchetype::Harbinger
+            | BossArchetype::AbyssalTwin => 3.2,
             _ => 5.0,
         };
         boss.hazard_timer = match archetype {
             BossArchetype::Warden | BossArchetype::Devourer => 2.5,
             BossArchetype::Harbinger => 1.8,
-            BossArchetype::Stormcaller => 2.1,
+            BossArchetype::Stormcaller | BossArchetype::EclipseMonarch => 2.1,
             _ => 3.0,
         };
         let entity = self.enemies.insert(boss);
@@ -2959,15 +3099,20 @@ fn evolved_speed(evolved: bool, evolved_value: f32, base: f32) -> f32 {
 /// Балансные множители волн. Плавнее растёт HP и медленнее растёт урон,
 /// чтобы кривая сложности не создавала резкий скачок на волнах 6–8.
 fn wave_hp_scale(wave: u32, difficulty: Difficulty) -> f32 {
-    (1.0 + wave.saturating_sub(1) as f32 * 0.115) * difficulty.hp_mult()
+    // Плавнее растёт здоровье обычных врагов: ранний DPS-чек не должен
+    // превращаться в стену на 6–8 волнах, но поздние волны остаются плотными.
+    (1.0 + wave.saturating_sub(1) as f32 * 0.095) * difficulty.hp_mult()
 }
 
 fn wave_damage_scale(wave: u32, difficulty: Difficulty) -> f32 {
-    (1.0 + wave as f32 * 0.035) * difficulty.damage_mult()
+    // Урон растёт медленнее HP, чтобы ошибка позиционирования была наказуема,
+    // но не стирала героя за один контакт после нескольких минут игры.
+    (1.0 + wave as f32 * 0.025) * difficulty.damage_mult()
 }
 
 fn boss_hp_scale(wave: u32, difficulty: Difficulty) -> f32 {
-    (1.0 + wave as f32 * 0.20) * difficulty.hp_mult()
+    // Босс должен быть проверкой билда, а не затяжным DPS-губителем.
+    (1.0 + wave as f32 * 0.17) * difficulty.hp_mult()
 }
 
 fn orbit_count(level: u32, evolved: bool) -> u32 {
@@ -2996,6 +3141,49 @@ mod tests {
 
     fn new_game(character: CharacterKind, seed: u64) -> Game {
         Game::new(character, &MetaProgress::default(), seed)
+    }
+
+    #[test]
+    fn hero_signature_boss_rewards_are_applied() {
+        let mut ranger = new_game(CharacterKind::Ranger, 701);
+        ranger.player.hp -= 40.0;
+        let ranger_entity = ranger.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(100.0, 0.0),
+            100.0,
+            1.0,
+            1.0,
+        ));
+        let ranger_hp = ranger.player.hp;
+        ranger.kill_enemy(ranger_entity, Vec2::ZERO, EnemyKind::Boss);
+        assert!(ranger.player.hp > ranger_hp);
+
+        let mut juggernaut = new_game(CharacterKind::Juggernaut, 702);
+        let armor = juggernaut.stats.armor;
+        let boss = juggernaut.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(100.0, 0.0),
+            100.0,
+            1.0,
+            1.0,
+        ));
+        juggernaut.kill_enemy(boss, Vec2::ZERO, EnemyKind::Boss);
+        assert!(juggernaut.stats.armor >= armor + 1.49);
+        let rewarded_armor = juggernaut.stats.armor;
+        juggernaut.recompute_stats(&MetaProgress::default());
+        assert!(juggernaut.stats.armor >= rewarded_armor - 0.001);
+
+        let mut arcanist = new_game(CharacterKind::Arcanist, 703);
+        let gold = arcanist.earned_gold;
+        let boss = arcanist.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(100.0, 0.0),
+            100.0,
+            1.0,
+            1.0,
+        ));
+        arcanist.kill_enemy(boss, Vec2::ZERO, EnemyKind::Boss);
+        assert!(arcanist.earned_gold >= gold + 25);
     }
 
     #[test]
@@ -3449,6 +3637,8 @@ mod tests {
             1.0,
         ));
         game.boss = Some(boss);
+        // Залп есть только у архетипов с Volley в плане фазы (5.8+).
+        game.enemies.get_mut(boss).unwrap().boss_archetype = Some(BossArchetype::Artillerist);
         game.enemies.get_mut(boss).unwrap().volley_timer = 0.0;
         game.rebuild_spatial();
         game.move_enemies(1.0 / 60.0);
@@ -3620,16 +3810,61 @@ mod tests {
     }
 
     #[test]
+    fn realm_trial_rewards_are_added_once() {
+        let mut game = new_game(CharacterKind::Ranger, 540);
+        game.realm_trial.progress = game.realm_trial.target - 1;
+        let gold_before = game.earned_gold;
+        let entity = game
+            .enemies
+            .iter()
+            .next()
+            .map(|(entity, _)| entity)
+            .unwrap();
+        let pos = game.enemies.get(entity).unwrap().pos;
+        game.kill_enemy(entity, pos, EnemyKind::Chaser);
+        assert!(game.realm_trial.completed);
+        assert_eq!(game.earned_gold, gold_before + game.realm_trial.reward);
+        let gold_after = game.earned_gold;
+        assert!(!game.realm_trial.register_kill(EnemyKind::Boss));
+        assert_eq!(game.earned_gold, gold_after);
+    }
+
+    #[test]
+    fn biome_hazards_are_scheduled_with_realm_specific_profiles() {
+        let mut game = Game::new(CharacterKind::Ranger, &MetaProgress::default(), 54);
+        game.wave = 1;
+        game.wave_timer = 10.0;
+        game.biome_hazard_timer = 0.01;
+        game.update_director(0.02);
+        assert!(!game.hazards.is_empty());
+        assert!(game.hazards.iter().all(|hazard| hazard.warn > 0.0));
+        assert!(game.hazards.iter().all(|hazard| hazard.radius >= 50.0));
+    }
+
+    #[test]
+    fn arena_event_modifies_wave_spawn_profile() {
+        let mut game = new_game(CharacterKind::Ranger, 912);
+        game.wave = 5;
+        game.enemies.clear();
+        game.spawn_wave();
+        assert_eq!(game.enemies.len(), 17);
+        let event =
+            crate::arena_events::for_wave(game.wave, crate::biomes::for_wave(game.wave).kind);
+        assert!(event.count > 0.0);
+        assert!(!event.name.is_empty());
+    }
+
+    #[test]
     fn wave_scaling_is_smoother_than_the_previous_curve() {
         let hp = wave_hp_scale(9, Difficulty::Normal);
         let damage = wave_damage_scale(9, Difficulty::Normal);
         let boss = boss_hp_scale(9, Difficulty::Normal);
-        assert!((hp - 1.92).abs() < 1e-5);
-        assert!((damage - 1.315).abs() < 1e-5);
-        assert!((boss - 2.8).abs() < 1e-5);
-        assert!(hp < 1.0 + 8.0 * 0.15);
-        assert!(damage < 1.0 + 9.0 * 0.05);
-        assert!(boss < 1.0 + 9.0 * 0.25);
+        assert!((hp - 1.76).abs() < 1e-5);
+        assert!((damage - 1.225).abs() < 1e-5);
+        assert!((boss - 2.53).abs() < 1e-5);
+        assert!(hp < 1.0 + 8.0 * 0.12);
+        assert!(damage < 1.0 + 9.0 * 0.03);
+        assert!(boss < 1.0 + 9.0 * 0.20);
     }
 
     #[test]

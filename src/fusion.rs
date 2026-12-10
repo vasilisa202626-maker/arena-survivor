@@ -8,6 +8,10 @@ pub enum FusionKind {
     SiegeEngine,
     SolarBastion,
     PhantomProtocol,
+    AegisArray,
+    Thunderclap,
+    Nightfall,
+    SiegeHunter,
 }
 
 impl FusionKind {
@@ -17,6 +21,10 @@ impl FusionKind {
             Self::SiegeEngine => "Осадный двигатель",
             Self::SolarBastion => "Солнечный бастион",
             Self::PhantomProtocol => "Протокол фантома",
+            Self::AegisArray => "Эгида авангарда",
+            Self::Thunderclap => "Громовой разлом",
+            Self::Nightfall => "Покров ночи",
+            Self::SiegeHunter => "Охотник осады",
         }
     }
     pub fn description(self) -> &'static str {
@@ -25,6 +33,10 @@ impl FusionKind {
             Self::SiegeEngine => "Дробовик + Мины: +18% площади и +10% урона",
             Self::SolarBastion => "Орбиты + Аура: +1 броня и +18 максимального HP",
             Self::PhantomProtocol => "Ножи + Бумеранг: -8% перезарядки и +12% скорости",
+            Self::AegisArray => "Аура + Пистолет: +1 броня и +10% мощи",
+            Self::Thunderclap => "Мины + Молния: +15% площади и +8% крит. шанса",
+            Self::Nightfall => "Ножи + Орбиты: +16% скорости и +8% крит. шанса",
+            Self::SiegeHunter => "Дробовик + Бумеранг: +12% мощи и +10% удачи",
         }
     }
     pub fn apply(self, stats: &mut Stats) {
@@ -45,7 +57,24 @@ impl FusionKind {
                 stats.cooldown = (stats.cooldown - 0.08).max(0.40);
                 stats.move_speed += 12.0;
             }
+            Self::AegisArray => {
+                stats.armor += 1.0;
+                stats.might += 0.10;
+            }
+            Self::Thunderclap => {
+                stats.area += 0.15;
+                stats.crit_chance += 0.08;
+            }
+            Self::Nightfall => {
+                stats.move_speed += 16.0;
+                stats.crit_chance += 0.08;
+            }
+            Self::SiegeHunter => {
+                stats.might += 0.12;
+                stats.luck += 0.10;
+            }
         }
+        stats.crit_chance = stats.crit_chance.min(0.75);
     }
 }
 
@@ -55,7 +84,7 @@ pub fn active_fusions(weapons: &[Weapon]) -> Vec<FusionKind> {
             .iter()
             .any(|weapon| weapon.kind == kind && weapon.evolved)
     };
-    let mut result = Vec::new();
+    let mut result = Vec::with_capacity(8);
     if evolved(crate::game::WeaponKind::Pistol) && evolved(crate::game::WeaponKind::Lightning) {
         result.push(FusionKind::StormCircuit);
     }
@@ -67,6 +96,18 @@ pub fn active_fusions(weapons: &[Weapon]) -> Vec<FusionKind> {
     }
     if evolved(crate::game::WeaponKind::Knife) && evolved(crate::game::WeaponKind::Boomerang) {
         result.push(FusionKind::PhantomProtocol);
+    }
+    if evolved(crate::game::WeaponKind::Aura) && evolved(crate::game::WeaponKind::Pistol) {
+        result.push(FusionKind::AegisArray);
+    }
+    if evolved(crate::game::WeaponKind::Mine) && evolved(crate::game::WeaponKind::Lightning) {
+        result.push(FusionKind::Thunderclap);
+    }
+    if evolved(crate::game::WeaponKind::Knife) && evolved(crate::game::WeaponKind::Orbit) {
+        result.push(FusionKind::Nightfall);
+    }
+    if evolved(crate::game::WeaponKind::Shotgun) && evolved(crate::game::WeaponKind::Boomerang) {
+        result.push(FusionKind::SiegeHunter);
     }
     result
 }
@@ -92,5 +133,60 @@ mod tests {
             active_fusions(&[pistol, lightning]),
             vec![FusionKind::StormCircuit]
         );
+    }
+
+    #[test]
+    fn fusion_critical_chance_is_capped() {
+        let mut stats = Stats {
+            crit_chance: 0.72,
+            ..Default::default()
+        };
+        FusionKind::Thunderclap.apply(&mut stats);
+        assert_eq!(stats.crit_chance, 0.75);
+    }
+
+    #[test]
+    fn all_eight_fusions_are_derived_from_their_evolved_pairs() {
+        let pairs = [
+            (
+                WeaponKind::Pistol,
+                WeaponKind::Lightning,
+                FusionKind::StormCircuit,
+            ),
+            (
+                WeaponKind::Shotgun,
+                WeaponKind::Mine,
+                FusionKind::SiegeEngine,
+            ),
+            (
+                WeaponKind::Orbit,
+                WeaponKind::Aura,
+                FusionKind::SolarBastion,
+            ),
+            (
+                WeaponKind::Knife,
+                WeaponKind::Boomerang,
+                FusionKind::PhantomProtocol,
+            ),
+            (WeaponKind::Aura, WeaponKind::Pistol, FusionKind::AegisArray),
+            (
+                WeaponKind::Mine,
+                WeaponKind::Lightning,
+                FusionKind::Thunderclap,
+            ),
+            (WeaponKind::Knife, WeaponKind::Orbit, FusionKind::Nightfall),
+            (
+                WeaponKind::Shotgun,
+                WeaponKind::Boomerang,
+                FusionKind::SiegeHunter,
+            ),
+        ];
+        for (left, right, expected) in pairs {
+            let mut a = Weapon::new(left);
+            let mut b = Weapon::new(right);
+            a.evolved = true;
+            b.evolved = true;
+            assert!(active_fusions(&[a, b]).contains(&expected));
+        }
     }
 }

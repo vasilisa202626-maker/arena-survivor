@@ -8,6 +8,8 @@ pub enum BiomeKind {
     VerdantRift,
     FrozenSanctum,
     VoidCore,
+    SunkenArchive,
+    CrimsonCitadel,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +30,21 @@ impl Biome {
             BiomeKind::VerdantRift => (0.96, 1.08, 1.00),
             BiomeKind::FrozenSanctum => (1.10, 0.92, 0.95),
             BiomeKind::VoidCore => (1.08, 1.08, 1.08),
+            BiomeKind::SunkenArchive => (0.92, 0.94, 1.12),
+            BiomeKind::CrimsonCitadel => (1.14, 1.10, 1.06),
+        }
+    }
+
+    /// (interval seconds, zones per pulse, radius, damage, warning seconds).
+    /// Each realm has a distinct arena hazard cadence and footprint.
+    pub fn hazard_profile(self) -> (f32, usize, f32, f32, f32) {
+        match self.kind {
+            BiomeKind::AshenFoundry => (12.0, 2, 78.0, 18.0, 1.15),
+            BiomeKind::VerdantRift => (10.0, 3, 62.0, 14.0, 1.30),
+            BiomeKind::FrozenSanctum => (13.0, 2, 92.0, 16.0, 1.45),
+            BiomeKind::VoidCore => (11.0, 3, 70.0, 20.0, 1.05),
+            BiomeKind::SunkenArchive => (14.0, 2, 105.0, 17.0, 1.35),
+            BiomeKind::CrimsonCitadel => (9.5, 2, 84.0, 22.0, 0.95),
         }
     }
 
@@ -38,16 +55,20 @@ impl Biome {
             BiomeKind::VerdantRift => (0.10, 0.42),
             BiomeKind::FrozenSanctum => (0.20, 0.18),
             BiomeKind::VoidCore => (0.18, 0.32),
+            BiomeKind::SunkenArchive => (0.08, 0.22),
+            BiomeKind::CrimsonCitadel => (0.24, 0.28),
         }
     }
 }
 
 pub fn for_wave(wave: u32) -> Biome {
-    let kind = match (wave.saturating_sub(1) / 4) % 4 {
+    let kind = match (wave.saturating_sub(1) / 4) % 6 {
         0 => BiomeKind::AshenFoundry,
         1 => BiomeKind::VerdantRift,
         2 => BiomeKind::FrozenSanctum,
-        _ => BiomeKind::VoidCore,
+        3 => BiomeKind::VoidCore,
+        4 => BiomeKind::SunkenArchive,
+        _ => BiomeKind::CrimsonCitadel,
     };
     match kind {
         BiomeKind::AshenFoundry => Biome {
@@ -82,6 +103,22 @@ pub fn for_wave(wave: u32) -> Biome {
             accent: Rgba::rgb(192, 132, 252),
             background: Rgba::rgb(12, 6, 20),
         },
+        BiomeKind::SunkenArchive => Biome {
+            kind,
+            name: "Затонувший архив",
+            grid: Rgba::rgb(35, 67, 76),
+            border: Rgba::rgb(67, 154, 168),
+            accent: Rgba::rgb(103, 232, 249),
+            background: Rgba::rgb(5, 17, 25),
+        },
+        BiomeKind::CrimsonCitadel => Biome {
+            kind,
+            name: "Багровая цитадель",
+            grid: Rgba::rgb(75, 38, 48),
+            border: Rgba::rgb(170, 64, 82),
+            accent: Rgba::rgb(251, 113, 133),
+            background: Rgba::rgb(22, 7, 14),
+        },
     }
 }
 
@@ -90,11 +127,25 @@ mod tests {
     use super::*;
 
     #[test]
+    fn every_biome_has_a_bounded_hazard_profile() {
+        for wave in [1, 5, 9, 13, 17, 21] {
+            let (interval, count, radius, damage, warning) = for_wave(wave).hazard_profile();
+            assert!((8.0..=15.0).contains(&interval));
+            assert!((1..=3).contains(&count));
+            assert!((50.0..=110.0).contains(&radius));
+            assert!((10.0..=25.0).contains(&damage));
+            assert!((0.8..=1.6).contains(&warning));
+        }
+    }
+
+    #[test]
     fn biome_changes_every_four_waves_and_cycles() {
         assert_eq!(for_wave(1).kind, BiomeKind::AshenFoundry);
         assert_eq!(for_wave(5).kind, BiomeKind::VerdantRift);
         assert_eq!(for_wave(9).kind, BiomeKind::FrozenSanctum);
         assert_eq!(for_wave(13).kind, BiomeKind::VoidCore);
-        assert_eq!(for_wave(17).kind, BiomeKind::AshenFoundry);
+        assert_eq!(for_wave(17).kind, BiomeKind::SunkenArchive);
+        assert_eq!(for_wave(21).kind, BiomeKind::CrimsonCitadel);
+        assert_eq!(for_wave(25).kind, BiomeKind::AshenFoundry);
     }
 }

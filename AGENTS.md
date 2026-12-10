@@ -6,7 +6,7 @@
 ## Проект
 
 `arena` — мини-движок и законченная survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 143 теста, ~11 300 строк, UI на русском, ассетов нет:
+(Windows, gnu-тулчейн). 164 теста, ~13 000 строк, UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,7 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 143 теста, должны быть зелёными
+cargo test                # 164 теста, должны быть зелёными
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
@@ -77,6 +77,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 | `src/game.rs` | правила: статы, оружие/эволюции, пассивки, враги, боссы, снаряды, зоны, мины, пикапы, директор волн, карточки, бесконечный режим |
 | `src/main.rs` | экраны, ввод, рендер, звуковой банк/музыка, шрифт, мини-карта, демо-режимы |
 | `src/bot.rs` | детерминированный headless-бот (`Bot::decide`), им играют харнесс и демо-режимы |
+| `src/arena_events.rs`, `src/hero_traits.rs`, `src/trials.rs` | события арены, особенности героев, испытания биомов |
 | `src/balance.rs`, `src/bin/balance.rs` | прогон забегов бота, агрегаты, таблица/JSON; CLI-харнесс баланса (без macroquad) |
 | `src/audio.rs` | синтез WAV (осцилляторы/шум/огибающие) + музыкальный луп и звуки |
 | `src/meta.rs` | золото, постоянные улучшения, рекорды, достижения, сейв |
@@ -88,6 +89,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 
 ## Git
 
-История линейная, тег `v5.4.2`. Сообщения коммитов: `arena <версия>: <что сделано>`
+История линейная, тег `v5.10.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
 (примеры: `arena 4.0: procedural music, ...`). Работай в `main` и коммить по завершении
 каждой задачи, чтобы изменения можно было ревьюить.

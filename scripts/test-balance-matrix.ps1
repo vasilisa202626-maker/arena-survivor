@@ -1,9 +1,8 @@
 ﻿$ErrorActionPreference = "Stop"
 
-# Полная матрица: 3 персонажа × 3 сложности × 2 набора сидов.
-# Дополнительно Оракул прогоняется с ближней политикой для отделения
-# влияния кайтинга от силы орбитального оружия.
-$characters = @("ranger", "juggernaut", "oracle")
+# Полная матрица: все 6 персонажей × 3 сложности × 2 набора сидов.
+# Оракул и Авангард дополнительно прогоняются с ближней политикой.
+$characters = @("ranger", "juggernaut", "oracle", "arcanist", "vanguard", "engineer")
 $difficulties = @("normal", "cursed", "nightmare")
 $seedSets = @("1-100", "1000-1100")
 
@@ -24,14 +23,16 @@ foreach ($character in $characters) {
     }
 }
 
-foreach ($difficulty in $difficulties) {
-    foreach ($seedSet in $seedSets) {
-        Write-Host "Баланс: oracle / $difficulty / $seedSet / melee"
-        $output = & cargo run --release --quiet --bin balance -- --character oracle --difficulty $difficulty --seed-set $seedSet --policy melee --json
-        if ($LASTEXITCODE -ne 0) {
-            throw "Харнесс завершился с ошибкой: oracle / $difficulty / $seedSet / melee"
+foreach ($character in @("oracle", "vanguard")) {
+    foreach ($difficulty in $difficulties) {
+        foreach ($seedSet in $seedSets) {
+            Write-Host "Баланс: $character / $difficulty / $seedSet / melee"
+            $output = & cargo run --release --quiet --bin balance -- --character $character --difficulty $difficulty --seed-set $seedSet --policy melee --json
+            if ($LASTEXITCODE -ne 0) {
+                throw "Харнесс завершился с ошибкой: $character / $difficulty / $seedSet / melee"
+            }
+            $results.Add(($output -join "").Trim())
         }
-        $results.Add(($output -join "").Trim())
     }
 }
 
@@ -40,4 +41,4 @@ $fullOutputPath = [System.IO.Path]::GetFullPath($outputPath)
 [System.IO.File]::WriteAllLines($fullOutputPath, $results, $utf8NoBom)
 Write-Host ""
 Write-Host "Готово: $fullOutputPath"
-Write-Host "Записано JSON-строк: $($results.Count)"
+Write-Host "Записано JSON-строк: $($results.Count) (ожидается 48)"

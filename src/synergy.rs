@@ -180,6 +180,8 @@ pub enum RelicResonance {
     Colossus,
     Timefracture,
     GoldenAge,
+    LeviathanOath,
+    BloodMoonRitual,
 }
 
 impl RelicResonance {
@@ -189,6 +191,8 @@ impl RelicResonance {
             Self::Colossus => "Титанический бастион",
             Self::Timefracture => "Разлом времени",
             Self::GoldenAge => "Золотой век",
+            Self::LeviathanOath => "Клятва левиафана",
+            Self::BloodMoonRitual => "Ритуал кровавой луны",
         }
     }
 
@@ -198,6 +202,8 @@ impl RelicResonance {
             Self::Colossus => "+1 броня, +18 максимального HP, +8% скорости",
             Self::Timefracture => "-7% перезарядки, +12% площади",
             Self::GoldenAge => "+18% жадности, +10% удачи, +4% мощи",
+            Self::LeviathanOath => "+1 броня, +20 максимального HP, +8% площади",
+            Self::BloodMoonRitual => "+8% крит. шанса, +8% мощи, +0.4 HP/с",
         }
     }
 
@@ -222,13 +228,23 @@ impl RelicResonance {
                 stats.luck += 0.10;
                 stats.might += 0.04;
             }
+            Self::LeviathanOath => {
+                stats.armor += 1.0;
+                stats.max_hp += 20.0;
+                stats.area += 0.08;
+            }
+            Self::BloodMoonRitual => {
+                stats.crit_chance += 0.08;
+                stats.might += 0.08;
+                stats.regen += 0.4;
+            }
         }
     }
 }
 
 pub fn active_relic_resonances(relics: &[RelicKind]) -> Vec<RelicResonance> {
     let has = |kind| relics.contains(&kind);
-    let mut result = Vec::with_capacity(4);
+    let mut result = Vec::with_capacity(6);
     if has(RelicKind::EmberCore) && has(RelicKind::BloodChalice) {
         result.push(RelicResonance::Bloodfire);
     }
@@ -240,6 +256,12 @@ pub fn active_relic_resonances(relics: &[RelicKind]) -> Vec<RelicResonance> {
     }
     if has(RelicKind::FortuneDie) && has(RelicKind::GoldScarab) {
         result.push(RelicResonance::GoldenAge);
+    }
+    if has(RelicKind::LeviathanScale) && has(RelicKind::RiftCompass) {
+        result.push(RelicResonance::LeviathanOath);
+    }
+    if has(RelicKind::PhoenixAsh) && has(RelicKind::BloodMoonIdol) {
+        result.push(RelicResonance::BloodMoonRitual);
     }
     result
 }
@@ -263,6 +285,18 @@ mod tests {
             vec![RelicResonance::Bloodfire]
         );
         assert!(active_relic_resonances(&[RelicKind::EmberCore]).is_empty());
+    }
+
+    #[test]
+    fn new_relic_pairs_unlock_their_resonances() {
+        assert_eq!(
+            active_relic_resonances(&[RelicKind::LeviathanScale, RelicKind::RiftCompass]),
+            vec![RelicResonance::LeviathanOath]
+        );
+        assert_eq!(
+            active_relic_resonances(&[RelicKind::PhoenixAsh, RelicKind::BloodMoonIdol]),
+            vec![RelicResonance::BloodMoonRitual]
+        );
     }
 
     #[test]
