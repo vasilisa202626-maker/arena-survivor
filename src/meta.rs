@@ -378,7 +378,13 @@ impl MetaProgress {
     }
 
     pub fn load(path: &Path) -> MetaProgress {
-        fs::read_to_string(path)
+        if let Ok(text) = fs::read_to_string(path) {
+            if text.lines().any(|line| line.starts_with("gold=")) {
+                return MetaProgress::from_text(&text);
+            }
+        }
+        let backup = path.with_extension("txt.bak");
+        fs::read_to_string(backup)
             .map(|text| MetaProgress::from_text(&text))
             .unwrap_or_default()
     }
