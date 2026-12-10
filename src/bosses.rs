@@ -44,7 +44,7 @@ impl BossArchetype {
     }
 
     pub fn for_wave(wave: u32) -> Self {
-        if wave == 15 { Self::Harbinger } else { let roster = [Self::Warden, Self::Ravager, Self::Artillerist, Self::Broodmother, Self::Stormcaller, Self::Devourer]; roster[((wave / 3).saturating_sub(1) as usize) % roster.len()] }
+        if wave == 15 { Self::Harbinger } else { let roster = [Self::Warden, Self::Ravager, Self::Artillerist, Self::Broodmother, Self::Stormcaller, Self::Devourer]; let index = if wave > 15 { 4 + ((wave - 18) / 3) as usize } else { (wave / 3).saturating_sub(1) as usize }; roster[index % roster.len()] }
     }
 
     pub fn phase_plan(self, phase: u8) -> PhasePlan {
