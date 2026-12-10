@@ -700,8 +700,6 @@ pub struct InputState {
     pub skip: bool,
     pub restart: bool,
     pub toggle_pause: bool,
-    pub shop_buy: Option<usize>,
-    pub shop_reroll: bool,
 }
 
 pub struct Game {
@@ -915,16 +913,16 @@ impl Game {
                 return;
             }
             State::Shop => {
-                if input.shop_reroll {
+                if input.reroll {
                     if let Some(shop) = self.shop.as_mut() {
-                        let cost = shop.reroll_cost();
+                        let cost = shop.reroll_cost(self.stats.reroll_discount);
                         if self.earned_gold >= cost as u64 {
                             self.earned_gold -= cost as u64;
                             shop.roll(self.stats.luck, self.stats.shop_discount, &mut self.rng);
                         }
                     }
                 }
-                if let Some(index) = input.shop_buy {
+                if let Some(index) = input.choose_upgrade {
                     if let Some(mut shop) = self.shop.take() {
                         if shop.buy(index, self).is_ok() { self.recompute_stats(meta); }
                         self.shop = Some(shop);
