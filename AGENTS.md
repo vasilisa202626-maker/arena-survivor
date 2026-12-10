@@ -83,6 +83,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 | `src/characters.rs` | шесть персонажей, три открываются достижениями |
 | `src/ecs.rs`, `src/spatial.rs`, `src/time.rs` | сущности, grid, фиксированный шаг |
 | `src/camera.rs`, `src/particles.rs`, `src/floating.rs`, `src/math.rs`, `src/rng.rs` | камера/тряска, частицы, текст урона, математика, сид |
+| `src/profile.rs`, `src/menu.rs` | сводка профиля, арсенал и навигация главного меню (headless-тесты) |
 
 Порядок систем в кадре (`Game::update`) и известные ограничения — в HANDOFF.md.
 
