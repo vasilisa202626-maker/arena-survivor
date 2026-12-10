@@ -13,7 +13,6 @@ use arena::game::{
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
 use arena::rng::Rng;
-use arena::relics::RelicKind;
 use arena::time::FixedTimestep;
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
