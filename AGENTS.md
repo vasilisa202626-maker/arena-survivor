@@ -1,4 +1,4 @@
-# AGENTS.md — инструкции для агента (Codex / любой coding agent)
+﻿# AGENTS.md — инструкции для агента (Codex / любой coding agent)
 
 Этот файл читается автоматически. Он короткий и обязательный. Подробности — в
 [HANDOFF.md](HANDOFF.md), бэклог — в [NEXT_TASKS.md](NEXT_TASKS.md).
