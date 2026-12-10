@@ -13,7 +13,7 @@ use arena::game::{
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
 use arena::rng::Rng;
-use arena::shop::IntermissionShop;
+use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
@@ -206,6 +206,9 @@ async fn main() {
     install_cyrillic_font();
 
     let save_path = MetaProgress::default_path();
+    let run_save_path = save_path.as_ref().map(|path| path.with_file_name("run.txt"));
+    let mut checkpoint = run_save_path.as_ref().and_then(|path| RunCheckpoint::load(path));
+    let mut checkpoint_saved_wave: Option<u32> = None;
     let mut meta = save_path
         .as_ref()
         .map(|path| MetaProgress::load(path))
@@ -368,7 +371,14 @@ async fn main() {
                     meta.difficulty = difficulty.index() as u8;
                     save_meta(&meta, save_path.as_deref());
                 }
-                if pressed_enter() {
+                if mq::is_key_pressed(mq::KeyCode::C) {
+                    if let Some(saved) = checkpoint.take() {
+                        run = Some(saved.restore(&meta));
+                        run_banked = false;
+                        checkpoint_saved_wave = None;
+                    }
+                }
+                if pressed_enter() && run.is_none() {
                     let character = CharacterKind::ALL[*selected];
                     run = Some(Game::new_with_difficulty(
                         character,
@@ -377,6 +387,9 @@ async fn main() {
                         next_seed(),
                     ));
                     run_banked = false;
+                    checkpoint = None;
+                    checkpoint_saved_wave = None;
+                    if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
                 }
                 if mq::is_key_pressed(mq::KeyCode::Tab) {
                     screen = Screen::MetaShop {
@@ -427,6 +440,19 @@ async fn main() {
                 bank.handle(event, muted, &mut cooldowns);
             }
 
+            if matches!(game.state, State::Shop) {
+                if checkpoint_saved_wave != Some(game.wave) || input.choose_upgrade.is_some() || input.reroll {
+                    let saved = RunCheckpoint::capture(game);
+                    if let Some(path) = run_save_path.as_ref() { let _ = saved.save(path); }
+                    checkpoint = Some(saved);
+                    checkpoint_saved_wave = Some(game.wave);
+                }
+            } else if checkpoint_saved_wave.is_some() {
+                if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                checkpoint = None;
+                checkpoint_saved_wave = None;
+            }
+
             if matches!(game.state, State::Paused) {
                 if mq::is_key_pressed(mq::KeyCode::R) {
                     restart_run = Some((game.character, game.difficulty));
@@ -444,6 +470,9 @@ async fn main() {
 
             let finished = matches!(game.state, State::GameOver | State::Victory);
             if finished && !run_banked {
+                if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                checkpoint = None;
+                checkpoint_saved_wave = None;
                 meta.gold += game.gold_earned();
                 meta.records.consider(
                     game.wave,
@@ -738,7 +767,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
     if meta.records.runs > 0 {
         text_center(&format!("рекорд: волна {} | убийств {} | забегов {}", meta.records.best_wave, meta.records.best_kills, meta.records.runs), diff_y + 82.0, 15.0, mq::Color::new(0.62, 0.68, 0.78, 1.0), screen);
     }
-    text_center("1-6 - герой | WASD - движение | мышь - прицел | Esc - пауза", screen.y - 16.0, 14.0, mq::Color::new(0.45, 0.52, 0.62, 1.0), screen);
+    text_center("1-6 - герой | C - продолжить сохранённый забег | WASD - движение | Esc - пауза", screen.y - 16.0, 14.0, mq::Color::new(0.45, 0.52, 0.62, 1.0), screen);
 }
 
 fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
