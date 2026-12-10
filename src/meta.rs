@@ -530,6 +530,22 @@ mod tests {
     }
 
     #[test]
+    fn long_term_milestones_unlock_once_and_keep_legacy_achievements() {
+        let mut progress = MetaProgress::default();
+        progress.gold = 777;
+        progress.achievements[Achievement::FirstVictory.index()] = true;
+        progress.records.runs = 10;
+        let unlocked = progress.evaluate_long_term_achievements(true, 2, 6, 3, true);
+        assert_eq!(unlocked.len(), 6);
+        assert!(progress.unlocked(Achievement::FirstVictory));
+        assert!(progress.unlocked(Achievement::VeteranTen));
+        let restored = MetaProgress::from_text(&progress.to_text());
+        assert_eq!(restored.gold, 777);
+        assert!(restored.unlocked(Achievement::FirstVictory));
+        assert!(restored.unlocked(Achievement::LegendaryFind));
+    }
+
+    #[test]
     fn save_load_roundtrip() {
         let dir = std::env::temp_dir().join(format!(
             "arena-meta-test-{}-{:?}",
