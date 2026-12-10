@@ -10,7 +10,7 @@ use crate::math::Vec2;
 use crate::meta::MetaProgress;
 use crate::relics::RelicKind;
 use crate::rng::Rng;
-use crate::shop::IntermissionShop;
+use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
 pub const RUN_SAVE_VERSION: u32 = 2;
 
@@ -59,6 +59,8 @@ pub struct RunCheckpoint {
     pub momentum_overdrive: f32,
     pub momentum_tier: u8,
     pub pickups: Vec<(f32, f32, u8, f32)>,
+    pub shop_offers: Vec<(usize, u32)>,
+    pub shop_rerolls: u32,
 }
 
 impl RunCheckpoint {
@@ -105,6 +107,8 @@ impl RunCheckpoint {
             momentum_grace: game.momentum.grace,
             momentum_overdrive: game.momentum.overdrive,
             momentum_tier: game.momentum.tier,
+            shop_offers: game.shop.as_ref().map(|shop| shop.offers.iter().map(|offer| (ShopItem::CATALOG.iter().position(|item| *item == offer.item).unwrap_or(0), offer.price)).collect()).unwrap_or_default(),
+            shop_rerolls: game.shop.as_ref().map(|shop| shop.rerolls).unwrap_or(0),
             pickups: game.pickups.iter().map(|pickup| {
                 let (kind, value) = match pickup.kind {
                     PickupKind::Gem { value } => (0, value),
@@ -177,7 +181,8 @@ impl RunCheckpoint {
         game.player.pos.y = self.player_y;
         game.player.hp = self.hp.clamp(1.0, game.player.max_hp);
         game.rng = Rng::new(self.seed);
-        game.shop = Some(IntermissionShop::new(game.wave, game.stats.luck, game.stats.shop_discount, &mut game.rng));
+        let offers = self.shop_offers.iter().filter_map(|(index, price)| ShopItem::CATALOG.get(*index).copied().map(|item| ShopOffer { item, price: *price })).collect();
+        game.shop = Some(IntermissionShop { offers, rerolls: self.shop_rerolls, wave: game.wave });
         game.state = State::Shop;
         game
     }
@@ -198,6 +203,8 @@ impl RunCheckpoint {
         for (kind, level) in &self.passives {
             out.push_str(&format!("passive={},{}\n", passive_index(*kind), level));
         }
+        out.push_str(&format!("shop_rerolls={}\n", self.shop_rerolls));
+        for (index, price) in &self.shop_offers { out.push_str(&format!("shop_offer={},{}\n", index, price)); }
         for relic in &self.relics {
             out.push_str(&format!("relic={}\n", relic_index(*relic)));
         }
@@ -213,6 +220,7 @@ impl RunCheckpoint {
         let mut passives = Vec::new();
         let mut relics = Vec::new();
         let mut pickups = Vec::new();
+        let mut shop_offers = Vec::new();
         for line in text.lines() {
             if let Some((key, value)) = line.split_once('=') {
                 match key {
@@ -238,6 +246,10 @@ impl RunCheckpoint {
                     "relic" => {
                         let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
                         relics.push(*RelicKind::ALL.get(index).ok_or("Реликвия: неизвестный тип")?);
+                    }
+                    "shop_offer" => {
+                        let parts: Vec<_> = value.split(',').collect();
+                        if parts.len() == 2 { shop_offers.push((parts[0].parse().map_err(|_| "Магазин: индекс")?, parts[1].parse().map_err(|_| "Магазин: цена")?)); }
                     }
                     "pickup" => {
                         let parts: Vec<_> = value.split(',').collect();
@@ -284,7 +296,7 @@ impl RunCheckpoint {
             contract_reward:int("contract_reward")?, contract_completed:int("contract_completed")? != 0,
             momentum_streak:int("momentum_streak")? as u32, momentum_best_streak:int("momentum_best_streak")? as u32,
             momentum_grace:number("momentum_grace")?, momentum_overdrive:number("momentum_overdrive")?, momentum_tier:int("momentum_tier")? as u8,
-            pickups,
+            pickups, shop_offers, shop_rerolls:int("shop_rerolls")? as u32,
         })
     }
 
@@ -346,6 +358,7 @@ mod tests {
             contract_kind: ContractKind::BossBreaker, contract_progress: 1.0, contract_target: 2.0, contract_reward: 110, contract_completed: false,
             momentum_streak: 12, momentum_best_streak: 24, momentum_grace: 3.0, momentum_overdrive: 5.0, momentum_tier: 2,
             pickups: vec![(3.0, 4.0, 0, 5.0)],
+            shop_offers: vec![(0, 45), (8, 24)], shop_rerolls: 2,
         };
         let restored = RunCheckpoint::from_text(&checkpoint.to_text()).unwrap();
         assert_eq!(restored, checkpoint);
