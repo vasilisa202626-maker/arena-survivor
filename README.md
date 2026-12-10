@@ -110,6 +110,7 @@ cargo test            # 106 тестов: движок, звук, мета, ге
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1
 cargo run --release --bin balance -- --runs 50 --character oracle --difficulty nightmare --json
 cargo run --release --bin balance -- --character oracle --difficulty normal --seed-set 1-100 --policy melee --json
+powershell -ExecutionPolicy Bypass -File .\scripts\test-balance-matrix.ps1
 cargo run --release --bin balance -- --help
 ```
 
