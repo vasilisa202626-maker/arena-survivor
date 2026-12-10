@@ -901,6 +901,8 @@ pub struct Game {
     pub gold_spent: u64,
     /// Фактическое направление последнего выстрела (для поворота оружия).
     pub aim_dir: Vec2,
+    /// ЛКМ удерживается (для лазера прицела).
+    pub shooting: bool,
     /// Постоянное мастерство оружия, скопированное из профиля.
     pub weapon_mastery: [u8; 8],
 }
@@ -992,6 +994,7 @@ impl Game {
             dash_dir: Vec2::new(1.0, 0.0),
             gold_spent: 0,
             aim_dir: Vec2::new(1.0, 0.0),
+            shooting: false,
             weapon_mastery: meta.weapon_levels,
         };
         game.wave = 1;
@@ -1634,6 +1637,7 @@ impl Game {
             }
         };
         // ЛКМ — ручной огонь по курсору; без ЛКМ оружие само выбирает ближайшую цель.
+        self.shooting = input.shoot;
         let auto_target = if input.shoot {
             None
         } else {

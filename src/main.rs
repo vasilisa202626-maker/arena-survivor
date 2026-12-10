@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.16: Weapon Command".to_owned(),
+        window_title: "Arena Survivor 5.17: Radiant Arena".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -986,9 +986,23 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
 // ---------------------------------------------------------- меню и профиль
 
 fn panel(x: f32, y: f32, w: f32, h: f32, accent: mq::Color) {
-    mq::draw_rectangle(x, y, w, h, mq::Color::new(0.05, 0.07, 0.11, 0.94));
-    mq::draw_rectangle(x, y, w, 3.0, accent);
-    mq::draw_rectangle_lines(x, y, w, h, 1.5, mq::Color::new(0.20, 0.28, 0.36, 1.0));
+    draw_vertical_gradient(
+        x,
+        y,
+        w,
+        h,
+        mq::Color::new(0.075, 0.105, 0.16, 0.96),
+        mq::Color::new(0.028, 0.040, 0.070, 0.96),
+    );
+    glow_line(
+        Vec2::new(x, y),
+        Vec2::new(x + w, y),
+        fade(accent, 0.55),
+        2.0,
+    );
+    mq::draw_rectangle(x, y, w, 2.5, accent);
+    mq::draw_rectangle(x, y + 2.5, w, 1.0, fade(mq::WHITE, 0.06));
+    mq::draw_rectangle_lines(x, y, w, h, 1.5, mq::Color::new(0.22, 0.30, 0.38, 1.0));
 }
 
 fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq::Color) {
@@ -1120,6 +1134,15 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         );
         if active {
             mq::draw_rectangle(card_x, y, 6.0, button_h, accent);
+            let pulse = (time * 3.0).sin() * 0.5 + 0.5;
+            mq::draw_rectangle_lines(
+                card_x - 3.0,
+                y - 3.0,
+                card_w + 6.0,
+                button_h + 6.0,
+                1.5,
+                fade(accent, 0.18 + pulse * 0.16),
+            );
         }
         mq::draw_text(
             format!("{}", index + 1),
@@ -1857,6 +1880,23 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
             if active { 3.0 } else { 1.5 },
             border,
         );
+        if active {
+            let pulse = (mq::get_time() as f32 * 3.0).sin() * 0.5 + 0.5;
+            mq::draw_rectangle_lines(
+                x - 4.0,
+                y - 4.0,
+                card_width + 8.0,
+                card_height + 8.0,
+                1.0,
+                fade(border, 0.18 + pulse * 0.18),
+            );
+            glow(
+                Vec2::new(x + card_width * 0.5, y + card_height * 0.5),
+                card_width * 0.45,
+                fade(border, 0.05),
+                3,
+            );
+        }
         draw_hero_icon(
             *character,
             Vec2::new(x + card_width - 30.0, y + 24.0),
@@ -2128,8 +2168,8 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     let screen_size = to_math(screen);
-    mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
-
+    mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
+    draw_run_backdrop(screen_size, mq::get_time() as f32);
     draw_arena(game, screen_size);
     draw_aura(game, screen_size);
     draw_pickups(game, screen_size);
@@ -2143,6 +2183,7 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
+    draw_vignette(screen_size);
 
     draw_hud(game, screen);
     draw_ability(game, screen);
@@ -2324,7 +2365,16 @@ fn draw_health_bar(pos: Vec2, radius: f32, fraction: f32, accent: mq::Color) {
         mq::Color::new(0.03, 0.04, 0.06, 0.9),
     );
     mq::draw_rectangle(x, y, width, 4.0, mq::Color::new(0.10, 0.12, 0.16, 1.0));
-    mq::draw_rectangle(x, y, width * fraction.clamp(0.0, 1.0), 4.0, accent);
+    let filled = width * fraction.clamp(0.0, 1.0);
+    mq::draw_rectangle(x, y, filled, 4.0, shade(accent, 0.65, 1.0));
+    mq::draw_rectangle(x, y, filled, 2.0, mix(accent, mq::WHITE, 0.25));
+    for tick in 1..4 {
+        let tx = x + width * tick as f32 / 4.0;
+        mq::draw_line(tx, y, tx, y + 4.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+    }
+    if filled > 0.0 {
+        mq::draw_circle(x + filled, y + 2.0, 2.2, fade(mq::WHITE, 0.65));
+    }
 }
 
 fn draw_eye(pos: Vec2, direction: Vec2, radius: f32, color: mq::Color) {
@@ -2531,6 +2581,126 @@ fn draw_enemy_model(
     }
 }
 
+fn mix(a: mq::Color, b: mq::Color, t: f32) -> mq::Color {
+    let t = t.clamp(0.0, 1.0);
+    mq::Color::new(
+        a.r + (b.r - a.r) * t,
+        a.g + (b.g - a.g) * t,
+        a.b + (b.b - a.b) * t,
+        a.a + (b.a - a.a) * t,
+    )
+}
+
+fn draw_vertical_gradient(x: f32, y: f32, w: f32, h: f32, top: mq::Color, bottom: mq::Color) {
+    let bands = 24;
+    for band in 0..bands {
+        let t0 = band as f32 / bands as f32;
+        let band_color = mix(top, bottom, t0);
+        mq::draw_rectangle(x, y + h * t0, w, h / bands as f32 + 1.0, band_color);
+    }
+}
+
+fn glow(center: Vec2, radius: f32, color: mq::Color, layers: u32) {
+    for layer in 0..layers {
+        let t = (layer + 1) as f32 / layers as f32;
+        mq::draw_circle(
+            center.x,
+            center.y,
+            radius * (0.35 + t * 0.9),
+            fade(color, color.a * (1.0 - t) * 0.5),
+        );
+    }
+}
+
+fn glow_line(a: Vec2, b: Vec2, color: mq::Color, width: f32) {
+    for step in 0..3 {
+        let grow = step as f32;
+        mq::draw_line(
+            a.x,
+            a.y,
+            b.x,
+            b.y,
+            width + grow * 4.0,
+            fade(color, color.a * (0.28 - step as f32 * 0.08)),
+        );
+    }
+    mq::draw_line(a.x, a.y, b.x, b.y, width, color);
+}
+
+fn draw_run_backdrop(screen: Vec2, time: f32) {
+    draw_vertical_gradient(
+        0.0,
+        0.0,
+        screen.x,
+        screen.y,
+        mq::Color::new(0.030, 0.045, 0.085, 1.0),
+        mq::Color::new(0.005, 0.010, 0.018, 1.0),
+    );
+    // Туманности.
+    for (index, (cx, cy, radius, tint)) in [
+        (0.18, 0.22, 360.0, mq::Color::new(0.10, 0.28, 0.42, 0.10)),
+        (0.78, 0.72, 420.0, mq::Color::new(0.34, 0.12, 0.38, 0.08)),
+        (0.62, 0.18, 280.0, mq::Color::new(0.08, 0.32, 0.30, 0.07)),
+    ]
+    .iter()
+    .enumerate()
+    {
+        let drift = (time * 0.03 + index as f32 * 1.7).sin() * 40.0;
+        mq::draw_circle(screen.x * cx + drift, screen.y * cy, *radius, *tint);
+    }
+    // Параллакс-звёзды.
+    for index in 0..120 {
+        let seed = index as f32;
+        let depth = 0.3 + (seed % 4.0) * 0.2;
+        let x = (seed * 613.7 + time * 6.0 * depth) % screen.x;
+        let y = (seed * 271.3 + time * 1.5 * depth) % screen.y;
+        let twinkle = (time * 2.0 + seed * 0.7).sin() * 0.5 + 0.5;
+        mq::draw_circle(
+            x,
+            y,
+            (0.6 + depth) * 1.1,
+            mq::Color::new(0.72, 0.82, 1.0, 0.04 + twinkle * 0.10 * depth),
+        );
+    }
+}
+
+fn draw_vignette(screen: Vec2) {
+    let bands = 10;
+    for band in 0..bands {
+        let t = band as f32 / bands as f32;
+        let alpha = 0.20 * (1.0 - t) * (1.0 - t);
+        let thickness = 44.0;
+        mq::draw_rectangle(
+            0.0,
+            screen.y * t * 0.18,
+            screen.x,
+            thickness * (1.0 - t),
+            mq::Color::new(0.0, 0.0, 0.02, alpha * 0.5),
+        );
+        mq::draw_rectangle(
+            0.0,
+            screen.y - thickness * (1.0 - t) - screen.y * t * 0.18,
+            screen.x,
+            thickness * (1.0 - t),
+            mq::Color::new(0.0, 0.0, 0.02, alpha * 0.5),
+        );
+        mq::draw_rectangle(
+            screen.x * t * 0.10,
+            0.0,
+            thickness * (1.0 - t),
+            screen.y,
+            mq::Color::new(0.0, 0.0, 0.02, alpha * 0.5),
+        );
+        mq::draw_rectangle(
+            screen.x - thickness * (1.0 - t) - screen.x * t * 0.10,
+            0.0,
+            thickness * (1.0 - t),
+            screen.y,
+            mq::Color::new(0.0, 0.0, 0.02, alpha * 0.5),
+        );
+    }
+}
+
 fn draw_arena(game: &Game, screen: Vec2) {
     let biome = biomes::for_wave(game.wave);
     let scale = game.camera.scale(screen);
@@ -2564,6 +2734,31 @@ fn draw_arena(game: &Game, screen: Vec2) {
         );
     }
 
+    // Плитка пола внутри арены.
+    let floor_corner = screen_pos(
+        &game.camera,
+        Vec2::new(-ARENA_HALF.x, -ARENA_HALF.y),
+        screen,
+    );
+    let floor_size =
+        screen_pos(&game.camera, Vec2::new(ARENA_HALF.x, ARENA_HALF.y), screen) - floor_corner;
+    let cells = 16.0;
+    let cell_w = floor_size.x / cells;
+    let cell_h = floor_size.y / cells;
+    for row in 0..cells as i32 {
+        for col in 0..cells as i32 {
+            if (row + col) % 2 == 0 {
+                mq::draw_rectangle(
+                    floor_corner.x + col as f32 * cell_w,
+                    floor_corner.y + row as f32 * cell_h,
+                    cell_w + 0.5,
+                    cell_h + 0.5,
+                    color_alpha(biome.grid, 0.035),
+                );
+            }
+        }
+    }
+
     let step = 100.0;
     let mut x = -ARENA_HALF.x;
     let mut index = 0;
@@ -2571,17 +2766,11 @@ fn draw_arena(game: &Game, screen: Vec2) {
         let top = screen_pos(&game.camera, Vec2::new(x, -ARENA_HALF.y), screen);
         let bottom = screen_pos(&game.camera, Vec2::new(x, ARENA_HALF.y), screen);
         let major = index % 4 == 0;
-        mq::draw_line(
-            top.x,
-            top.y,
-            bottom.x,
-            bottom.y,
-            if major { 1.5 } else { 1.0 },
-            if major {
-                color_alpha(biome.grid, 0.75)
-            } else {
-                color_alpha(biome.grid, 0.28)
-            },
+        glow_line(
+            top,
+            bottom,
+            color_alpha(biome.grid, if major { 0.55 } else { 0.16 }),
+            if major { 1.6 } else { 1.0 },
         );
         x += step;
         index += 1;
@@ -2592,17 +2781,11 @@ fn draw_arena(game: &Game, screen: Vec2) {
         let left = screen_pos(&game.camera, Vec2::new(-ARENA_HALF.x, y), screen);
         let right = screen_pos(&game.camera, Vec2::new(ARENA_HALF.x, y), screen);
         let major = index % 4 == 0;
-        mq::draw_line(
-            left.x,
-            left.y,
-            right.x,
-            right.y,
-            if major { 1.5 } else { 1.0 },
-            if major {
-                color_alpha(biome.grid, 0.75)
-            } else {
-                color_alpha(biome.grid, 0.28)
-            },
+        glow_line(
+            left,
+            right,
+            color_alpha(biome.grid, if major { 0.55 } else { 0.16 }),
+            if major { 1.6 } else { 1.0 },
         );
         y += step;
         index += 1;
@@ -2622,6 +2805,15 @@ fn draw_arena(game: &Game, screen: Vec2) {
         1.5,
         color_alpha(biome.border, 0.22),
     );
+    let rune_time = mq::get_time() as f32;
+    for rune in 0..8 {
+        let angle = rune_time * 0.25 + rune as f32 * std::f32::consts::TAU / 8.0;
+        let direction = Vec2::from_angle(angle);
+        let inner = center + direction * 92.0 * scale;
+        let outer = center + direction * 112.0 * scale;
+        glow_line(inner, outer, color_alpha(biome.border, 0.30), 1.5);
+    }
+    glow(center, 130.0 * scale, color_alpha(biome.border, 0.06), 3);
 
     let corner = screen_pos(
         &game.camera,
@@ -2629,6 +2821,22 @@ fn draw_arena(game: &Game, screen: Vec2) {
         screen,
     );
     let size = screen_pos(&game.camera, Vec2::new(ARENA_HALF.x, ARENA_HALF.y), screen) - corner;
+    mq::draw_rectangle_lines(
+        corner.x - 8.0,
+        corner.y - 8.0,
+        size.x + 16.0,
+        size.y + 16.0,
+        18.0,
+        color_alpha(biome.border, 0.08),
+    );
+    mq::draw_rectangle_lines(
+        corner.x - 3.0,
+        corner.y - 3.0,
+        size.x + 6.0,
+        size.y + 6.0,
+        8.0,
+        color_alpha(biome.border, 0.16),
+    );
     mq::draw_rectangle_lines(corner.x, corner.y, size.x, size.y, 3.0, color(biome.border));
     mq::draw_rectangle_lines(
         corner.x + 6.0,
@@ -2671,6 +2879,13 @@ fn draw_pickups(game: &Game, screen: Vec2) {
         let base = screen_pos(&game.camera, pickup.pos, screen);
         let bob = (time * 3.0 + pickup.pos.x * 0.02).sin() * 2.5;
         let pos = mq::vec2(base.x, base.y + bob);
+        mq::draw_circle(
+            base.x,
+            base.y + 8.0 * scale,
+            9.0 * scale,
+            mq::Color::new(0.0, 0.0, 0.0, 0.25),
+        );
+        mq::draw_circle_lines(pos.x, pos.y, 17.0 * scale, 1.0, fade(mq::WHITE, 0.12));
         match pickup.kind {
             PickupKind::Gem { .. } => {
                 mq::draw_poly(pos.x, pos.y, 4, 6.5 * scale, time * 2.0, color(COLOR_GEM));
@@ -2896,14 +3111,29 @@ fn draw_minimap(game: &Game, screen: mq::Vec2) {
     let height = 100.0;
     let x = screen.x - width - 20.0;
     let y = 84.0;
-    mq::draw_rectangle(x, y, width, height, mq::Color::new(0.03, 0.04, 0.07, 0.75));
+    draw_vertical_gradient(
+        x,
+        y,
+        width,
+        height,
+        mq::Color::new(0.05, 0.07, 0.11, 0.85),
+        mq::Color::new(0.02, 0.03, 0.06, 0.85),
+    );
+    mq::draw_rectangle_lines(
+        x - 4.0,
+        y - 4.0,
+        width + 8.0,
+        height + 8.0,
+        8.0,
+        mq::Color::new(0.20, 0.60, 0.58, 0.10),
+    );
     mq::draw_rectangle_lines(
         x,
         y,
         width,
         height,
         1.5,
-        mq::Color::new(0.25, 0.35, 0.45, 0.9),
+        mq::Color::new(0.30, 0.55, 0.55, 0.9),
     );
     let scale_x = width / (2.0 * ARENA_HALF.x);
     let scale_y = height / (2.0 * ARENA_HALF.y);
@@ -2924,11 +3154,18 @@ fn draw_minimap(game: &Game, screen: mq::Vec2) {
         mq::draw_circle(point.x, point.y, radius, color);
     }
     let player = to_map(game.player.pos);
+    let pulse = (mq::get_time() as f32 * 4.0).sin() * 0.5 + 0.5;
     mq::draw_circle(
         player.x,
         player.y,
-        3.0,
-        mq::Color::new(0.35, 0.95, 0.90, 1.0),
+        3.0 + pulse * 1.2,
+        mq::Color::new(0.35, 0.95, 0.90, 0.35),
+    );
+    mq::draw_circle(
+        player.x,
+        player.y,
+        2.4,
+        mq::Color::new(0.55, 1.0, 0.95, 1.0),
     );
 }
 
@@ -2951,6 +3188,13 @@ fn draw_bullets(game: &Game, screen: Vec2) {
     let spin = mq::get_time() as f32 * 9.0;
     for bullet in &game.bullets {
         let pos = screen_pos(&game.camera, bullet.pos, screen);
+        let dir = safe_dir(Vec2::new(bullet.vel.x, bullet.vel.y));
+        glow_line(
+            pos - dir * 22.0 * scale,
+            pos,
+            color_alpha(bullet.color, 0.30),
+            bullet.radius * scale * 0.8,
+        );
         mq::draw_circle(
             pos.x,
             pos.y,
@@ -3000,6 +3244,27 @@ fn draw_enemies(game: &Game, screen: Vec2) {
 
         draw_shadow(pos, radius, 0.28 * scale.min(1.5));
         let pos = Vec2::new(pos.x, pos.y - hop);
+        glow(
+            pos,
+            radius
+                * if enemy.kind == EnemyKind::Boss {
+                    2.6
+                } else {
+                    1.7
+                },
+            color_alpha(
+                enemy.kind.color(),
+                if enemy.kind == EnemyKind::Boss {
+                    0.14
+                } else {
+                    0.08
+                },
+            ),
+            3,
+        );
+        if enemy.hit_flash > 0.0 {
+            mq::draw_circle_lines(pos.x, pos.y, radius * 1.25, 2.0, fade(mq::WHITE, 0.55));
+        }
 
         if enemy.kind == EnemyKind::Boss {
             mq::draw_circle(
@@ -3081,6 +3346,13 @@ fn draw_orbs(game: &Game, screen: Vec2) {
     for (index, orb) in game.orbit_positions().iter().enumerate() {
         let pos = screen_pos(&game.camera, *orb, screen);
         let pulse = 1.0 + (time * 4.0 + index as f32 * 1.1).sin() * 0.15;
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            13.0 * scale * pulse,
+            1.0,
+            mq::Color::new(0.62, 0.85, 1.0, 0.28),
+        );
         mq::draw_circle(
             pos.x,
             pos.y,
@@ -3127,6 +3399,7 @@ fn draw_player(game: &Game, screen: Vec2) {
     let back = Vec2::new(-aim.x, -aim.y);
 
     draw_shadow(pos, radius, 0.30);
+    glow(pos, radius * 3.0, color_alpha(COLOR_PLAYER, 0.12), 4);
     // Покачивание корпуса и развевающийся плащ.
     let bob = (time * 9.0).sin() * radius * 0.05;
     let sway = (time * 6.0).sin() * radius * 0.18;
@@ -3186,6 +3459,12 @@ fn draw_player(game: &Game, screen: Vec2) {
         fade(shade(body_c, 0.72, 1.0), blink),
     );
     mq::draw_circle(pos.x, pos.y, radius, fade(shade(body_c, 1.05, 1.0), blink));
+    mq::draw_circle(
+        pos.x - radius * 0.30,
+        pos.y - radius * 0.34,
+        radius * 0.34,
+        fade(mq::WHITE, 0.16 * blink),
+    );
     mq::draw_circle_lines(
         pos.x,
         pos.y,
@@ -3332,6 +3611,28 @@ fn draw_player(game: &Game, screen: Vec2) {
         }
     }
 
+    if game.shooting {
+        let end = muzzle + aim * radius * 22.0;
+        glow_line(
+            muzzle,
+            end,
+            fade(mq::Color::new(0.45, 1.0, 0.85, 1.0), 0.30),
+            1.2,
+        );
+        mq::draw_circle(
+            end.x,
+            end.y,
+            3.5,
+            fade(mq::Color::new(0.75, 1.0, 0.95, 1.0), 0.8),
+        );
+        mq::draw_circle_lines(
+            end.x,
+            end.y,
+            7.0,
+            1.0,
+            fade(mq::Color::new(0.45, 1.0, 0.85, 1.0), 0.4),
+        );
+    }
     if game.muzzle_flash > 0.0 {
         mq::draw_circle(
             muzzle.x,
@@ -3442,6 +3743,14 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
     } else {
         mq::Color::new(0.40, 0.46, 0.55, 1.0)
     };
+    if ready {
+        glow(
+            Vec2::new(x + size * 0.5, y + size * 0.5),
+            size * 0.95,
+            fade(accent, 0.22),
+            3,
+        );
+    }
     mq::draw_rectangle(x, y, size, size, mq::Color::new(0.07, 0.10, 0.15, 0.92));
     mq::draw_rectangle_lines(x, y, size, size, 2.0, accent);
     let progress = game.ability_progress();
@@ -3465,34 +3774,36 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
 fn draw_hud(game: &Game, screen: mq::Vec2) {
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
-    // Панели HUD: тёмные полосы сверху и снизу для читаемости на любом фоне.
-    mq::draw_rectangle(
+    // Панели HUD: мягкие градиенты сверху и снизу.
+    draw_vertical_gradient(
         0.0,
         0.0,
         screen.x,
         176.0,
-        mq::Color::new(0.02, 0.03, 0.05, 0.45),
+        mq::Color::new(0.02, 0.03, 0.06, 0.78),
+        mq::Color::new(0.02, 0.03, 0.05, 0.0),
     );
     mq::draw_rectangle(
         0.0,
         176.0,
         screen.x,
         1.0,
-        mq::Color::new(0.30, 0.60, 0.58, 0.35),
+        mq::Color::new(0.30, 0.60, 0.58, 0.28),
     );
-    mq::draw_rectangle(
+    draw_vertical_gradient(
         0.0,
         screen.y - 118.0,
         screen.x,
         118.0,
-        mq::Color::new(0.02, 0.03, 0.05, 0.42),
+        mq::Color::new(0.02, 0.03, 0.05, 0.0),
+        mq::Color::new(0.02, 0.03, 0.06, 0.72),
     );
     mq::draw_rectangle(
         0.0,
         screen.y - 118.0,
         screen.x,
         1.0,
-        mq::Color::new(0.30, 0.60, 0.58, 0.30),
+        mq::Color::new(0.30, 0.60, 0.58, 0.25),
     );
 
     let biome = biomes::for_wave(game.wave);
@@ -3678,15 +3989,30 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         20.0,
         hp_width,
         16.0,
-        mq::Color::new(0.12, 0.12, 0.16, 1.0),
+        mq::Color::new(0.08, 0.08, 0.12, 1.0),
     );
-    mq::draw_rectangle(
+    let hp_fill = hp_width * game.hp_fraction();
+    draw_vertical_gradient(
         22.0,
         20.0,
-        hp_width * game.hp_fraction(),
+        hp_fill,
         16.0,
-        mq::Color::new(0.85, 0.25, 0.30, 1.0),
+        mq::Color::new(0.98, 0.42, 0.38, 1.0),
+        mq::Color::new(0.72, 0.14, 0.20, 1.0),
     );
+    mq::draw_rectangle(22.0, 20.0, hp_fill, 4.0, fade(mq::WHITE, 0.22));
+    if hp_fill > 0.0 {
+        mq::draw_circle(
+            22.0 + hp_fill,
+            28.0,
+            3.0,
+            fade(mq::Color::new(1.0, 0.75, 0.60, 1.0), 0.8),
+        );
+    }
+    for tick in 1..5 {
+        let tx = 22.0 + hp_width * tick as f32 / 5.0;
+        mq::draw_line(tx, 20.0, tx, 36.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+    }
     mq::draw_text(
         format!("HP {:.0}/{:.0}", game.player.hp.ceil(), game.player.max_hp),
         22.0,
@@ -3739,13 +4065,19 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             12.0,
             mq::Color::new(0.10, 0.05, 0.08, 1.0),
         );
-        mq::draw_rectangle(
+        draw_vertical_gradient(
             x,
             76.0,
             bar_width * fraction,
             12.0,
-            mq::Color::new(0.85, 0.15, 0.25, 1.0),
+            mq::Color::new(1.0, 0.35, 0.35, 1.0),
+            mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
+        mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
+        for tick in 1..4 {
+            let tx = x + bar_width * tick as f32 / 4.0;
+            mq::draw_line(tx, 76.0, tx, 88.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.4));
+        }
         let boss_name = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
@@ -3904,20 +4236,43 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
 
     // Полоса опыта.
     let xp_y = screen.y - 34.0;
+    let xp_width = screen.x - 44.0;
     mq::draw_rectangle(
         22.0,
         xp_y,
-        screen.x - 44.0,
+        xp_width,
         12.0,
-        mq::Color::new(0.10, 0.12, 0.16, 1.0),
+        mq::Color::new(0.08, 0.10, 0.14, 1.0),
     );
-    mq::draw_rectangle(
+    let xp_fill = xp_width * game.xp_fraction();
+    draw_vertical_gradient(
         22.0,
         xp_y,
-        (screen.x - 44.0) * game.xp_fraction(),
+        xp_fill,
         12.0,
-        mq::Color::new(0.30, 0.85, 0.80, 1.0),
+        mq::Color::new(0.55, 1.0, 0.90, 1.0),
+        mq::Color::new(0.18, 0.62, 0.58, 1.0),
     );
+    mq::draw_rectangle(22.0, xp_y, xp_fill, 3.0, fade(mq::WHITE, 0.20));
+    if xp_fill > 0.0 {
+        glow(
+            Vec2::new(22.0 + xp_fill, xp_y + 6.0),
+            12.0,
+            fade(mq::Color::new(0.55, 1.0, 0.90, 1.0), 0.28),
+            3,
+        );
+    }
+    for tick in 1..8 {
+        let tx = 22.0 + xp_width * tick as f32 / 8.0;
+        mq::draw_line(
+            tx,
+            xp_y,
+            tx,
+            xp_y + 12.0,
+            1.0,
+            mq::Color::new(0.0, 0.0, 0.0, 0.30),
+        );
+    }
     mq::draw_text(
         format!("ОПЫТ {:.0}/{:.0}", game.xp, game.xp_next),
         22.0,
