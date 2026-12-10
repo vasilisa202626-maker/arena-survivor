@@ -298,11 +298,16 @@ impl RunCheckpoint {
     }
 
     pub fn load(path: &Path) -> Option<Self> {
-        fs::read_to_string(path).ok().and_then(|text| Self::from_text(&text).ok())
+        if let Ok(text) = fs::read_to_string(path) {
+            if let Ok(checkpoint) = Self::from_text(&text) { return Some(checkpoint); }
+        }
+        fs::read_to_string(path.with_extension("bak"))
+            .ok().and_then(|text| Self::from_text(&text).ok())
     }
 
     pub fn clear(path: &Path) {
         let _ = fs::remove_file(path);
+        let _ = fs::remove_file(path.with_extension("bak"));
     }
 }
 
