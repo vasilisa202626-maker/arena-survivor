@@ -1215,7 +1215,7 @@ impl Game {
                         warn: 1.25,
                         damage: (22.0 + self.wave as f32 * 0.35) * self.difficulty.damage_mult(),
                     });
-                } else if enemy.boss_archetype == Some(BossArchetype::Broodmother) {
+                } else if matches!(enemy.boss_archetype, Some(BossArchetype::Broodmother | BossArchetype::Devourer)) {
                     let spread = if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
                     for (dx, dy) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                         self.hazards.push(Hazard {
@@ -1235,13 +1235,13 @@ impl Game {
                 self.events.push(GameEvent::Bomb);
                 self.camera.shake.add(0.2);
             }
-            if matches!(enemy.boss_archetype, Some(BossArchetype::Artillerist | BossArchetype::Harbinger)) && special_timer <= 0.0 {
+            if matches!(enemy.boss_archetype, Some(BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger)) && special_timer <= 0.0 {
                 let phase_factor = if enemy.boss_phase >= 3 { 0.78 } else if enemy.boss_phase == 2 { 0.90 } else { 1.0 };
                 special_timer = if enemy.boss_phase >= 3 { 5.2 } else if enemy.boss_phase == 2 { 6.8 } else { 8.5 };
                 let aim = player_pos - enemy.pos;
                 beams.push(BossBeam {
                     origin: enemy.pos, angle: aim.y.atan2(aim.x),
-                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { -1.05 * phase_factor } else { 0.82 * phase_factor },
+                    angular_speed: if matches!(enemy.boss_archetype, Some(BossArchetype::Harbinger | BossArchetype::Stormcaller)) { -1.05 * phase_factor } else { 0.82 * phase_factor },
                     length: 1700.0, width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) { 54.0 } else { 42.0 },
                     warn: 1.15, life: if enemy.boss_phase >= 3 { 2.8 } else { 2.2 },
                     damage: (17.0 + self.wave as f32 * 0.45) * self.difficulty.damage_mult(),
@@ -1832,7 +1832,11 @@ impl Game {
                         kind: PickupKind::Chest,
                         collected: false,
                     });
-                    self.earned_gold += self.gold_gain(40.0);
+                    let difficulty_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 20.0, Difficulty::Nightmare => 55.0 };
+                    self.earned_gold += self.gold_gain(40.0 + difficulty_bounty);
+                    if self.difficulty == Difficulty::Nightmare {
+                        self.pickups.push(Pickup { pos: pos + Vec2::new(-30.0, 0.0), kind: PickupKind::Chest, collected: false });
+                    }
                     self.enemies.clear();
                     self.bullets.clear();
                     self.enemy_bullets.clear();
@@ -2404,9 +2408,9 @@ impl Game {
             (1.0 + self.wave as f32 * 0.03) * self.difficulty.damage_mult() * profile.damage,
         );
         boss.boss_archetype = Some(archetype);
-        boss.volley_timer = match archetype { BossArchetype::Artillerist | BossArchetype::Harbinger => 2.4, _ => 4.0 };
-        boss.summon_timer = match archetype { BossArchetype::Broodmother | BossArchetype::Harbinger => 3.2, _ => 5.0 };
-        boss.hazard_timer = match archetype { BossArchetype::Warden => 2.5, BossArchetype::Harbinger => 1.8, _ => 3.0 };
+        boss.volley_timer = match archetype { BossArchetype::Artillerist | BossArchetype::Stormcaller | BossArchetype::Harbinger => 2.4, _ => 4.0 };
+        boss.summon_timer = match archetype { BossArchetype::Broodmother | BossArchetype::Devourer | BossArchetype::Harbinger => 3.2, _ => 5.0 };
+        boss.hazard_timer = match archetype { BossArchetype::Warden | BossArchetype::Devourer => 2.5, BossArchetype::Harbinger => 1.8, BossArchetype::Stormcaller => 2.1, _ => 3.0 };
         let entity = self.enemies.insert(boss);
         self.boss = Some(entity);
         self.events.push(GameEvent::BossSpawn);
