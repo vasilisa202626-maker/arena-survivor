@@ -2920,6 +2920,24 @@ mod orbit_radius_tests {
             }
         }
     }
+
+    #[test]
+    fn solar_bastion_extends_orbit_radius_and_adds_an_orb() {
+        let mut game = game_with_orbit(4, true, false);
+        let mut aura = Weapon::new(WeaponKind::Aura);
+        aura.evolved = true;
+        game.weapons.push(aura);
+
+        let expected = 90.0 * game.stats.area;
+        let radius = game.orbit_radius().expect("Orbit is owned");
+        assert!((radius - expected).abs() < 1e-4);
+
+        let positions = game.orbit_positions();
+        assert_eq!(positions.len(), orbit_count(4, true) as usize + 1);
+        for position in positions {
+            assert!((position.dist(game.player.pos) - radius).abs() < 1e-3);
+        }
+    }
 }
 
 struct Hit {
