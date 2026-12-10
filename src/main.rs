@@ -24,7 +24,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.2: Relic Resonance".to_owned(),
+        window_title: "Arena Survivor 5.3: Arsenal Ascendant".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -1518,6 +1518,11 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::Color::new(0.65, 0.73, 0.84, 1.0)
     });
 
+    if !game.gear.is_empty() {
+        let gear_names = game.gear.iter().map(|item| item.name()).collect::<Vec<_>>().join(" / ");
+        mq::draw_text(&format!("ЭКИПИРОВКА: {}", gear_names), 22.0, 166.0, 13.0, mq::Color::new(0.42, 0.92, 0.72, 1.0));
+    }
+
     if !game.relics.is_empty() {
         let relic_names = game.relics.iter().map(|relic| relic.name()).collect::<Vec<_>>().join(" / ");
         mq::draw_text(&format!("РЕЛИКВИИ: {}", relic_names), 22.0, 126.0, 13.0, mq::Color::new(0.78, 0.68, 1.0, 1.0));
@@ -1827,11 +1832,12 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
     for (index, choice) in choices.iter().enumerate() {
         let x = start_x + index as f32 * (card_width + gap);
         let accent = match choice {
-            Choice::Evolve(_) => mq::Color::new(0.98, 0.85, 0.30, 1.0),
+            Choice::Evolve(_) | Choice::EvolveAlt(_) => mq::Color::new(0.98, 0.85, 0.30, 1.0),
             Choice::Weapon(kind) => color(kind.color()),
             Choice::Passive(_) => mq::Color::new(0.30, 0.85, 0.80, 1.0),
             Choice::Gold(_) => color(COLOR_COIN),
             Choice::Relic(kind) => color(kind.color()),
+            Choice::Gear(_) => mq::Color::new(0.30, 0.92, 0.72, 1.0),
         };
         mq::draw_rectangle(
             x,
