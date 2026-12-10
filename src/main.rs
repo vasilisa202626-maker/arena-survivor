@@ -1745,7 +1745,7 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             mq::draw_text(format!("{} золота", offer.price), x + 14.0, y + 142.0, 19.0, color(COLOR_COIN));
             mq::draw_text("нажмите для покупки", x + 14.0, y + 174.0, 13.0, accent);
         }
-        text_center(&format!("R - обновить товары ({} золота) | S - начать следующую волну", shop.reroll_cost()), y + card_height + 52.0, 18.0, mq::Color::new(0.72, 0.78, 0.88, 1.0), screen);
+        text_center(&format!("R - обновить товары ({} золота) | S - начать следующую волну", shop.reroll_cost(game.stats.reroll_discount)), y + card_height + 52.0, 18.0, mq::Color::new(0.72, 0.78, 0.88, 1.0), screen);
     }
 }
 
