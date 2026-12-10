@@ -6,7 +6,7 @@
 
 | Параметр | Значение |
 |---|---|
-| Версия | 5.4.1 |
+| Версия | 5.4.2 |
 | Ветка | arena-dominion-legendary-54 |
 | База | PR #11, Arsenal Ascendant 5.3; интегрировано в main на Windows |
 | Проверки | Windows: fmt/clippy/143 теста/release — зелёные; матрица 24 батча прогнана, см. BALANCE_PASS_REPORT.md |
