@@ -273,6 +273,8 @@ pub struct MetaProgress {
     pub achievements: [bool; 14],
     /// Звук выключен игроком.
     pub muted: bool,
+    /// Permanent trophies from the two hidden bosses (bits 0 and 1).
+    pub secret_boss_mask: u8,
 }
 
 impl MetaProgress {
@@ -310,6 +312,16 @@ impl MetaProgress {
         for upgrade in MetaUpgrade::ALL {
             upgrade.apply(self.level(upgrade), stats);
         }
+        let trophies = (self.secret_boss_mask & 0b11).count_ones() as f32;
+        stats.might += trophies * 0.015;
+        stats.luck += trophies * 0.015;
+    }
+
+    /// Persist newly earned hidden-boss trophies; returns the number of new ones.
+    pub fn unlock_secret_bosses(&mut self, mask: u8) -> u32 {
+        let before = self.secret_boss_mask & 0b11;
+        self.secret_boss_mask |= mask & 0b11;
+        (self.secret_boss_mask & 0b11 & !before).count_ones()
     }
 
     pub fn unlocked(&self, achievement: Achievement) -> bool {
@@ -382,6 +394,10 @@ impl MetaProgress {
     pub fn to_text(&self) -> String {
         let mut text = format!("save_version=2\ngold={}\n", self.gold);
         text.push_str(&format!("difficulty={}\n", self.difficulty));
+        text.push_str(&format!(
+            "secret_boss_mask={}\n",
+            self.secret_boss_mask & 0b11
+        ));
         text.push_str(&format!("muted={}\n", u8::from(self.muted)));
         for upgrade in MetaUpgrade::ALL {
             text.push_str(&format!("{}={}\n", upgrade.key(), self.level(upgrade)));
@@ -412,6 +428,9 @@ impl MetaProgress {
             match key.trim() {
                 "gold" => progress.gold = value.parse().unwrap_or(0),
                 "difficulty" => progress.difficulty = value.parse().unwrap_or(0).min(2),
+                "secret_boss_mask" => {
+                    progress.secret_boss_mask = value.parse::<u8>().unwrap_or(0) & 0b11
+                }
                 "muted" => progress.muted = value.parse::<u8>().unwrap_or(0) != 0,
                 "runs" => progress.records.runs = value.parse().unwrap_or(0),
                 "best_wave" => progress.records.best_wave = value.parse().unwrap_or(0),
@@ -474,6 +493,20 @@ impl MetaProgress {
 mod tests {
     use super::*;
     use crate::game::Stats;
+
+    #[test]
+    fn secret_boss_trophies_persist_and_grant_bounded_mastery() {
+        let mut progress = MetaProgress::default();
+        assert_eq!(progress.unlock_secret_bosses(1), 1);
+        assert_eq!(progress.unlock_secret_bosses(3), 1);
+        assert_eq!(progress.unlock_secret_bosses(3), 0);
+        let restored = MetaProgress::from_text(&progress.to_text());
+        assert_eq!(restored.secret_boss_mask, 3);
+        let mut stats = Stats::default();
+        restored.apply(&mut stats);
+        assert!((stats.might - 1.03).abs() < 1e-6);
+        assert!((stats.luck - 1.03).abs() < 1e-6);
+    }
 
     #[test]
     fn buying_requires_gold_and_levels_up() {

@@ -27,6 +27,7 @@ pub mod particles;
 pub mod relics;
 pub mod rng;
 pub mod run_save;
+pub mod secret_rooms;
 pub mod shop;
 pub mod spatial;
 pub mod synergy;

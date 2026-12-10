@@ -56,6 +56,39 @@ const DEVOURER: &[BossAttack] = &[
     BossAttack::Minefield,
     BossAttack::GroundRupture,
 ];
+const WARDEN_PHASE_TWO: &[BossAttack] = &[
+    BossAttack::Charge,
+    BossAttack::GroundRupture,
+    BossAttack::Volley,
+];
+const RAVAGER_PHASE_TWO: &[BossAttack] = &[
+    BossAttack::Charge,
+    BossAttack::Volley,
+    BossAttack::Minefield,
+];
+const STORMCALLER_PHASE_TWO: &[BossAttack] = &[
+    BossAttack::BeamSweep,
+    BossAttack::Volley,
+    BossAttack::Minefield,
+];
+const DEVOURER_PHASE_TWO: &[BossAttack] = &[
+    BossAttack::Summon,
+    BossAttack::Minefield,
+    BossAttack::GroundRupture,
+    BossAttack::Volley,
+];
+const HARBINGER_PHASE_TWO: &[BossAttack] = &[
+    BossAttack::BeamSweep,
+    BossAttack::GroundRupture,
+    BossAttack::Summon,
+    BossAttack::Volley,
+];
+const ABYSSAL_PHASE_TWO: &[BossAttack] = &[
+    BossAttack::GroundRupture,
+    BossAttack::Volley,
+    BossAttack::Summon,
+    BossAttack::BeamSweep,
+];
 const WARDEN_FINAL: &[BossAttack] = &[
     BossAttack::Charge,
     BossAttack::GroundRupture,
@@ -214,6 +247,19 @@ impl BossArchetype {
         }
     }
 
+    /// Selects the signature guardian for the biome in which the boss wave begins.
+    /// Secret bosses keep their dedicated wave slots and are selected separately.
+    pub fn for_biome(biome: crate::biomes::BiomeKind) -> Self {
+        match biome {
+            crate::biomes::BiomeKind::AshenFoundry => Self::Warden,
+            crate::biomes::BiomeKind::VerdantRift => Self::Ravager,
+            crate::biomes::BiomeKind::FrozenSanctum => Self::Stormcaller,
+            crate::biomes::BiomeKind::VoidCore => Self::Devourer,
+            crate::biomes::BiomeKind::SunkenArchive => Self::Artillerist,
+            crate::biomes::BiomeKind::CrimsonCitadel => Self::Harbinger,
+        }
+    }
+
     pub fn for_wave(wave: u32) -> Self {
         match wave {
             3 => Self::Warden,
@@ -249,6 +295,18 @@ impl BossArchetype {
                 Self::Harbinger => HARBINGER_FINAL,
                 Self::EclipseMonarch => ECLIPSE_FINAL,
                 Self::AbyssalTwin => ABYSSAL_FINAL,
+            }
+        } else if phase == 2 {
+            match self {
+                Self::Warden => WARDEN_PHASE_TWO,
+                Self::Ravager => RAVAGER_PHASE_TWO,
+                Self::Artillerist => ARTILLERIST_FINAL,
+                Self::Broodmother => BROODMOTHER_FINAL,
+                Self::Stormcaller => STORMCALLER_PHASE_TWO,
+                Self::Devourer => DEVOURER_PHASE_TWO,
+                Self::Harbinger => HARBINGER_PHASE_TWO,
+                Self::EclipseMonarch => ECLIPSE_FINAL,
+                Self::AbyssalTwin => ABYSSAL_PHASE_TWO,
             }
         } else {
             match self {
@@ -306,5 +364,37 @@ mod tests {
         assert_eq!(BossArchetype::for_wave(24), BossArchetype::EclipseMonarch);
         assert_eq!(BossArchetype::for_wave(30), BossArchetype::AbyssalTwin);
         assert_ne!(BossArchetype::for_wave(3), BossArchetype::for_wave(6));
+    }
+    #[test]
+    fn six_biomes_have_six_distinct_signature_guardians() {
+        use crate::biomes::BiomeKind::*;
+        let guardians = [
+            BossArchetype::for_biome(AshenFoundry),
+            BossArchetype::for_biome(VerdantRift),
+            BossArchetype::for_biome(FrozenSanctum),
+            BossArchetype::for_biome(VoidCore),
+            BossArchetype::for_biome(SunkenArchive),
+            BossArchetype::for_biome(CrimsonCitadel),
+        ];
+        for (index, guardian) in guardians.iter().enumerate() {
+            assert!(!guardians[index + 1..].contains(guardian));
+        }
+    }
+
+    #[test]
+    fn phase_two_escalates_each_biome_guardian() {
+        use crate::biomes::BiomeKind::*;
+        for biome in [
+            AshenFoundry,
+            VerdantRift,
+            FrozenSanctum,
+            VoidCore,
+            SunkenArchive,
+            CrimsonCitadel,
+        ] {
+            let boss = BossArchetype::for_biome(biome);
+            assert!(boss.phase_plan(2).attacks.len() > boss.phase_plan(1).attacks.len());
+            assert!(boss.phase_plan(3).warning_seconds < boss.phase_plan(2).warning_seconds);
+        }
     }
 }

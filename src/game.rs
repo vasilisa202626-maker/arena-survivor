@@ -19,6 +19,7 @@ use crate::momentum::KillMomentum;
 use crate::particles::{Burst, Particles};
 use crate::relics::RelicKind;
 use crate::rng::Rng;
+use crate::secret_rooms::SecretRoom;
 use crate::shop::IntermissionShop;
 use crate::spatial::SpatialHash;
 use crate::trials::RealmTrial;
@@ -479,6 +480,12 @@ pub enum EnemyKind {
     Tank,
     Elite,
     Boss,
+    EmberHound,
+    BriarGuard,
+    FrostWisp,
+    RiftStalker,
+    ArchiveSentinel,
+    CrimsonDuelist,
 }
 
 impl EnemyKind {
@@ -489,6 +496,12 @@ impl EnemyKind {
             EnemyKind::Tank => 24.0,
             EnemyKind::Elite => 28.0,
             EnemyKind::Boss => 46.0,
+            EnemyKind::EmberHound => 13.0,
+            EnemyKind::BriarGuard => 25.0,
+            EnemyKind::FrostWisp => 10.0,
+            EnemyKind::RiftStalker => 16.0,
+            EnemyKind::ArchiveSentinel => 22.0,
+            EnemyKind::CrimsonDuelist => 12.0,
         }
     }
 
@@ -499,6 +512,12 @@ impl EnemyKind {
             EnemyKind::Tank => 58.0,
             EnemyKind::Elite => 75.0,
             EnemyKind::Boss => 62.0,
+            EnemyKind::EmberHound => 142.0,
+            EnemyKind::BriarGuard => 52.0,
+            EnemyKind::FrostWisp => 188.0,
+            EnemyKind::RiftStalker => 112.0,
+            EnemyKind::ArchiveSentinel => 68.0,
+            EnemyKind::CrimsonDuelist => 156.0,
         }
     }
 
@@ -509,6 +528,12 @@ impl EnemyKind {
             EnemyKind::Tank => 120.0,
             EnemyKind::Elite => 240.0,
             EnemyKind::Boss => 900.0,
+            EnemyKind::EmberHound => 25.0,
+            EnemyKind::BriarGuard => 175.0,
+            EnemyKind::FrostWisp => 22.0,
+            EnemyKind::RiftStalker => 58.0,
+            EnemyKind::ArchiveSentinel => 145.0,
+            EnemyKind::CrimsonDuelist => 42.0,
         }
     }
 
@@ -519,6 +544,12 @@ impl EnemyKind {
             EnemyKind::Tank => 16.0,
             EnemyKind::Elite => 20.0,
             EnemyKind::Boss => 28.0,
+            EnemyKind::EmberHound => 13.0,
+            EnemyKind::BriarGuard => 19.0,
+            EnemyKind::FrostWisp => 8.0,
+            EnemyKind::RiftStalker => 14.0,
+            EnemyKind::ArchiveSentinel => 17.0,
+            EnemyKind::CrimsonDuelist => 16.0,
         }
     }
 
@@ -529,6 +560,12 @@ impl EnemyKind {
             EnemyKind::Tank => 8.0,
             EnemyKind::Elite => 25.0,
             EnemyKind::Boss => 120.0,
+            EnemyKind::EmberHound => 5.0,
+            EnemyKind::BriarGuard => 11.0,
+            EnemyKind::FrostWisp => 6.0,
+            EnemyKind::RiftStalker => 7.0,
+            EnemyKind::ArchiveSentinel => 10.0,
+            EnemyKind::CrimsonDuelist => 8.0,
         }
     }
 
@@ -539,6 +576,12 @@ impl EnemyKind {
             EnemyKind::Tank => Rgba::rgb(168, 85, 247),
             EnemyKind::Elite => Rgba::rgb(249, 115, 22),
             EnemyKind::Boss => Rgba::rgb(190, 18, 60),
+            EnemyKind::EmberHound => Rgba::rgb(249, 115, 22),
+            EnemyKind::BriarGuard => Rgba::rgb(34, 197, 94),
+            EnemyKind::FrostWisp => Rgba::rgb(125, 211, 252),
+            EnemyKind::RiftStalker => Rgba::rgb(192, 132, 252),
+            EnemyKind::ArchiveSentinel => Rgba::rgb(103, 232, 249),
+            EnemyKind::CrimsonDuelist => Rgba::rgb(251, 113, 133),
         }
     }
 
@@ -549,6 +592,12 @@ impl EnemyKind {
             EnemyKind::Tank => "tank",
             EnemyKind::Elite => "elite",
             EnemyKind::Boss => "boss",
+            EnemyKind::EmberHound => "ember_hound",
+            EnemyKind::BriarGuard => "briar_guard",
+            EnemyKind::FrostWisp => "frost_wisp",
+            EnemyKind::RiftStalker => "rift_stalker",
+            EnemyKind::ArchiveSentinel => "archive_sentinel",
+            EnemyKind::CrimsonDuelist => "crimson_duelist",
         }
     }
 
@@ -823,6 +872,10 @@ pub struct Game {
     pub realm_trial: RealmTrial,
     pub elite_kills: u32,
     pub boss_kills: u32,
+    /// Optional chamber challenge for the current realm.
+    pub secret_room: SecretRoom,
+    /// Bit 0: Eclipse Monarch; bit 1: Abyssal Twins.
+    pub secret_boss_mask: u8,
 }
 
 impl Game {
@@ -902,6 +955,11 @@ impl Game {
             realm_trial: RealmTrial::for_biome(crate::biomes::for_wave(1).kind),
             elite_kills: 0,
             boss_kills: 0,
+            secret_room: SecretRoom {
+                active: false,
+                ..SecretRoom::for_biome(crate::biomes::for_wave(1).kind)
+            },
+            secret_boss_mask: 0,
         };
         game.wave = 1;
         game.spawn_wave();
@@ -2059,11 +2117,36 @@ impl Game {
             );
             self.camera.shake.add(0.3);
         }
+        if self.secret_room.register_kill(kind) {
+            self.earned_gold += self.secret_room.reward;
+            self.pickups.push(Pickup {
+                pos,
+                kind: PickupKind::Chest,
+                collected: false,
+            });
+            self.float_texts.spawn(
+                pos + Vec2::new(0.0, -78.0),
+                format!(
+                    "{} ПРОЙДЕНА: +{} ЗОЛОТА",
+                    self.secret_room.name.to_uppercase(),
+                    self.secret_room.reward
+                ),
+                COLOR_CRIT,
+                2.4,
+                17.0,
+            );
+            self.camera.shake.add(0.45);
+        }
         if kind == EnemyKind::Elite {
             self.elite_kills += 1;
         }
         if kind == EnemyKind::Boss {
             self.boss_kills += 1;
+            match BossArchetype::for_wave(self.wave) {
+                BossArchetype::EclipseMonarch => self.secret_boss_mask |= 1,
+                BossArchetype::AbyssalTwin => self.secret_boss_mask |= 2,
+                _ => {}
+            }
             // Every boss victory advances the hero's signature mastery.
             let reward_text = match self.character {
                 CharacterKind::Ranger => {
@@ -2799,6 +2882,17 @@ impl Game {
         }
         self.biome_hazard_timer = biome.hazard_profile().0 * 0.65;
         if wave > 1 && (wave - 1).is_multiple_of(4) {
+            self.secret_room = SecretRoom::for_biome(biome.kind);
+            self.float_texts.spawn(
+                self.player.pos + Vec2::new(0.0, -122.0),
+                format!(
+                    "ОТКРЫТА {}: {}",
+                    self.secret_room.name, self.secret_room.objective
+                ),
+                biome.accent,
+                2.4,
+                13.0,
+            );
             self.realm_trial = RealmTrial::for_biome(biome.kind);
             self.float_texts.spawn(
                 self.player.pos + Vec2::new(0.0, -92.0),
@@ -2811,9 +2905,22 @@ impl Game {
         for _ in 0..count {
             let pos = self.spawn_position();
             let roll = self.rng.next_f32();
-            let kind = if wave >= 4 && roll < tank_chance {
+            let biome_special = match biome.kind {
+                crate::biomes::BiomeKind::AshenFoundry => EnemyKind::EmberHound,
+                crate::biomes::BiomeKind::VerdantRift => EnemyKind::BriarGuard,
+                crate::biomes::BiomeKind::FrozenSanctum => EnemyKind::FrostWisp,
+                crate::biomes::BiomeKind::VoidCore => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::SunkenArchive => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::CrimsonCitadel => EnemyKind::CrimsonDuelist,
+            };
+            let special_chance = if wave >= 3 { 0.14 } else { 0.0 };
+            let tank_chance_end = special_chance + if wave >= 4 { tank_chance } else { 0.0 };
+            let runner_chance_end = tank_chance_end + if wave >= 2 { runner_chance } else { 0.0 };
+            let kind = if roll < special_chance {
+                biome_special
+            } else if wave >= 4 && roll < tank_chance_end {
                 EnemyKind::Tank
-            } else if wave >= 2 && roll < tank_chance + runner_chance {
+            } else if wave >= 2 && roll < runner_chance_end {
                 EnemyKind::Runner
             } else {
                 EnemyKind::Chaser
@@ -2860,7 +2967,11 @@ impl Game {
     fn spawn_boss(&mut self) {
         let pos = self.spawn_position();
         let wave_scale = boss_hp_scale(self.wave, self.difficulty);
-        let archetype = BossArchetype::for_wave(self.wave);
+        let archetype = if matches!(self.wave, 24 | 30) {
+            BossArchetype::for_wave(self.wave)
+        } else {
+            BossArchetype::for_biome(crate::biomes::for_wave(self.wave).kind)
+        };
         let profile = archetype.profile();
         let mut boss = Enemy::new(
             EnemyKind::Boss,
@@ -3141,6 +3252,54 @@ mod tests {
 
     fn new_game(character: CharacterKind, seed: u64) -> Game {
         Game::new(character, &MetaProgress::default(), seed)
+    }
+
+    #[test]
+    fn secret_room_completion_awards_gold_and_a_chest_once() {
+        let mut game = new_game(CharacterKind::Ranger, 700);
+        game.secret_room = SecretRoom {
+            target: 1,
+            active: true,
+            ..SecretRoom::for_biome(crate::biomes::BiomeKind::AshenFoundry)
+        };
+        let gold_before = game.earned_gold;
+        let chest_before = game
+            .pickups
+            .iter()
+            .filter(|pickup| pickup.kind == PickupKind::Chest)
+            .count();
+        let enemy = game.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            Vec2::new(100.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.kill_enemy(enemy, Vec2::ZERO, EnemyKind::Chaser);
+        assert!(game.secret_room.completed);
+        assert_eq!(game.earned_gold, gold_before + game.secret_room.reward);
+        assert_eq!(
+            game.pickups
+                .iter()
+                .filter(|pickup| pickup.kind == PickupKind::Chest)
+                .count(),
+            chest_before + 1
+        );
+    }
+
+    #[test]
+    fn secret_boss_victory_sets_the_correct_permanent_trophy_bit() {
+        let mut game = new_game(CharacterKind::Ranger, 701);
+        game.wave = 24;
+        let boss = game.enemies.insert(Enemy::new(
+            EnemyKind::Boss,
+            Vec2::new(100.0, 0.0),
+            1.0,
+            1.0,
+            1.0,
+        ));
+        game.kill_enemy(boss, Vec2::ZERO, EnemyKind::Boss);
+        assert_eq!(game.secret_boss_mask, 1);
     }
 
     #[test]
@@ -3915,5 +4074,27 @@ mod tests {
             &MetaProgress::default(),
         );
         assert!((game.damage_dealt - 7.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn biome_special_enemies_have_distinct_profiles() {
+        let kinds = [
+            EnemyKind::EmberHound,
+            EnemyKind::BriarGuard,
+            EnemyKind::FrostWisp,
+            EnemyKind::RiftStalker,
+            EnemyKind::ArchiveSentinel,
+            EnemyKind::CrimsonDuelist,
+        ];
+        for (index, kind) in kinds.iter().enumerate() {
+            assert!(kind.radius() > 0.0);
+            assert!(kind.speed() > 0.0);
+            assert!(kind.max_hp() > 0.0);
+            assert!(kind.damage() > 0.0);
+            assert!(!kind.is_boss());
+            assert!(!kinds[index + 1..].contains(kind));
+        }
+        assert!(EnemyKind::FrostWisp.speed() > EnemyKind::BriarGuard.speed());
+        assert!(EnemyKind::BriarGuard.max_hp() > EnemyKind::EmberHound.max_hp());
     }
 }

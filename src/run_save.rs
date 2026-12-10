@@ -13,7 +13,7 @@ use crate::relics::RelicKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 4;
+pub const RUN_SAVE_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -37,6 +37,10 @@ pub struct RunCheckpoint {
     pub kills: u32,
     pub elite_kills: u32,
     pub boss_kills: u32,
+    pub secret_room_progress: u32,
+    pub secret_room_completed: bool,
+    pub secret_room_active: bool,
+    pub secret_boss_mask: u8,
     pub damage_dealt: f64,
     pub damage_taken: f64,
     pub xp_collected: f64,
@@ -87,6 +91,10 @@ impl RunCheckpoint {
             kills: game.kills,
             elite_kills: game.elite_kills,
             boss_kills: game.boss_kills,
+            secret_room_progress: game.secret_room.progress,
+            secret_room_completed: game.secret_room.completed,
+            secret_room_active: game.secret_room.active,
+            secret_boss_mask: game.secret_boss_mask,
             damage_dealt: game.damage_dealt,
             damage_taken: game.damage_taken,
             xp_collected: game.xp_collected,
@@ -235,6 +243,12 @@ impl RunCheckpoint {
         game.kills = self.kills;
         game.elite_kills = self.elite_kills;
         game.boss_kills = self.boss_kills;
+        game.secret_room =
+            crate::secret_rooms::SecretRoom::for_biome(crate::biomes::for_wave(game.wave).kind);
+        game.secret_room.progress = self.secret_room_progress.min(game.secret_room.target);
+        game.secret_room.completed = self.secret_room_completed;
+        game.secret_room.active = self.secret_room_active;
+        game.secret_boss_mask = self.secret_boss_mask & 0b11;
         game.damage_dealt = self.damage_dealt;
         game.damage_taken = self.damage_taken;
         game.xp_collected = self.xp_collected;
@@ -289,7 +303,7 @@ impl RunCheckpoint {
             self.player_x, self.player_y, self.elapsed, self.kills, self.earned_gold,
             self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
         );
-        out.push_str(&format!("elite_kills={}\nboss_kills={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
+        out.push_str(&format!("elite_kills={}\nboss_kills={}\nsecret_room_progress={}\nsecret_room_completed={}\nsecret_room_active={}\nsecret_boss_mask={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.secret_room_progress, u8::from(self.secret_room_completed), u8::from(self.secret_room_active), self.secret_boss_mask & 0b11, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
         out.push_str(&format!(
             "elite_timer={}\nendless={}\n",
             self.elite_timer,
@@ -459,6 +473,25 @@ impl RunCheckpoint {
             kills: int("kills")? as u32,
             elite_kills: int("elite_kills")? as u32,
             boss_kills: int("boss_kills")? as u32,
+            secret_room_progress: fields
+                .get("secret_room_progress")
+                .and_then(|value| value.parse().ok())
+                .unwrap_or(0),
+            secret_room_completed: fields
+                .get("secret_room_completed")
+                .and_then(|value| value.parse::<u8>().ok())
+                .unwrap_or(0)
+                != 0,
+            secret_room_active: fields
+                .get("secret_room_active")
+                .and_then(|value| value.parse::<u8>().ok())
+                .unwrap_or(0)
+                != 0,
+            secret_boss_mask: fields
+                .get("secret_boss_mask")
+                .and_then(|value| value.parse::<u8>().ok())
+                .unwrap_or(0)
+                & 0b11,
             damage_dealt: float64("damage_dealt")?,
             damage_taken: float64("damage_taken")?,
             xp_collected: float64("xp_collected")?,
@@ -605,6 +638,10 @@ mod tests {
             kills: 77,
             elite_kills: 2,
             boss_kills: 1,
+            secret_room_progress: 8,
+            secret_room_completed: false,
+            secret_room_active: true,
+            secret_boss_mask: 1,
             damage_dealt: 1200.0,
             damage_taken: 80.0,
             xp_collected: 330.0,

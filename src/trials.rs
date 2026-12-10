@@ -39,7 +39,15 @@ impl RealmTrial {
             return false;
         }
         let points = match kind {
-            EnemyKind::Chaser | EnemyKind::Runner | EnemyKind::Tank => 1,
+            EnemyKind::Chaser
+            | EnemyKind::Runner
+            | EnemyKind::Tank
+            | EnemyKind::EmberHound
+            | EnemyKind::BriarGuard
+            | EnemyKind::FrostWisp
+            | EnemyKind::RiftStalker
+            | EnemyKind::ArchiveSentinel
+            | EnemyKind::CrimsonDuelist => 1,
             EnemyKind::Elite => 3,
             EnemyKind::Boss => 6,
         };
@@ -90,7 +98,6 @@ mod tests {
         assert!(target >= 20, "цель испытания задаётся профилем биома");
         assert!(!trial.register_kill(EnemyKind::Elite));
         assert_eq!(trial.progress, 3);
-        // Босс даёт 6 очков: добиваем цель, но награда должна сработать ровно раз.
         let mut completions = 0;
         for _ in 0..10 {
             if trial.register_kill(EnemyKind::Boss) {

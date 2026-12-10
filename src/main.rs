@@ -26,7 +26,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.10: World Dominion".to_owned(),
+        window_title: "Arena Survivor 5.13: Boss Dominion".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -476,6 +476,13 @@ async fn main() {
                 }
                 if mq::is_key_pressed(mq::KeyCode::Q) {
                     meta.gold += game.gold_earned();
+                    let trophies = meta.unlock_secret_bosses(game.secret_boss_mask);
+                    if trophies > 0 {
+                        toasts.push((
+                            format!("ТАЙНЫЕ ТРОФЕИ: открыто {} постоянных бонуса", trophies),
+                            4.5,
+                        ));
+                    }
                     save_meta(&meta, save_path.as_deref());
                     run_banked = true;
                     leave_run = Some((game.character.index(), game.difficulty));
@@ -493,6 +500,13 @@ async fn main() {
                 checkpoint = None;
                 checkpoint_saved_wave = None;
                 meta.gold += game.gold_earned();
+                let trophies = meta.unlock_secret_bosses(game.secret_boss_mask);
+                if trophies > 0 {
+                    toasts.push((
+                        format!("ТАЙНЫЕ ТРОФЕИ: открыто {} постоянных бонуса", trophies),
+                        4.5,
+                    ));
+                }
                 meta.records.consider(
                     game.wave,
                     game.kills,
@@ -1767,6 +1781,36 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         }
     }
 
+    let room = &game.secret_room;
+    mq::draw_text(
+        format!(
+            "ТАЙНАЯ КОМНАТА: {}",
+            if !room.active {
+                "откроется при смене биома".to_string()
+            } else {
+                format!(
+                    "{} | {}/{}{}",
+                    room.name,
+                    room.progress,
+                    room.target,
+                    if room.completed {
+                        " | НАГРАДА ПОЛУЧЕНА"
+                    } else {
+                        ""
+                    }
+                )
+            }
+        ),
+        22.0,
+        202.0,
+        12.0,
+        if room.completed {
+            mq::Color::new(0.98, 0.82, 0.38, 1.0)
+        } else {
+            mq::Color::new(0.72, 0.82, 0.94, 1.0)
+        },
+    );
+
     let trial = &game.realm_trial;
     mq::draw_text(
         format!(
@@ -1781,7 +1825,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             }
         ),
         22.0,
-        220.0,
+        238.0,
         12.0,
         if trial.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
