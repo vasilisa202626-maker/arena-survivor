@@ -9,6 +9,7 @@ pub mod audio;
 pub mod balance;
 pub mod bot;
 pub mod biomes;
+pub mod contracts;
 pub mod camera;
 pub mod characters;
 pub mod ecs;
