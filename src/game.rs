@@ -1704,7 +1704,7 @@ impl Game {
                     enemy.boss_phase = 3;
                     enemy.speed *= 1.18;
                     enemy.damage *= 1.15;
-                    enraged.push(enemy.pos);
+                    enraged.push((enemy.pos, enemy.boss_phase));
                 }
             }
             self.events.push(GameEvent::Hit);
