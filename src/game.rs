@@ -10,6 +10,7 @@ use crate::camera::Camera;
 use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
 use crate::relics::RelicKind;
+use crate::gear::GearKind;
 use crate::shop::IntermissionShop;
 use crate::bosses::BossArchetype;
 use crate::characters::CharacterKind;
@@ -271,6 +272,10 @@ impl WeaponKind {
         }
     }
 
+    pub fn alternate_evolved_name(self) -> &'static str {
+        match self { WeaponKind::Pistol => "Ионный пронзатель", WeaponKind::Shotgun => "Громовой залп", WeaponKind::Orbit => "Планетарный разлом", WeaponKind::Aura => "Солнечная корона", WeaponKind::Knife => "Фантомный шквал", WeaponKind::Lightning => "Цепная буря", WeaponKind::Boomerang => "Эхо-циклон", WeaponKind::Mine => "Сингулярность" }
+    }
+
     pub fn evolved_name(self) -> &'static str {
         match self {
             WeaponKind::Pistol => "Рельсотрон",
@@ -357,6 +362,7 @@ pub struct Weapon {
     pub kind: WeaponKind,
     pub level: u32,
     pub evolved: bool,
+    pub evolved_alt: bool,
     pub timer: f32,
 }
 
@@ -366,12 +372,13 @@ impl Weapon {
             kind,
             level: 1,
             evolved: false,
+            evolved_alt: false,
             timer: 0.0,
         }
     }
 
     pub fn display_name(&self) -> &'static str {
-        if self.evolved {
+        if self.evolved && self.evolved_alt { self.kind.alternate_evolved_name() } else if self.evolved {
             self.kind.evolved_name()
         } else {
             self.kind.name()
@@ -398,7 +405,9 @@ impl Weapon {
 pub enum Choice {
     Weapon(WeaponKind),
     Evolve(WeaponKind),
+    EvolveAlt(WeaponKind),
     Passive(PassiveKind),
+    Gear(GearKind),
     Gold(u32),
     Relic(RelicKind),
 }
@@ -408,6 +417,7 @@ impl Choice {
         match self {
             Choice::Weapon(kind) => kind.name().to_string(),
             Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
+            Choice::EvolveAlt(kind) => format!("АЛЬТ. ЭВОЛЮЦИЯ: {}", kind.alternate_evolved_name()),
             Choice::Passive(kind) => kind.name().to_string(),
             Choice::Gold(amount) => format!("+{amount} золота"),
             Choice::Relic(kind) => format!("РЕЛИКВИЯ: {}", kind.name()),
@@ -417,9 +427,9 @@ impl Choice {
     pub fn description(self) -> String {
         match self {
             Choice::Weapon(kind) => kind.description().to_string(),
-            Choice::Evolve(kind) => {
-                format!("{} -> {}", kind.name(), kind.evolved_name())
-            }
+            Choice::Evolve(kind) => format!("{} -> {}: мощь и пробитие", kind.name(), kind.evolved_name()),
+            Choice::EvolveAlt(kind) => format!("{} -> {}: особая специализация", kind.name(), kind.alternate_evolved_name()),
+            Choice::Gear(kind) => kind.description().to_string(),
             Choice::Passive(kind) => kind.description().to_string(),
             Choice::Gold(_) => "потратьте на постоянные улучшения".to_string(),
             Choice::Relic(kind) => kind.description().to_string(),
@@ -733,6 +743,7 @@ pub struct Game {
     pub passives: Vec<Passive>,
     /// One-time run relics; never written to the meta save.
     pub relics: Vec<RelicKind>,
+    pub gear: Vec<GearKind>,
     pub shop: Option<IntermissionShop>,
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
@@ -811,6 +822,7 @@ impl Game {
             weapons: vec![Weapon::new(character.starting_weapon())],
             passives: Vec::new(),
             relics: Vec::new(),
+            gear: Vec::new(),
             shop: None,
             shop_might_bonus: 0.0,
             shop_magnet_bonus: 0.0,
@@ -886,6 +898,10 @@ impl Game {
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         for relic in &self.relics { relic.apply(&mut stats); }
         crate::synergy::apply_relic_resonances(&self.relics, &mut stats);
+        for item in &self.gear { item.apply(&mut stats); }
+        let weapon_kinds = self.weapons.iter().map(|weapon| weapon.kind).collect::<Vec<_>>();
+        let passive_kinds = self.passives.iter().map(|passive| passive.kind).collect::<Vec<_>>();
+        crate::gear::apply_gear_affinities(&self.gear, &weapon_kinds, &passive_kinds, &mut stats);
         stats.might += self.shop_might_bonus;
         stats.magnet += self.shop_magnet_bonus;
         stats.max_hp += self.shop_max_hp_bonus;
@@ -2192,6 +2208,7 @@ impl Game {
         for weapon in &self.weapons {
             if self.evolution_ready(weapon.kind) {
                 pool.push(Choice::Evolve(weapon.kind));
+                pool.push(Choice::EvolveAlt(weapon.kind));
             }
         }
         // Upgrades for owned weapons, then new weapons while slots remain.
@@ -2217,6 +2234,13 @@ impl Game {
                 pool.push(Choice::Relic(*kind));
             }
         }
+        // Rare run equipment; no duplicates and only two slots.
+        if self.gear.len() < GearKind::MAX_SLOTS && self.rng.next_f32() < 0.16 {
+            let mut available = GearKind::ALL.to_vec();
+            available.retain(|kind| !self.gear.contains(kind));
+            self.rng.shuffle(&mut available);
+            if let Some(kind) = available.first() { pool.push(Choice::Gear(*kind)); }
+        }
         // Passives.
         for kind in PassiveKind::ALL {
             if self.passive_level(kind) < PassiveKind::MAX_LEVEL {
@@ -2241,21 +2265,24 @@ impl Game {
                     self.weapons.push(Weapon::new(kind));
                 }
             }
-            Choice::Evolve(kind) => {
+            Choice::Evolve(kind) | Choice::EvolveAlt(kind) => {
+                let alternate = matches!(choice, Choice::EvolveAlt(_));
                 if let Some(weapon) = self.weapon_mut(kind) {
                     weapon.evolved = true;
+                    weapon.evolved_alt = alternate;
                     weapon.level = WeaponKind::MAX_LEVEL;
                 }
                 self.events.push(GameEvent::Evolve);
                 self.float_texts.spawn(
                     self.player.pos + Vec2::new(0.0, -36.0),
-                    format!("{}!", kind.evolved_name()),
+                    format!("{}!", if alternate { kind.alternate_evolved_name() } else { kind.evolved_name() }),
                     COLOR_CRIT,
                     1.4,
                     25.0,
                 );
             }
             Choice::Passive(kind) => self.add_passive(kind),
+            Choice::Gear(kind) => { if self.gear.len() < GearKind::MAX_SLOTS && !self.gear.contains(&kind) { self.gear.push(kind); } },
             Choice::Relic(kind) => {
                 if self.relics.len() < RelicKind::MAX_SLOTS && !self.relics.contains(&kind) {
                     self.relics.push(kind);
