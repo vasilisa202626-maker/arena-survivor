@@ -9,6 +9,7 @@
 use crate::camera::Camera;
 use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
+use crate::relics::RelicKind;
 use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
@@ -392,6 +393,7 @@ pub enum Choice {
     Evolve(WeaponKind),
     Passive(PassiveKind),
     Gold(u32),
+    Relic(RelicKind),
 }
 
 impl Choice {
@@ -401,6 +403,7 @@ impl Choice {
             Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
             Choice::Passive(kind) => kind.name().to_string(),
             Choice::Gold(amount) => format!("+{amount} золота"),
+            Choice::Relic(kind) => format!("РЕЛИКВИЯ: {}", kind.name()),
         }
     }
 
@@ -412,6 +415,7 @@ impl Choice {
             }
             Choice::Passive(kind) => kind.description().to_string(),
             Choice::Gold(_) => "потратьте на постоянные улучшения".to_string(),
+            Choice::Relic(kind) => kind.description().to_string(),
         }
     }
 }
@@ -701,6 +705,8 @@ pub struct Game {
     pub spatial: SpatialHash,
     pub weapons: Vec<Weapon>,
     pub passives: Vec<Passive>,
+    /// One-time run relics; never written to the meta save.
+    pub relics: Vec<RelicKind>,
     pub wave: u32,
     pub wave_timer: f32,
     pub elite_timer: f32,
@@ -773,6 +779,7 @@ impl Game {
             spatial: SpatialHash::new(96.0),
             weapons: vec![Weapon::new(character.starting_weapon())],
             passives: Vec::new(),
+            relics: Vec::new(),
             wave: 0,
             wave_timer: 1.0,
             elite_timer: ELITE_INTERVAL,
@@ -841,6 +848,7 @@ impl Game {
             passive.kind.apply(passive.level, &mut stats);
         }
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
+        for relic in &self.relics { relic.apply(&mut stats); }
         let hp_bonus = stats.max_hp - self.stats.max_hp;
         if hp_bonus > 0.0 {
             self.player.hp += hp_bonus;
@@ -2058,6 +2066,16 @@ impl Game {
                 }
             }
         }
+        // Relics are deliberately rare: at most one candidate is offered per level-up.
+        // This keeps them exciting without crowding out core weapon/passive decisions.
+        if self.relics.len() < RelicKind::MAX_SLOTS && self.rng.next_f32() < 0.18 {
+            let mut available = RelicKind::ALL.to_vec();
+            available.retain(|kind| !self.relics.contains(kind));
+            self.rng.shuffle(&mut available);
+            if let Some(kind) = available.first() {
+                pool.push(Choice::Relic(*kind));
+            }
+        }
         // Passives.
         for kind in PassiveKind::ALL {
             if self.passive_level(kind) < PassiveKind::MAX_LEVEL {
@@ -2097,6 +2115,11 @@ impl Game {
                 );
             }
             Choice::Passive(kind) => self.add_passive(kind),
+            Choice::Relic(kind) => {
+                if self.relics.len() < RelicKind::MAX_SLOTS && !self.relics.contains(&kind) {
+                    self.relics.push(kind);
+                }
+            }
             Choice::Gold(amount) => self.earned_gold += amount as u64,
         }
         self.recompute_stats(meta);
