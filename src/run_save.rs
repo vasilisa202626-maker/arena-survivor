@@ -352,17 +352,10 @@ mod tests {
 
     #[test]
     fn version_two_checkpoint_migrates_without_losing_legacy_weapon_state() {
-        let checkpoint = sample_checkpoint();
-        let mut legacy = checkpoint.to_text().replace("run_version=3", "run_version=2");
-        legacy = legacy.lines().filter(|line| !line.starts_with("gear=")).map(|line| {
-            if let Some(value) = line.strip_prefix("weapon=") {
-                let mut parts = value.split(',');
-                format!("weapon={},{},{}", parts.next().unwrap_or("0"), parts.next().unwrap_or("1"), parts.next().unwrap_or("0"))
-            } else { line.to_string() }
-        }).collect::<Vec<_>>().join("\n");
-        let restored = RunCheckpoint::from_text(&legacy).expect("v2 checkpoint remains readable");
+        let legacy = "run_version=2\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind=0\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\n";
+        let restored = RunCheckpoint::from_text(legacy).expect("v2 checkpoint remains readable");
         assert!(restored.gear.is_empty());
-        assert!(restored.weapons.iter().all(|(_, _, _, alternate)| !alternate));
+        assert_eq!(restored.weapons, vec![(WeaponKind::Pistol, 8, true, false)]);
     }
 
     #[test]
