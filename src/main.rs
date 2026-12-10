@@ -1532,6 +1532,17 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
 
     let biome = biomes::for_wave(game.wave);
     mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    let contract = &game.contract;
+    let contract_line = if contract.completed {
+        format!("КОНТРАКТ: {} | ВЫПОЛНЕНО | +{} зол.", contract.title(), contract.reward)
+    } else {
+        format!("КОНТРАКТ: {} | {} | {}", contract.title(), contract.progress_text(), contract.description())
+    };
+    mq::draw_text(&contract_line, 22.0, 104.0, 13.0, if contract.completed {
+        mq::Color::new(0.98, 0.82, 0.38, 1.0)
+    } else {
+        mq::Color::new(0.65, 0.73, 0.84, 1.0)
+    });
 
     // Здоровье.
     let hp_width = 250.0;
