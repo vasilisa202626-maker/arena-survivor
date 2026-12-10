@@ -7,7 +7,10 @@
 //!
 //! Только `arena::` — ни окна, ни macroquad.
 
-use arena::balance::{parse_args, render_json_with_policy, render_table_with_policy, run_batch_with_policy, Command, USAGE};
+use arena::balance::{
+    parse_args, render_json_with_policy, render_table_with_policy, run_batch_with_policy, Command,
+    USAGE,
+};
 use arena::meta::MetaProgress;
 
 fn main() {
@@ -26,9 +29,21 @@ fn main() {
                 options.policy,
             );
             let text = if options.json {
-                render_json_with_policy(&report, options.character, options.difficulty, options.seed, options.policy)
+                render_json_with_policy(
+                    &report,
+                    options.character,
+                    options.difficulty,
+                    options.seed,
+                    options.policy,
+                )
             } else {
-                render_table_with_policy(&report, options.character, options.difficulty, options.seed, options.policy)
+                render_table_with_policy(
+                    &report,
+                    options.character,
+                    options.difficulty,
+                    options.seed,
+                    options.policy,
+                )
             };
             println!("{text}");
         }
