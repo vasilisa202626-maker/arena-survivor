@@ -418,6 +418,7 @@ impl Choice {
             Choice::Weapon(kind) => kind.name().to_string(),
             Choice::Evolve(kind) => format!("ЭВОЛЮЦИЯ: {}", kind.evolved_name()),
             Choice::EvolveAlt(kind) => format!("АЛЬТ. ЭВОЛЮЦИЯ: {}", kind.alternate_evolved_name()),
+            Choice::Gear(kind) => format!("ЭКИПИРОВКА: {}", kind.name()),
             Choice::Passive(kind) => kind.name().to_string(),
             Choice::Gold(amount) => format!("+{amount} золота"),
             Choice::Relic(kind) => format!("РЕЛИКВИЯ: {}", kind.name()),
@@ -1293,6 +1294,7 @@ impl Game {
         for weapon_index in 0..self.weapons.len() {
             let kind = self.weapons[weapon_index].kind;
             let evolved = self.weapons[weapon_index].evolved;
+            let evolved_alt = self.weapons[weapon_index].evolved_alt;
             let level = self.weapons[weapon_index].level;
             let damage = self.weapons[weapon_index].damage() * self.stats.might * self.momentum.damage_multiplier();
             let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown * self.momentum.cooldown_multiplier()).max(0.05);
@@ -1318,7 +1320,7 @@ impl Game {
                             vel: dir * (evolved_speed(evolved, 900.0, 780.0)),
                             damage,
                             life: 1.2,
-                            pierce: if evolved { 3 } else { 0 },
+                            pierce: if evolved_alt { 7 } else if evolved { 3 } else { 0 },
                             radius: if evolved { 6.0 } else { 4.0 },
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1346,8 +1348,8 @@ impl Game {
                     }
                 }
                 WeaponKind::Shotgun => {
-                    let count = 3 + level / 2 + if evolved { 3 } else { 0 };
-                    let spread = 0.45;
+                    let count = 3 + level / 2 + if evolved { 3 } else { 0 } + if evolved_alt { 2 } else { 0 };
+                    let spread = if evolved_alt { 0.68 } else { 0.45 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for index in 0..count {
@@ -1371,7 +1373,7 @@ impl Game {
                     self.muzzle_flash = 1.0;
                 }
                 WeaponKind::Knife => {
-                    let count = 2 + level / 3;
+                    let count = 2 + level / 3 + if evolved_alt { 3 } else { 0 };
                     for index in 0..count {
                         let offset = (index as f32 - (count - 1) as f32 / 2.0) * 0.08;
                         let dir = aim_dir.rotated(offset);
@@ -1381,7 +1383,7 @@ impl Game {
                             vel: dir * 980.0,
                             damage: if crit { damage * 2.0 } else { damage },
                             life: 0.9,
-                            pierce: 2 + level / 4 + if evolved { 3 } else { 0 },
+                            pierce: 2 + level / 4 + if evolved { 3 } else { 0 } + if evolved_alt { 2 } else { 0 },
                             radius: 5.0,
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1391,7 +1393,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Boomerang => {
-                    let count = if evolved { 3 } else { 1 } + level / 5;
+                    let count = (if evolved { 3 } else { 1 } + level / 5) + if evolved_alt { 2 } else { 0 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for index in 0..count {
@@ -1413,9 +1415,8 @@ impl Game {
                 }
                 WeaponKind::Mine => {
                     let count = if evolved { 2 } else { 1 } + level / 6;
-                    let radius = (60.0 + level as f32 * 4.0 + if evolved { 30.0 } else { 0.0 })
-                        * self.stats.area;
-                    let blast = damage * if evolved { 1.4 } else { 1.0 };
+                    let radius = (60.0 + level as f32 * 4.0 + if evolved { 30.0 } else { 0.0 } + if evolved_alt { 42.0 } else { 0.0 }) * self.stats.area;
+                    let blast = damage * if evolved_alt { 1.75 } else if evolved { 1.4 } else { 1.0 };
                     for _ in 0..count {
                         if self.mines.len() < 14 {
                             self.mines.push(Mine {
@@ -1429,7 +1430,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Aura => {
-                    let radius = aura_radius(level, evolved) * self.stats.area;
+                    let radius = (aura_radius(level, evolved) + if evolved_alt { 42.0 } else { 0.0 }) * self.stats.area;
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for (entity, enemy) in self.enemies.iter() {
@@ -1445,7 +1446,7 @@ impl Game {
                     }
                 }
                 WeaponKind::Lightning => {
-                    let strikes = 1 + level / 2 + if evolved { 2 } else { 0 };
+                    let strikes = 1 + level / 2 + if evolved { 2 } else { 0 } + if evolved_alt { 3 } else { 0 };
                     let mut targets: Vec<Entity> = Vec::new();
                     for (entity, enemy) in self.enemies.iter() {
                         if enemy.pos.dist(self.player.pos) <= 520.0 {
@@ -1498,8 +1499,8 @@ impl Game {
                 .map(|weapon| weapon.damage())
                 .unwrap_or(8.0)
                 * self.stats.might * self.momentum.damage_multiplier();
-            let radius = 70.0 * self.stats.area;
-            let count = orbit_count(level, evolved);
+            let radius = (70.0 + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 24.0 } else { 0.0 }) * self.stats.area;
+            let count = orbit_count(level, evolved) + if self.weapon(WeaponKind::Orbit).map(|w| w.evolved_alt).unwrap_or(false) { 2 } else { 0 };
             for index in 0..count {
                 let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
                 let orb_pos = self.player.pos + Vec2::from_angle(angle) * radius;
