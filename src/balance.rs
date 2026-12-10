@@ -765,8 +765,20 @@ mod tests {
         assert!(parse_args(&args(&["--kite-radius", "NaN"])).is_err());
         assert!(parse_args(&args(&["--kite-radius", "0"])).is_err());
         assert!(parse_args(&args(&["--kite-radius", "2001"])).is_err());
-        assert_eq!(parse_args(&args(&["--policy", "melee"])).unwrap(), Command::Run(Options { policy: BotPolicy { kite_radius: 90.0, ..BotPolicy::default() }, ..Options::default() }));
-        assert_eq!(parse_args(&args(&["--policy", "kite"])).unwrap(), Command::Run(Options::default()));
+        assert_eq!(
+            parse_args(&args(&["--policy", "melee"])).unwrap(),
+            Command::Run(Options {
+                policy: BotPolicy {
+                    kite_radius: 90.0,
+                    ..BotPolicy::default()
+                },
+                ..Options::default()
+            })
+        );
+        assert_eq!(
+            parse_args(&args(&["--policy", "kite"])).unwrap(),
+            Command::Run(Options::default())
+        );
         assert!(parse_args(&args(&["--policy", "aggressive"])).is_err());
         assert!(parse_args(&args(&["--seed-set", "1-100"])).is_ok());
         assert!(parse_args(&args(&["--seed-set", "1000-1100"])).is_ok());
