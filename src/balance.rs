@@ -96,7 +96,14 @@ pub fn run_one_limited(
     meta: &MetaProgress,
     max_seconds: f32,
 ) -> RunReport {
-    run_one_limited_with_policy(seed, character, difficulty, meta, max_seconds, BotPolicy::default())
+    run_one_limited_with_policy(
+        seed,
+        character,
+        difficulty,
+        meta,
+        max_seconds,
+        BotPolicy::default(),
+    )
 }
 
 /// Короткий/полный забег с явной политикой бота (для калибровки поведения).
@@ -156,7 +163,15 @@ pub fn run_batch_with_policy(
     policy: BotPolicy,
 ) -> BatchReport {
     let reports = (0..runs)
-        .map(|index| run_one_with_policy(seed_base.wrapping_add(index as u64), character, difficulty, meta, policy))
+        .map(|index| {
+            run_one_with_policy(
+                seed_base.wrapping_add(index as u64),
+                character,
+                difficulty,
+                meta,
+                policy,
+            )
+        })
         .collect();
     aggregate(reports)
 }
@@ -397,7 +412,8 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
             "--json" => options.json = true,
             "--kite-radius" => {
                 let text = value()?;
-                let radius = text.parse::<f32>()
+                let radius = text
+                    .parse::<f32>()
                     .map_err(|_| format!("invalid --kite-radius value: {text}"))?;
                 if !radius.is_finite() || !(1.0..=2000.0).contains(&radius) {
                     return Err("--kite-radius must be between 1 and 2000".to_string());
@@ -663,7 +679,10 @@ mod tests {
                 seed: 7,
                 difficulty: Difficulty::Nightmare,
                 character: CharacterKind::Oracle,
-                policy: BotPolicy { kite_radius: 90.0, ..BotPolicy::default() },
+                policy: BotPolicy {
+                    kite_radius: 90.0,
+                    ..BotPolicy::default()
+                },
                 json: true,
             }))
         );
