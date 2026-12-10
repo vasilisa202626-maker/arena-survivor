@@ -47,6 +47,9 @@ public class CaptureWin32 {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 }
 "@
@@ -82,8 +85,13 @@ function Capture-Demo {
         return $false
     }
 
-    [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr]::Zero, 60, 60, 0, 0, 0x0005) | Out-Null
-    Start-Sleep -Milliseconds 400
+    # Другие окна (браузер, чат) могут перекрывать игру: поднимаем окно поверх всех
+    # и отдаём ему фокус, иначе CopyFromScreen снимет чужой интерфейс.
+    [CaptureWin32]::ShowWindow($process.MainWindowHandle, 9) | Out-Null
+    [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 60, 60, 0, 0, 0x0003) | Out-Null
+    [CaptureWin32]::BringWindowToTop($process.MainWindowHandle) | Out-Null
+    [CaptureWin32]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep -Milliseconds 700
 
     $rect = New-Object CaptureWin32+RECT
     [CaptureWin32]::GetWindowRect($process.MainWindowHandle, [ref]$rect) | Out-Null
@@ -103,6 +111,7 @@ function Capture-Demo {
     $graphics.Dispose()
     $bitmap.Dispose()
 
+    [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-2), 0, 0, 0, 0, 0x0003) | Out-Null
     if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
     Write-Host ("captured {0} ({1}x{2})" -f (Split-Path $file -Leaf), $width, $height) -ForegroundColor Green
     return $true

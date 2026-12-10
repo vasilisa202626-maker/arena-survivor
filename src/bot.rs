@@ -228,13 +228,8 @@ impl Bot {
         if !close_hero {
             return radius;
         }
-        let orbs = game.orbit_positions();
-        if !orbs.is_empty() {
-            let reach = orbs
-                .iter()
-                .map(|orb| orb.dist(game.player.pos))
-                .fold(0.0f32, f32::max)
-                + 18.0;
+        if let Some(orbit_radius) = game.orbit_radius() {
+            let reach = orbit_radius + 20.0;
             radius = radius.min(reach.max(60.0));
         }
         if let Some(aura) = game.aura_visual_radius() {

@@ -1719,18 +1719,7 @@ impl Game {
                 .unwrap_or(8.0)
                 * self.stats.might
                 * self.momentum.damage_multiplier();
-            let radius = (70.0
-                + if self
-                    .weapon(WeaponKind::Orbit)
-                    .map(|w| w.evolved_alt)
-                    .unwrap_or(false)
-                {
-                    24.0
-                } else {
-                    0.0
-                }
-                + if solar_bastion { 20.0 } else { 0.0 })
-                * self.stats.area;
+            let radius = self.orbit_radius().unwrap_or(70.0 * self.stats.area);
             let count = orbit_count(level, evolved)
                 + if self
                     .weapon(WeaponKind::Orbit)
@@ -2859,13 +2848,31 @@ impl Game {
         (base * self.stats.greed * self.difficulty.gold_mult()).round() as u64
     }
 
+    /// Actual world-space radius used by both orbit damage and rendering.
+    /// Includes alternate evolution and the Solar Bastion fusion bonus.
+    pub fn orbit_radius(&self) -> Option<f32> {
+        let weapon = self.weapon(WeaponKind::Orbit)?;
+        let solar_bastion = crate::fusion::active_fusions(&self.weapons)
+            .contains(&crate::fusion::FusionKind::SolarBastion);
+        Some(
+            (70.0
+                + if weapon.evolved_alt { 24.0 } else { 0.0 }
+                + if solar_bastion { 20.0 } else { 0.0 })
+                * self.stats.area,
+        )
+    }
+
     /// World positions of the orbiting orbs, for the renderer.
     pub fn orbit_positions(&self) -> Vec<Vec2> {
         let Some(weapon) = self.weapon(WeaponKind::Orbit) else {
             return Vec::new();
         };
-        let count = orbit_count(weapon.level, weapon.evolved);
-        let radius = 62.0 * self.stats.area;
+        let solar_bastion = crate::fusion::active_fusions(&self.weapons)
+            .contains(&crate::fusion::FusionKind::SolarBastion);
+        let count = orbit_count(weapon.level, weapon.evolved)
+            + if weapon.evolved_alt { 2 } else { 0 }
+            + if solar_bastion { 1 } else { 0 };
+        let radius = self.orbit_radius().unwrap_or(70.0 * self.stats.area);
         (0..count)
             .map(|index| {
                 let angle = self.orbit_angle + index as f32 * std::f32::consts::TAU / count as f32;
@@ -2878,6 +2885,40 @@ impl Game {
     pub fn aura_visual_radius(&self) -> Option<f32> {
         let weapon = self.weapon(WeaponKind::Aura)?;
         Some(aura_radius(weapon.level, weapon.evolved) * self.stats.area)
+    }
+}
+
+#[cfg(test)]
+mod orbit_radius_tests {
+    use super::*;
+
+    fn game_with_orbit(level: u32, evolved: bool, evolved_alt: bool) -> Game {
+        let mut game = Game::new(CharacterKind::Oracle, &MetaProgress::default(), 901);
+        let weapon = game.weapon_mut(WeaponKind::Orbit).unwrap();
+        weapon.level = level;
+        weapon.evolved = evolved;
+        weapon.evolved_alt = evolved_alt;
+        game
+    }
+
+    #[test]
+    fn orbit_visual_radius_matches_shared_radius_at_levels_and_evolutions() {
+        for level in [1, 4, 8] {
+            for (evolved, evolved_alt, expected) in [
+                (false, false, 70.0),
+                (true, false, 70.0),
+                (true, true, 94.0),
+            ] {
+                let game = game_with_orbit(level, evolved, evolved_alt);
+                let radius = game.orbit_radius().expect("Oracle starts with Orbit");
+                assert!((radius - expected * game.stats.area).abs() < 1e-4);
+                let positions = game.orbit_positions();
+                assert!(!positions.is_empty());
+                for position in positions {
+                    assert!((position.dist(game.player.pos) - radius).abs() < 1e-3);
+                }
+            }
+        }
     }
 }
 
