@@ -1,0 +1,15 @@
+# Пример локального конфига Cargo для Windows-машины с gnu-тулчейном,
+# где mingw-линкер не переваривает длинные пути с кириллицей (OneDrive)
+# и где в тулчейне отсутствует библиотека imm32.
+#
+# Скопируйте этот файл в .cargo/config.toml и поправьте пути под свою машину.
+# На обычном ПК (Linux/macOS/Windows с MSVC или полным mingw) он НЕ нужен:
+# просто не создавайте .cargo/config.toml, и Cargo соберёт в ./target.
+#
+# [build]
+# target-dir = "D:/rust/targets/arena"
+# rustflags = ["-L", "D:/rust/mingw-extra"]
+#
+# Где взять libimm32.a: создать пустой ar-архив
+#   printf '!<arch>\n' > libimm32.a
+# и положить в каталог, указанный в -L.

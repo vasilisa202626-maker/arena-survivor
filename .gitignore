@@ -1,4 +1,8 @@
-# Build output (redirected to D: by .cargo/config.toml)
+# Build output (локальный .cargo/config.toml может перенаправлять в D:/rust/targets/arena)
 /target/
 *.exe
 demo-run-err.txt
+
+# Локальный конфиг Cargo с абсолютными путями конкретной машины.
+# Переносимая версия — .cargo/config.toml.example
+/.cargo/config.toml

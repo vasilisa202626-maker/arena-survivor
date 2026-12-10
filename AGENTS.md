@@ -20,6 +20,11 @@ cargo test                # 74 теста, должны быть зелёным�
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
 
+На этой машине сборка перенаправлена в `D:/rust/targets/arena` локальным
+`.cargo/config.toml` (он в `.gitignore` и в репозиторий не попадает). На чистой машине
+ничего настраивать не нужно — Cargo соберёт в `./target`; переносимая версия конфига —
+`.cargo/config.toml.example`.
+
 Полная проверка одной командой:
 
 ```powershell
@@ -50,8 +55,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 6. **Кодировка — критично.** Не используй PowerShell `Get-Content`/`Set-Content` и
    `Out-File` для правки `.rs`/`.md`: в этой среде они перекодируют UTF-8 и портят
    кириллицу. Используй редактор/`apply_patch`/`python -Encoding utf-8`-safe инструменты.
-7. **Сборка идёт на D:** (`.cargo/config.toml` → `D:/rust/targets/arena`): mingw-линкер
-   не умеет длинные пути с кириллицей. Не меняй `target-dir` на путь в OneDrive.
+7. **Сборка на этой машине идёт на D:** (локальный `.cargo/config.toml` → `D:/rust/targets/arena`):
+   mingw-линкер не умеет длинные пути с кириллицей. Файл не коммитится; на другой машине
+   сборка по умолчанию, менять ничего не нужно.
 8. **Не ломай UX-контракт**: экраны/клавиши/демо-режимы перечислены в HANDOFF.md;
    меняя управление или формат сейва — обнови README и `HANDOFF.md`.
 

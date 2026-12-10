@@ -116,9 +116,11 @@ cargo test            # 74 теста: движок, звук, мета, гей�
 ## Окружение на этой машине
 
 - Rust `stable-x86_64-pc-windows-gnu`, `RUSTUP_HOME=D:\rust\up`, `CARGO_HOME=D:\rust\cargo`.
-- `.cargo/config.toml` переносит сборку в `D:/rust/targets/arena` (mingw-линкер и
-  длинные пути с кириллицей из OneDrive несовместимы).
-- Заглушка `D:/rust/mingw-extra/libimm32.a` для gnu-тулчейна.
+- На этой машине локальный `.cargo/config.toml` (не в git) переносит сборку в
+  `D:/rust/targets/arena`: mingw-линкер и длинные пути с кириллицей из OneDrive
+  несовместимы. На чистой машине конфиг не нужен — сборка идёт в `./target`;
+  пример лежит в `.cargo/config.toml.example`.
+- Заглушка `D:/rust/mingw-extra/libimm32.a` для gnu-тулчейна (только эта машина).
 - Аудио: feature `audio` у macroquad (quad-snd).
 - Кириллический шрифт из `C:\Windows\Fonts\` (Segoe UI → Arial → Tahoma).
 

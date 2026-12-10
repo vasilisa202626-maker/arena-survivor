@@ -1,5 +1,0 @@
-# Сборка на D: (mingw-линкер не любит длинные пути с кириллицей из OneDrive).
-# D:/rust/mingw-extra содержит недостающую в gnu-тулчейне библиотеку libimm32.a.
-[build]
-target-dir = "D:/rust/targets/arena"
-rustflags = ["-L", "D:/rust/mingw-extra"]
