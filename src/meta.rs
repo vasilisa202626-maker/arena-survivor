@@ -20,10 +20,12 @@ pub enum MetaUpgrade {
     Growth,
     Luck,
     Magnet,
+    ShopDiscount,
+    RerollDiscount,
 }
 
 impl MetaUpgrade {
-    pub const ALL: [MetaUpgrade; 8] = [
+    pub const ALL: [MetaUpgrade; 10] = [
         MetaUpgrade::Might,
         MetaUpgrade::Armor,
         MetaUpgrade::MaxHp,
@@ -32,6 +34,8 @@ impl MetaUpgrade {
         MetaUpgrade::Growth,
         MetaUpgrade::Luck,
         MetaUpgrade::Magnet,
+        MetaUpgrade::ShopDiscount,
+        MetaUpgrade::RerollDiscount,
     ];
 
     pub const MAX_LEVEL: u32 = 10;
@@ -50,6 +54,8 @@ impl MetaUpgrade {
             MetaUpgrade::Growth => "Рост",
             MetaUpgrade::Luck => "Удача",
             MetaUpgrade::Magnet => "Магнит",
+            MetaUpgrade::ShopDiscount => "Торговый талант",
+            MetaUpgrade::RerollDiscount => "Переброс",
         }
     }
 
@@ -63,6 +69,8 @@ impl MetaUpgrade {
             MetaUpgrade::Growth => "+8% опыта за уровень",
             MetaUpgrade::Luck => "+8% удачи за уровень",
             MetaUpgrade::Magnet => "+15% радиуса сбора за уровень",
+            MetaUpgrade::ShopDiscount => "-2% цены магазина за уровень",
+            MetaUpgrade::RerollDiscount => "-3% цены переброса за уровень",
         }
     }
 
@@ -82,6 +90,8 @@ impl MetaUpgrade {
             MetaUpgrade::Growth => stats.growth += 0.08 * level,
             MetaUpgrade::Luck => stats.luck += 0.08 * level,
             MetaUpgrade::Magnet => stats.magnet += 0.15 * level,
+            MetaUpgrade::ShopDiscount => stats.shop_discount += 0.02 * level,
+            MetaUpgrade::RerollDiscount => stats.reroll_discount += 0.03 * level,
         }
     }
 
@@ -95,6 +105,8 @@ impl MetaUpgrade {
             MetaUpgrade::Growth => "growth",
             MetaUpgrade::Luck => "luck",
             MetaUpgrade::Magnet => "magnet",
+            MetaUpgrade::ShopDiscount => "shop_discount",
+            MetaUpgrade::RerollDiscount => "reroll_discount",
         }
     }
 
@@ -214,7 +226,7 @@ impl Records {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MetaProgress {
     pub gold: u64,
-    pub levels: [u32; 8],
+    pub levels: [u32; 10],
     pub records: Records,
     /// Последняя выбранная сложность (индекс в `Difficulty::ALL`).
     pub difficulty: u8,
@@ -298,7 +310,7 @@ impl MetaProgress {
     }
 
     pub fn to_text(&self) -> String {
-        let mut text = format!("gold={}\n", self.gold);
+        let mut text = format!("save_version=2\ngold={}\n", self.gold);
         text.push_str(&format!("difficulty={}\n", self.difficulty));
         text.push_str(&format!("muted={}\n", u8::from(self.muted)));
         for upgrade in MetaUpgrade::ALL {
@@ -363,7 +375,13 @@ impl MetaProgress {
                 fs::create_dir_all(parent)?;
             }
         }
-        fs::write(path, self.to_text())
+        if path.exists() {
+            let backup = path.with_extension("txt.bak");
+            fs::copy(path, backup)?;
+        }
+        let temporary = path.with_extension("txt.tmp");
+        fs::write(&temporary, self.to_text())?;
+        fs::rename(temporary, path)
     }
 
     /// `%LOCALAPPDATA%\arena\save.txt`, если переменная окружения есть.
@@ -444,7 +462,7 @@ mod tests {
 
         let mut progress = MetaProgress {
             gold: 1234,
-            levels: [1, 2, 3, 4, 5, 6, 7, 8],
+            levels: [1, 2, 3, 4, 5, 6, 7, 8, 2, 1],
             ..Default::default()
         };
         progress.difficulty = 2;
