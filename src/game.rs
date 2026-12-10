@@ -2200,7 +2200,7 @@ impl Game {
         self.wave_timer -= dt;
         let can_advance = self.wave < WAVES_TO_WIN || self.endless;
         // A shop is a real intermission: never open it while a boss is still alive.
-        if self.wave_timer <= 0.0 && can_advance && self.boss.is_none() && self.enemies.is_empty() {
+        if self.state == State::Playing && self.wave_timer <= 0.0 && can_advance && self.boss.is_none() && self.enemies.is_empty() {
             self.bullets.clear();
             self.enemy_bullets.clear();
             self.hazards.clear();
