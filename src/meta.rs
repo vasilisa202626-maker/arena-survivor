@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use crate::game::Stats;
 
-/// Восемь постоянных улучшений на титульном экране.
+/// Постоянные улучшения и экономика между волнами.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MetaUpgrade {
     Might,
