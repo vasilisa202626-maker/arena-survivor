@@ -1,4 +1,4 @@
-# HANDOFF — Arena Survivor 5.0 (Dominion)
+# HANDOFF — Arena Survivor 5.1 (Boss Patterns)
 
 Репозиторий: <https://github.com/vasilisa202626-maker/arena-survivor>
 
@@ -6,9 +6,9 @@
 
 | Параметр | Значение |
 |---|---|
-| Версия | 5.0.0 |
-| Ветка | arena-dominion-50-pass |
-| База | PR #7, Relic Forge 4.2 |
+| Версия | 5.1.0 |
+| Ветка | arena-dominion-boss-patterns-51 |
+| База | PR #8, Dominion 5.0 |
 | Проверки | По просьбе пользователя тесты и игровые прогоны не запускались |
 | Зависимости | только macroquad 0.4 с фичей audio |
 | Сохранения | мета-формат v2 с миграцией старых ключей и резервной копией |
