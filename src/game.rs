@@ -11,6 +11,7 @@ use crate::contracts::RunContract;
 use crate::momentum::KillMomentum;
 use crate::relics::RelicKind;
 use crate::shop::IntermissionShop;
+use crate::bosses::BossArchetype;
 use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
@@ -535,6 +536,8 @@ pub struct Enemy {
     pub pos: Vec2,
     pub kind: EnemyKind,
     pub affix: Option<EliteAffix>,
+    pub boss_archetype: Option<BossArchetype>,
+    pub boss_phase: u8,
     pub hp: f32,
     pub max_hp: f32,
     pub speed: f32,
@@ -567,6 +570,8 @@ impl Enemy {
             pos,
             kind,
             affix: None,
+            boss_archetype: None,
+            boss_phase: 1,
             hp: max_hp,
             max_hp,
             speed: kind.speed() * speed_scale,
@@ -1615,9 +1620,19 @@ impl Game {
             let kind = enemy.kind;
             let damage = actual_damage;
             let crit = hit.crit;
-            if enemy.kind.is_boss() && !enemy.enraged && enemy.hp <= enemy.max_hp * 0.5 {
-                enemy.enraged = true;
-                enraged.push(enemy.pos);
+            if enemy.kind.is_boss() {
+                let profile = enemy.boss_archetype.unwrap_or(BossArchetype::Warden).profile();
+                let hp_fraction = enemy.hp / enemy.max_hp;
+                if enemy.boss_phase == 1 && hp_fraction <= profile.phase_two_at {
+                    enemy.boss_phase = 2;
+                    enemy.enraged = true;
+                    enraged.push(enemy.pos);
+                } else if enemy.boss_phase == 2 && hp_fraction <= profile.phase_three_at {
+                    enemy.boss_phase = 3;
+                    enemy.speed *= 1.18;
+                    enemy.damage *= 1.15;
+                    enraged.push(enemy.pos);
+                }
             }
             self.events.push(GameEvent::Hit);
             self.float_texts.spawn(
@@ -2262,13 +2277,19 @@ impl Game {
     fn spawn_boss(&mut self) {
         let pos = self.spawn_position();
         let wave_scale = boss_hp_scale(self.wave, self.difficulty);
-        let boss = Enemy::new(
+        let archetype = BossArchetype::for_wave(self.wave);
+        let profile = archetype.profile();
+        let mut boss = Enemy::new(
             EnemyKind::Boss,
             pos,
-            wave_scale,
-            self.difficulty.speed_mult(),
-            (1.0 + self.wave as f32 * 0.03) * self.difficulty.damage_mult(),
+            wave_scale * profile.hp,
+            self.difficulty.speed_mult() * profile.speed,
+            (1.0 + self.wave as f32 * 0.03) * self.difficulty.damage_mult() * profile.damage,
         );
+        boss.boss_archetype = Some(archetype);
+        boss.volley_timer = match archetype { BossArchetype::Artillerist | BossArchetype::Harbinger => 2.4, _ => 4.0 };
+        boss.summon_timer = match archetype { BossArchetype::Broodmother | BossArchetype::Harbinger => 3.2, _ => 5.0 };
+        boss.hazard_timer = match archetype { BossArchetype::Warden => 2.5, BossArchetype::Harbinger => 1.8, _ => 3.0 };
         let entity = self.enemies.insert(boss);
         self.boss = Some(entity);
         self.events.push(GameEvent::BossSpawn);
@@ -2279,7 +2300,7 @@ impl Game {
         self.flash = 0.4;
         self.float_texts.spawn(
             pos + Vec2::new(0.0, -70.0),
-            "БОСС",
+            profile.name,
             Rgba::rgb(248, 113, 113),
             2.2,
             8.0,
