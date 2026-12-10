@@ -1,4 +1,4 @@
-# Arena Survivor 5.1 — Dominion: Boss Patterns
+# Arena Survivor 5.2 — Dominion: Relic Resonance
 
 Репозиторий: <https://github.com/vasilisa202626-maker/arena-survivor>
 
