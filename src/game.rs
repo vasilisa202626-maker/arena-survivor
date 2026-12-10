@@ -136,6 +136,9 @@ pub struct Stats {
     pub greed: f32,
     pub growth: f32,
     pub luck: f32,
+    /// Permanent meta modifiers used by the intermission economy.
+    pub shop_discount: f32,
+    pub reroll_discount: f32,
 }
 
 impl Default for Stats {
@@ -153,6 +156,8 @@ impl Default for Stats {
             greed: 1.0,
             growth: 1.0,
             luck: 1.0,
+            shop_discount: 0.0,
+            reroll_discount: 0.0,
         }
     }
 }
