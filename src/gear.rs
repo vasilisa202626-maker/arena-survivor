@@ -45,3 +45,23 @@ pub fn apply_gear_affinities(gear: &[GearKind], weapons: &[WeaponKind], passives
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn gear_catalog_is_unique_and_slot_limited() {
+        for (index, item) in GearKind::ALL.iter().enumerate() { assert!(!GearKind::ALL[index + 1..].contains(item)); }
+        assert_eq!(GearKind::ALL.len(), 6);
+        assert_eq!(GearKind::MAX_SLOTS, 2);
+    }
+    #[test]
+    fn gear_affinity_requires_the_matching_build_piece() {
+        let mut plain = Stats::default();
+        apply_gear_affinities(&[GearKind::WarDrum], &[WeaponKind::Pistol], &[], &mut plain);
+        assert_eq!(plain.might, 1.0);
+        let mut matched = Stats::default();
+        apply_gear_affinities(&[GearKind::WarDrum], &[WeaponKind::Shotgun], &[], &mut matched);
+        assert!(matched.might > 1.0);
+    }
+}
