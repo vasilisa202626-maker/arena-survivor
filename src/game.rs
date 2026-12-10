@@ -1833,9 +1833,6 @@ impl Game {
                     self.events.push(GameEvent::Victory);
                     let final_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 50.0, Difficulty::Nightmare => 120.0 };
                     self.earned_gold += self.gold_gain(150.0 + final_bounty);
-                    if self.difficulty == Difficulty::Nightmare {
-                        self.pickups.push(Pickup { pos: pos + Vec2::new(-34.0, 0.0), kind: PickupKind::Chest, collected: false });
-                    }
                 } else {
                     self.pickups.push(Pickup {
                         pos: pos + Vec2::new(30.0, 0.0),
@@ -1844,9 +1841,6 @@ impl Game {
                     });
                     let difficulty_bounty = match self.difficulty { Difficulty::Normal => 0.0, Difficulty::Cursed => 20.0, Difficulty::Nightmare => 55.0 };
                     self.earned_gold += self.gold_gain(40.0 + difficulty_bounty);
-                    if self.difficulty == Difficulty::Nightmare {
-                        self.pickups.push(Pickup { pos: pos + Vec2::new(-30.0, 0.0), kind: PickupKind::Chest, collected: false });
-                    }
                     self.enemies.clear();
                     self.bullets.clear();
                     self.enemy_bullets.clear();
