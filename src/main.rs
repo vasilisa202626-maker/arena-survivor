@@ -491,9 +491,15 @@ async fn main() {
                     game.boss_kills,
                     game.relics.len(),
                 );
-                for achievement in newly {
-                    toasts.push((format!("Достижение: {}", achievement.name()), 4.0));
-                }
+                for achievement in newly { toasts.push((format!("Достижение: {}", achievement.name()), 4.0)); }
+                let long_term = meta.evaluate_long_term_achievements(
+                    victory,
+                    game.difficulty.index() as u8,
+                    game.boss_kills,
+                    game.active_fusions().len(),
+                    game.gear_quality.iter().any(|quality| *quality >= 3),
+                );
+                for achievement in long_term { toasts.push((format!("ДОЛГОСРОЧНАЯ ЦЕЛЬ: {}", achievement.name()), 4.5)); }
                 save_meta(&meta, save_path.as_deref());
                 run_banked = true;
             }
