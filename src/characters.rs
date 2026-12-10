@@ -98,7 +98,7 @@ impl CharacterKind {
             Self::Ranger | Self::Juggernaut | Self::Oracle => true,
             Self::Arcanist => meta.unlocked(Achievement::Wave10),
             Self::Vanguard => meta.unlocked(Achievement::FirstVictory),
-            Self::Engineer => meta.unlocked(Achievement::Kills500),
+            Self::Engineer => meta.unlocked(Achievement::RelicMaster),
         }
     }
 
