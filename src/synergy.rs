@@ -2,6 +2,7 @@
 //! This module is deliberately derived from the current run only; it never touches save data.
 
 use crate::game::{Passive, PassiveKind, Stats, Weapon, WeaponKind};
+use crate::relics::RelicKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuildSynergy {
@@ -115,10 +116,106 @@ pub fn apply(weapons: &[Weapon], passives: &[Passive], stats: &mut Stats) {
     }
 }
 
+
+/// A second layer of buildcraft: specific relic pairs resonate when carried together.
+/// Resonances are derived from the run's relic inventory and are never serialized.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RelicResonance {
+    Bloodfire,
+    Colossus,
+    Timefracture,
+    GoldenAge,
+}
+
+impl RelicResonance {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Bloodfire => "Кровавое пламя",
+            Self::Colossus => "Титанический бастион",
+            Self::Timefracture => "Разлом времени",
+            Self::GoldenAge => "Золотой век",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Bloodfire => "+8% мощи, +0.5 HP/с, +10 максимального HP",
+            Self::Colossus => "+1 броня, +18 максимального HP, +8% скорости",
+            Self::Timefracture => "-7% перезарядки, +12% площади",
+            Self::GoldenAge => "+18% жадности, +10% удачи, +4% мощи",
+        }
+    }
+
+    fn apply(self, stats: &mut Stats) {
+        match self {
+            Self::Bloodfire => {
+                stats.might += 0.08;
+                stats.regen += 0.5;
+                stats.max_hp += 10.0;
+            }
+            Self::Colossus => {
+                stats.armor += 1.0;
+                stats.max_hp += 18.0;
+                stats.move_speed += 18.0;
+            }
+            Self::Timefracture => {
+                stats.cooldown = (stats.cooldown - 0.07).max(0.42);
+                stats.area += 0.12;
+            }
+            Self::GoldenAge => {
+                stats.greed += 0.18;
+                stats.luck += 0.10;
+                stats.might += 0.04;
+            }
+        }
+    }
+}
+
+pub fn active_relic_resonances(relics: &[RelicKind]) -> Vec<RelicResonance> {
+    let has = |kind| relics.contains(&kind);
+    let mut result = Vec::with_capacity(4);
+    if has(RelicKind::EmberCore) && has(RelicKind::BloodChalice) {
+        result.push(RelicResonance::Bloodfire);
+    }
+    if has(RelicKind::BastionSigil) && has(RelicKind::TitanHeart) {
+        result.push(RelicResonance::Colossus);
+    }
+    if has(RelicKind::ChronoGear) && has(RelicKind::VoidPrism) {
+        result.push(RelicResonance::Timefracture);
+    }
+    if has(RelicKind::FortuneDie) && has(RelicKind::GoldScarab) {
+        result.push(RelicResonance::GoldenAge);
+    }
+    result
+}
+
+pub fn apply_relic_resonances(relics: &[RelicKind], stats: &mut Stats) {
+    for resonance in active_relic_resonances(relics) {
+        resonance.apply(stats);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::game::Weapon;
+
+    #[test]
+    fn relic_resonance_requires_both_matching_relics() {
+        let relics = [RelicKind::EmberCore, RelicKind::BloodChalice];
+        assert_eq!(active_relic_resonances(&relics), vec![RelicResonance::Bloodfire]);
+        assert!(active_relic_resonances(&[RelicKind::EmberCore]).is_empty());
+    }
+
+    #[test]
+    fn relic_resonance_applies_stats_without_mutating_inventory() {
+        let relics = [RelicKind::FortuneDie, RelicKind::GoldScarab];
+        let mut stats = Stats::default();
+        apply_relic_resonances(&relics, &mut stats);
+        assert!(stats.greed > 1.0);
+        assert!(stats.luck > 1.0);
+        assert_eq!(relics.len(), 2);
+    }
 
     #[test]
     fn precision_synergy_requires_both_weapons() {
