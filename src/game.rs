@@ -1183,7 +1183,14 @@ impl Game {
             }
             if hazard_timer <= 0.0 {
                 hazard_timer = if enemy.enraged { 3.2 } else { 4.8 };
-                if enemy.boss_archetype == Some(BossArchetype::Broodmother) {
+                if enemy.boss_archetype == Some(BossArchetype::Warden) {
+                    self.hazards.push(Hazard {
+                        pos: enemy.pos,
+                        radius: if enemy.boss_phase >= 3 { 220.0 } else { 176.0 },
+                        warn: 1.25,
+                        damage: (22.0 + self.wave as f32 * 0.35) * self.difficulty.damage_mult(),
+                    });
+                } else if enemy.boss_archetype == Some(BossArchetype::Broodmother) {
                     let spread = if enemy.boss_phase >= 3 { 118.0 } else { 96.0 };
                     for (dx, dy) in [(0.0, 0.0), (-1.0, 0.0), (1.0, 0.0), (0.0, -1.0), (0.0, 1.0)] {
                         self.hazards.push(Hazard {
