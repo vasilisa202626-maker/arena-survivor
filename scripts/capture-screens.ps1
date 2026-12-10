@@ -1,0 +1,123 @@
+# Автоматические скриншоты всех экранов через демо-режимы.
+# Запуск: powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
+# Параметры:
+#   -Demos @("title","run","hazard")  какие демо снять (по умолчанию все)
+#   -NoBuild                          не пересобирать release-бинарник
+# Результат: shot-<demo>.png в корне проекта + screenshot.png (копия run).
+#
+# Важно: stdout/stderr игры перенаправляются в файлы. Без этого PowerShell/DSh
+# виснет, ожидая закрытия pipe, потому что GUI-процесс живёт до Stop-Process.
+param(
+    [string[]]$Demos = @(
+        "title", "run", "weapons", "levelup", "bossfight",
+        "hazard", "pause", "victory", "endless", "gameover", "meta"
+    ),
+    [switch]$NoBuild
+)
+
+$ErrorActionPreference = "Continue"
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+if (-not $env:RUSTUP_HOME) { $env:RUSTUP_HOME = "D:\rust\up" }
+if (-not $env:CARGO_HOME) { $env:CARGO_HOME = "D:\rust\cargo" }
+if ((Test-Path "D:\rust\cargo\bin") -and ($env:PATH -notlike "*D:\rust\cargo\bin*")) {
+    $env:PATH = "D:\rust\cargo\bin;$env:PATH"
+}
+
+if (-not $NoBuild) {
+    Write-Host "== building release ==" -ForegroundColor Cyan
+    cargo build --release
+    if ($LASTEXITCODE -ne 0) { throw "cargo build --release failed" }
+}
+$exe = Join-Path $root "arena.exe"
+$release = "D:\rust\targets\arena\release\arena.exe"
+if (Test-Path $release) {
+    Copy-Item $release $exe -Force
+} elseif (-not (Test-Path $exe)) {
+    throw "arena.exe not found: build it first"
+}
+if (-not (Test-Path $exe)) { throw "arena.exe not found: build it first" }
+
+Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class CaptureWin32 {
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+}
+"@
+[CaptureWin32]::SetProcessDPIAware() | Out-Null
+
+$tempOut = Join-Path $env:TEMP "arena-capture-out.txt"
+$tempErr = Join-Path $env:TEMP "arena-capture-err.txt"
+$captured = 0
+
+function Capture-Demo {
+    param([string]$Demo)
+
+    if ($Demo -eq "title") {
+        $process = Start-Process -FilePath $exe -PassThru `
+            -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
+    } else {
+        $process = Start-Process -FilePath $exe -ArgumentList @("--demo", $Demo) -PassThru `
+            -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
+    }
+
+    for ($i = 0; $i -lt 120; $i++) {
+        Start-Sleep -Milliseconds 150
+        $process.Refresh()
+        if ($process.HasExited) { break }
+        if ($process.MainWindowHandle -ne 0) { break }
+    }
+    Start-Sleep -Seconds 3
+    $process.Refresh()
+
+    if ($process.HasExited -or $process.MainWindowHandle -eq 0) {
+        Write-Warning "no window for demo '$Demo' (exited=$($process.HasExited))"
+        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+        return $false
+    }
+
+    [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr]::Zero, 60, 60, 0, 0, 0x0005) | Out-Null
+    Start-Sleep -Milliseconds 400
+
+    $rect = New-Object CaptureWin32+RECT
+    [CaptureWin32]::GetWindowRect($process.MainWindowHandle, [ref]$rect) | Out-Null
+    $width = $rect.Right - $rect.Left
+    $height = $rect.Bottom - $rect.Top
+    if ($width -le 0 -or $height -le 0) {
+        Write-Warning "empty window rect for '$Demo'"
+        Stop-Process -Id $process.Id -Force
+        return $false
+    }
+
+    $bitmap = New-Object System.Drawing.Bitmap $width, $height
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
+    $file = Join-Path $root ("shot-{0}.png" -f $Demo)
+    $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose()
+    $bitmap.Dispose()
+
+    if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+    Write-Host ("captured {0} ({1}x{2})" -f (Split-Path $file -Leaf), $width, $height) -ForegroundColor Green
+    return $true
+}
+
+foreach ($demo in $Demos) {
+    if (Capture-Demo -Demo $demo) { $captured++ }
+    Start-Sleep -Milliseconds 400
+}
+
+$runShot = Join-Path $root "shot-run.png"
+if (Test-Path $runShot) { Copy-Item $runShot (Join-Path $root "screenshot.png") -Force }
+
+Remove-Item $tempOut, $tempErr -Force -ErrorAction SilentlyContinue
+Write-Host ""
+Write-Host ("screenshots captured: {0}/{1}" -f $captured, $Demos.Count) -ForegroundColor Cyan
+if ($captured -eq 0) { exit 1 }
+exit 0
