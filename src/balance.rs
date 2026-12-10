@@ -441,7 +441,9 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
                 if end < start {
                     return Err("--seed-set end must be >= start".to_string());
                 }
-                let count = end - start + 1;
+                let count = (end - start)
+                    .checked_add(1)
+                    .ok_or_else(|| "--seed-set range overflows".to_string())?;
                 if count > u32::MAX as u64 {
                     return Err("--seed-set contains too many seeds".to_string());
                 }
@@ -740,6 +742,7 @@ mod tests {
         assert!(parse_args(&args(&["--seed-set", "1000-1100"])).is_ok());
         assert!(parse_args(&args(&["--seed-set", "10-9"])).is_err());
         assert!(parse_args(&args(&["--seed-set", "1-4294967296"])).is_err());
+        assert!(parse_args(&args(&["--seed-set", "0-18446744073709551615"])).is_err());
         assert!(parse_args(&args(&["--seed-set", "1-10", "--runs", "5"])).is_err());
         assert!(parse_args(&args(&["--seed-set", "1-10", "--seed", "5"])).is_err());
         assert!(parse_args(&args(&["--bogus"])).is_err());
