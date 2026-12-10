@@ -1,5 +1,5 @@
 //! Intermission shop catalogue and deterministic offer generation.
-use crate::game::{Game, WeaponKind};
+use crate::game::{Game, Passive, PassiveKind, WeaponKind};
 use crate::rng::Rng;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -11,6 +11,7 @@ pub enum ShopItem {
     Magnet,
     GoldCache,
     RerollToken,
+    Passive(PassiveKind),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,13 +21,17 @@ pub struct ShopOffer {
 }
 
 impl ShopItem {
-    pub const CATALOG: [ShopItem; 14] = [
+    pub const CATALOG: [ShopItem; 22] = [
         Self::Weapon(WeaponKind::Pistol), Self::Weapon(WeaponKind::Shotgun),
         Self::Weapon(WeaponKind::Orbit), Self::Weapon(WeaponKind::Aura),
         Self::Weapon(WeaponKind::Knife), Self::Weapon(WeaponKind::Lightning),
         Self::Weapon(WeaponKind::Boomerang), Self::Weapon(WeaponKind::Mine),
         Self::Medkit, Self::Vitality, Self::Might, Self::Magnet,
         Self::GoldCache, Self::RerollToken,
+        Self::Passive(PassiveKind::Might), Self::Passive(PassiveKind::Armor),
+        Self::Passive(PassiveKind::Regen), Self::Passive(PassiveKind::Haste),
+        Self::Passive(PassiveKind::Area), Self::Passive(PassiveKind::Cooldown),
+        Self::Passive(PassiveKind::Magnet), Self::Passive(PassiveKind::Luck),
     ];
 
     pub fn name(self) -> &'static str {
@@ -38,6 +43,7 @@ impl ShopItem {
             Self::Magnet => "Магнитный модуль",
             Self::GoldCache => "Золотой тайник",
             Self::RerollToken => "Жетон переброса",
+            Self::Passive(kind) => kind.name(),
         }
     }
 
@@ -50,6 +56,7 @@ impl ShopItem {
             Self::Magnet => "+25% радиуса сбора до конца забега",
             Self::GoldCache => "получить 25 золота текущего забега",
             Self::RerollToken => "+1 реролл карточек улучшения",
+            Self::Passive(kind) => kind.description(),
         }
     }
 
@@ -62,6 +69,14 @@ impl ShopItem {
             Self::Magnet => 34,
             Self::GoldCache => 18,
             Self::RerollToken => 30,
+            Self::Passive(PassiveKind::Armor) => 44,
+            Self::Passive(PassiveKind::Regen) => 48,
+            Self::Passive(PassiveKind::Cooldown) => 54,
+            Self::Passive(PassiveKind::Might) => 52,
+            Self::Passive(PassiveKind::Haste) => 42,
+            Self::Passive(PassiveKind::Area) => 40,
+            Self::Passive(PassiveKind::Magnet) => 36,
+            Self::Passive(PassiveKind::Luck) => 46,
         }
     }
 }
@@ -140,6 +155,17 @@ impl IntermissionShop {
             ShopItem::Magnet => game.shop_magnet_bonus += 0.25,
             ShopItem::GoldCache => game.earned_gold += 25,
             ShopItem::RerollToken => game.rerolls = game.rerolls.saturating_add(1),
+            ShopItem::Passive(kind) => {
+                if let Some(passive) = game.passives.iter_mut().find(|passive| passive.kind == kind) {
+                    if passive.level >= PassiveKind::MAX_LEVEL {
+                        game.earned_gold += offer.price as u64;
+                        return Err("Пассивка уже максимального уровня".to_string());
+                    }
+                    passive.level += 1;
+                } else {
+                    game.passives.push(Passive { kind, level: 1 });
+                }
+            }
         }
         self.offers.remove(index);
         Ok(offer.item)
