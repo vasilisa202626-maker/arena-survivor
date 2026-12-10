@@ -659,7 +659,6 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
     let aim = game.camera.screen_to_world(to_math(mouse), to_math(screen));
 
     let mut choose_upgrade = None;
-    let mut shop_buy = None;
     if mq::is_key_pressed(mq::KeyCode::Key1) {
         choose_upgrade = Some(0);
     }
@@ -668,11 +667,8 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
     }
     if mq::is_key_pressed(mq::KeyCode::Key3) {
         choose_upgrade = Some(2);
-        shop_buy = Some(2);
     }
-    if mq::is_key_pressed(mq::KeyCode::Key1) { shop_buy = Some(0); }
-    if mq::is_key_pressed(mq::KeyCode::Key2) { shop_buy = Some(1); }
-    if mq::is_key_pressed(mq::KeyCode::Key4) { shop_buy = Some(3); }
+    if mq::is_key_pressed(mq::KeyCode::Key4) { choose_upgrade = Some(3); }
 
     InputState {
         move_dir,
@@ -682,8 +678,6 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
         skip: mq::is_key_pressed(mq::KeyCode::S),
         restart: mq::is_key_pressed(mq::KeyCode::R),
         toggle_pause: mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::P),
-        shop_buy,
-        shop_reroll: mq::is_key_pressed(mq::KeyCode::R),
     }
 }
 
