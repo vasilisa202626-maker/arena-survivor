@@ -150,7 +150,14 @@ pub fn run_batch(
     difficulty: Difficulty,
     meta: &MetaProgress,
 ) -> BatchReport {
-    run_batch_with_policy(runs, seed_base, character, difficulty, meta, BotPolicy::default())
+    run_batch_with_policy(
+        runs,
+        seed_base,
+        character,
+        difficulty,
+        meta,
+        BotPolicy::default(),
+    )
 }
 
 /// Серия забегов с одной и той же политикой бота.
@@ -237,7 +244,13 @@ pub fn render_table(
     difficulty: Difficulty,
     seed_base: u64,
 ) -> String {
-    render_table_with_policy(report, character, difficulty, seed_base, BotPolicy::default())
+    render_table_with_policy(
+        report,
+        character,
+        difficulty,
+        seed_base,
+        BotPolicy::default(),
+    )
 }
 
 pub fn render_table_with_policy(
@@ -307,7 +320,13 @@ pub fn render_json(
     difficulty: Difficulty,
     seed_base: u64,
 ) -> String {
-    render_json_with_policy(report, character, difficulty, seed_base, BotPolicy::default())
+    render_json_with_policy(
+        report,
+        character,
+        difficulty,
+        seed_base,
+        BotPolicy::default(),
+    )
 }
 
 pub fn render_json_with_policy(
