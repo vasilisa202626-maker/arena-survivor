@@ -1599,7 +1599,7 @@ impl Game {
 
     fn apply_hits(&mut self, hits: Vec<Hit>, meta: &MetaProgress) {
         let mut dead: Vec<(Entity, Vec2, EnemyKind)> = Vec::new();
-        let mut enraged: Vec<Vec2> = Vec::new();
+        let mut enraged: Vec<(Vec2, u8)> = Vec::new();
         for hit in hits {
             if hit.damage <= 0.0 {
                 if hit.shake {
@@ -1624,7 +1624,7 @@ impl Game {
                 if enemy.boss_phase == 1 && hp_fraction <= profile.phase_two_at {
                     enemy.boss_phase = 2;
                     enemy.enraged = true;
-                    enraged.push(enemy.pos);
+                    enraged.push((enemy.pos, enemy.boss_phase));
                 } else if enemy.boss_phase == 2 && hp_fraction <= profile.phase_three_at {
                     enemy.boss_phase = 3;
                     enemy.speed *= 1.18;
@@ -1654,13 +1654,13 @@ impl Game {
             }
             let _ = meta;
         }
-        for position in enraged {
+        for (position, phase) in enraged {
             self.events.push(GameEvent::BossEnrage);
             self.flash = 0.55;
             self.camera.shake.add(0.7);
             self.float_texts.spawn(
                 position + Vec2::new(0.0, -60.0),
-                "ФАЗА 2",
+                if phase >= 3 { "ФАЗА 3: КАТАКЛИЗМ" } else { "ФАЗА 2: ЯРОСТЬ" },
                 Rgba::rgb(255, 120, 120),
                 1.6,
                 14.0,
