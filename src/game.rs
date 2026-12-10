@@ -885,6 +885,7 @@ impl Game {
         }
         crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         for relic in &self.relics { relic.apply(&mut stats); }
+        crate::synergy::apply_relic_resonances(&self.relics, &mut stats);
         stats.might += self.shop_might_bonus;
         stats.magnet += self.shop_magnet_bonus;
         stats.max_hp += self.shop_max_hp_bonus;
@@ -2392,6 +2393,10 @@ impl Game {
 
     pub fn active_synergies(&self) -> Vec<crate::synergy::BuildSynergy> {
         crate::synergy::active(&self.weapons, &self.passives)
+    }
+
+    pub fn active_relic_resonances(&self) -> Vec<crate::synergy::RelicResonance> {
+        crate::synergy::active_relic_resonances(&self.relics)
     }
 
     pub fn hp_fraction(&self) -> f32 {
