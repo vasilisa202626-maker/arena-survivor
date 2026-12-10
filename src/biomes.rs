@@ -20,6 +20,28 @@ pub struct Biome {
     pub background: Rgba,
 }
 
+impl Biome {
+    /// (enemy HP, enemy speed, enemy damage) multipliers for this region.
+    pub fn enemy_scaling(self) -> (f32, f32, f32) {
+        match self.kind {
+            BiomeKind::AshenFoundry => (1.05, 0.96, 1.05),
+            BiomeKind::VerdantRift => (0.96, 1.08, 1.00),
+            BiomeKind::FrozenSanctum => (1.10, 0.92, 0.95),
+            BiomeKind::VoidCore => (1.08, 1.08, 1.08),
+        }
+    }
+
+    /// (tank chance, runner chance) among ordinary wave spawns.
+    pub fn enemy_mix(self) -> (f32, f32) {
+        match self.kind {
+            BiomeKind::AshenFoundry => (0.22, 0.24),
+            BiomeKind::VerdantRift => (0.10, 0.42),
+            BiomeKind::FrozenSanctum => (0.20, 0.18),
+            BiomeKind::VoidCore => (0.18, 0.32),
+        }
+    }
+}
+
 pub fn for_wave(wave: u32) -> Biome {
     let kind = match (wave.saturating_sub(1) / 4) % 4 {
         0 => BiomeKind::AshenFoundry,
