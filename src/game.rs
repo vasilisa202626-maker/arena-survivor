@@ -1109,6 +1109,7 @@ impl Game {
                         let cost = shop.reroll_cost(self.stats.reroll_discount);
                         if self.earned_gold >= cost as u64 {
                             self.earned_gold -= cost as u64;
+                            self.gold_spent += cost as u64;
                             shop.roll(self.stats.luck, self.stats.shop_discount, &mut self.rng);
                         }
                     }
@@ -4212,5 +4213,81 @@ mod tests {
         game.update(0.5, &idle_input(), &MetaProgress::default());
         assert!(game.ability_ready());
         assert!((game.ability_progress() - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn ability_is_ignored_outside_playing() {
+        let mut game = new_game(CharacterKind::Ranger, 73);
+        game.state = State::Paused;
+        let before = (game.ability_cooldown, game.dash_timer);
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                ability: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert_eq!((game.ability_cooldown, game.dash_timer), before);
+    }
+
+    #[test]
+    fn dash_invulnerability_blocks_contact_damage() {
+        let meta = MetaProgress::default();
+        let mut hurt = new_game(CharacterKind::Ranger, 74);
+        hurt.enemies.clear();
+        let entity = hurt.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            hurt.player.pos,
+            1.0,
+            1.0,
+            1.0,
+        ));
+        hurt.enemies.get_mut(entity).unwrap().attack_cooldown = 0.0;
+        hurt.player.invuln = 0.0;
+        let hp = hurt.player.hp;
+        hurt.contact_damage(1.0 / 60.0);
+        assert!(
+            hurt.player.hp < hp,
+            "контрольный случай: урон должен проходить"
+        );
+
+        let mut safe = new_game(CharacterKind::Ranger, 74);
+        safe.enemies.clear();
+        let entity = safe.enemies.insert(Enemy::new(
+            EnemyKind::Chaser,
+            safe.player.pos,
+            1.0,
+            1.0,
+            1.0,
+        ));
+        safe.enemies.get_mut(entity).unwrap().attack_cooldown = 0.0;
+        safe.player.invuln = 0.5;
+        let hp = safe.player.hp;
+        safe.contact_damage(1.0 / 60.0);
+        assert!((safe.player.hp - hp).abs() < 1e-4, "рывок должен защитить");
+        let _ = meta;
+    }
+
+    #[test]
+    fn shop_reroll_is_counted_as_spent_gold() {
+        let mut game = new_game(CharacterKind::Ranger, 75);
+        game.earned_gold = 10_000;
+        let shop =
+            IntermissionShop::new(1, game.stats.luck, game.stats.shop_discount, &mut game.rng);
+        let cost = shop.reroll_cost(game.stats.reroll_discount);
+        game.shop = Some(shop);
+        game.state = State::Shop;
+        let before = game.earned_gold;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                reroll: true,
+                ..idle_input()
+            },
+            &MetaProgress::default(),
+        );
+        assert_eq!(game.gold_spent, cost as u64);
+        assert_eq!(game.earned_gold, before - cost as u64);
     }
 }

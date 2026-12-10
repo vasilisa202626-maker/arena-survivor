@@ -26,7 +26,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.14: Active Dominion".to_owned(),
+        window_title: "Arena Survivor 5.14.1: Active Dominion".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -238,6 +238,9 @@ async fn main() {
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
     let mut profiler_on = false;
+    // Разовые нажатия копятся до первого шага симуляции: на 144 Гц в большинстве
+    // кадров 0 шагов, и нажатие иначе просто терялось.
+    let mut pending_edges = InputState::default();
     let mut profiler_update_ms = 0.0f32;
     let mut profiler_draw_ms = 0.0f32;
     let mut music_on = true;
@@ -321,6 +324,8 @@ async fn main() {
         last = now;
         let screen_size = mq::vec2(mq::screen_width(), mq::screen_height());
         let frame_start = mq::get_time();
+        // Забег, начатый в этом кадре (пробелом на титуле), не получает то же нажатие как рывок.
+        let had_run = run.is_some();
 
         if mq::is_key_pressed(mq::KeyCode::F11) {
             fullscreen = !fullscreen;
@@ -446,15 +451,38 @@ async fn main() {
         let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
         if let Some(game) = run.as_mut() {
             let input = read_run_input(game, screen_size);
+            if had_run && !frozen_demo {
+                pending_edges = merge_edges(pending_edges, &input);
+            } else {
+                pending_edges = InputState::default();
+            }
             let steps = if frozen_demo {
                 0
             } else {
                 clock.advance(frame_dt)
             };
             let mut events: Vec<GameEvent> = Vec::new();
-            for _ in 0..steps {
-                game.update(STEP, &input, &meta);
+            for step in 0..steps {
+                // Разовые нажатия получает только первый шаг кадра, иначе при 2+ шагах
+                // «пауза» включилась бы и тут же выключилась.
+                let step_input = if step == 0 {
+                    InputState {
+                        move_dir: input.move_dir,
+                        aim: input.aim,
+                        ..pending_edges
+                    }
+                } else {
+                    InputState {
+                        move_dir: input.move_dir,
+                        aim: input.aim,
+                        ..InputState::default()
+                    }
+                };
+                game.update(STEP, &step_input, &meta);
                 events.extend(game.events.iter().copied());
+            }
+            if steps > 0 {
+                pending_edges = InputState::default();
             }
             for event in events {
                 bank.handle(event, muted, &mut cooldowns);
@@ -738,6 +766,18 @@ fn color_alpha(rgba: Rgba, alpha: f32) -> mq::Color {
 fn text_center(text: &str, y: f32, size: f32, color: mq::Color, screen: mq::Vec2) {
     let measured = mq::measure_text(text, None, size as u16, 1.0);
     mq::draw_text(text, (screen.x - measured.width) / 2.0, y, size, color);
+}
+
+fn merge_edges(pending: InputState, input: &InputState) -> InputState {
+    InputState {
+        choose_upgrade: input.choose_upgrade.or(pending.choose_upgrade),
+        reroll: pending.reroll || input.reroll,
+        skip: pending.skip || input.skip,
+        restart: pending.restart || input.restart,
+        toggle_pause: pending.toggle_pause || input.toggle_pause,
+        ability: pending.ability || input.ability,
+        ..InputState::default()
+    }
 }
 
 fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
@@ -1787,7 +1827,7 @@ fn draw_profiler(
 
 fn draw_ability(game: &Game, screen: mq::Vec2) {
     let x = 22.0;
-    let y = screen.y - 150.0;
+    let y = screen.y - 214.0;
     let size = 56.0;
     let ready = game.ability_ready();
     let accent = if ready {
@@ -2499,8 +2539,8 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
     };
     text_center(
         &format!(
-            "DPS: {:.0} | золото: собрано {} / потрачено {}",
-            dps, game.gold_collected, game.gold_spent
+            "DPS: {:.0} | потрачено в магазинах: {}",
+            dps, game.gold_spent
         ),
         screen.y * 0.38 + 136.0,
         16.0,
@@ -2523,5 +2563,46 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             mq::Color::new(0.70, 0.75, 0.85, 1.0),
             screen,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merge_edges_accumulates_single_frame_presses() {
+        let first = InputState {
+            ability: true,
+            ..InputState::default()
+        };
+        let pending = merge_edges(InputState::default(), &first);
+        assert!(pending.ability);
+
+        let second = InputState {
+            toggle_pause: true,
+            ..InputState::default()
+        };
+        let pending = merge_edges(pending, &second);
+        assert!(pending.ability && pending.toggle_pause);
+
+        let third = InputState {
+            ability: true,
+            ..InputState::default()
+        };
+        let pending = merge_edges(pending, &third);
+        assert!(pending.ability && pending.toggle_pause);
+    }
+
+    #[test]
+    fn merge_edges_keeps_upgrade_choice() {
+        let input = InputState {
+            choose_upgrade: Some(2),
+            ..InputState::default()
+        };
+        let pending = merge_edges(InputState::default(), &input);
+        assert_eq!(pending.choose_upgrade, Some(2));
+        let pending = merge_edges(pending, &InputState::default());
+        assert_eq!(pending.choose_upgrade, Some(2));
     }
 }

@@ -694,7 +694,7 @@ mod tests {
     }
 
     #[test]
-    fn bot_dashes_when_surrounded_and_low_health() {
+    fn bot_dashes_when_surrounded_or_low_health() {
         let mut game = Game::new(
             crate::characters::CharacterKind::Ranger,
             &crate::meta::MetaProgress::default(),

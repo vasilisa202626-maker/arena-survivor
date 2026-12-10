@@ -47,6 +47,8 @@ pub struct RunCheckpoint {
     pub rerolls: u32,
     pub earned_gold: u64,
     pub gold_collected: u64,
+    pub gold_spent: u64,
+    pub ability_cooldown: f32,
     pub weapons: Vec<(WeaponKind, u32, bool, bool)>,
     pub passives: Vec<(PassiveKind, u32)>,
     pub relics: Vec<RelicKind>,
@@ -101,6 +103,8 @@ impl RunCheckpoint {
             rerolls: game.rerolls,
             earned_gold: game.earned_gold,
             gold_collected: game.gold_collected,
+            gold_spent: game.gold_spent,
+            ability_cooldown: game.ability_cooldown,
             weapons: game
                 .weapons
                 .iter()
@@ -269,6 +273,10 @@ impl RunCheckpoint {
         };
         game.earned_gold = self.earned_gold;
         game.gold_collected = self.gold_collected;
+        game.gold_spent = self.gold_spent;
+        game.ability_cooldown = self
+            .ability_cooldown
+            .clamp(0.0, crate::game::ABILITY_COOLDOWN);
         game.player.pos.x = self.player_x;
         game.player.pos.y = self.player_y;
         game.player.hp = self.hp.clamp(1.0, game.player.max_hp);
@@ -305,9 +313,11 @@ impl RunCheckpoint {
         );
         out.push_str(&format!("elite_kills={}\nboss_kills={}\nsecret_room_progress={}\nsecret_room_completed={}\nsecret_room_active={}\nsecret_boss_mask={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.secret_room_progress, u8::from(self.secret_room_completed), u8::from(self.secret_room_active), self.secret_boss_mask & 0b11, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
         out.push_str(&format!(
-            "elite_timer={}\nendless={}\n",
+            "elite_timer={}\nendless={}\ngold_spent={}\nability_cooldown={}\n",
             self.elite_timer,
-            u8::from(self.endless)
+            u8::from(self.endless),
+            self.gold_spent,
+            self.ability_cooldown
         ));
         for (kind, level, evolved, evolved_alt) in &self.weapons {
             out.push_str(&format!(
@@ -444,6 +454,16 @@ impl RunCheckpoint {
                 .parse()
                 .map_err(|_| format!("Некорректное поле {key}"))
         };
+        let optional_int = |key: &'static str| -> u64 {
+            fields.get(key).and_then(|v| v.parse().ok()).unwrap_or(0)
+        };
+        let optional_number = |key: &'static str| -> f32 {
+            fields
+                .get(key)
+                .and_then(|v| v.parse::<f32>().ok())
+                .filter(|v| v.is_finite())
+                .unwrap_or(0.0)
+        };
         let version = int("run_version")? as u32;
         if version > RUN_SAVE_VERSION {
             return Err("Сохранение забега создано более новой версией".to_string());
@@ -498,6 +518,8 @@ impl RunCheckpoint {
             rerolls: int("rerolls")? as u32,
             earned_gold: int("earned_gold")?,
             gold_collected: int("gold_collected")?,
+            gold_spent: optional_int("gold_spent"),
+            ability_cooldown: optional_number("ability_cooldown").max(0.0),
             weapons,
             passives,
             relics,
@@ -648,6 +670,8 @@ mod tests {
             rerolls: 2,
             earned_gold: 28,
             gold_collected: 10,
+            gold_spent: 7,
+            ability_cooldown: 1.25,
             weapons: vec![(WeaponKind::Pistol, 5, true, true)],
             passives: vec![(PassiveKind::Might, 3)],
             relics: vec![RelicKind::EmberCore],
@@ -677,5 +701,21 @@ mod tests {
     fn unsupported_future_checkpoint_is_rejected() {
         let text = "run_version=99\ncharacter=0\ndifficulty=0\nseed=1\nwave=1\nwave_timer=1\nlevel=1\nxp=0\nxp_next=25\nhp=100\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=0\nkills=0\nearned_gold=0\ngold_collected=0\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\n";
         assert!(RunCheckpoint::from_text(text).is_err());
+    }
+
+    #[test]
+    fn optional_run_stats_are_defaulted_for_legacy_and_garbage() {
+        let legacy = "run_version=2\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind=0\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\n";
+        let restored = RunCheckpoint::from_text(legacy).expect("старый файл читается");
+        assert_eq!(restored.gold_spent, 0);
+        assert_eq!(restored.ability_cooldown, 0.0);
+
+        let garbage = legacy.replace("run_version=2", "run_version=5").replace(
+            "shop_rerolls=0\n",
+            "shop_rerolls=0\ngold_spent=abc\nability_cooldown=NaN\n",
+        );
+        let restored = RunCheckpoint::from_text(&garbage).expect("мусор не ломает чтение");
+        assert_eq!(restored.gold_spent, 0);
+        assert_eq!(restored.ability_cooldown, 0.0);
     }
 }

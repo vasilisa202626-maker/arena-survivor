@@ -9,6 +9,9 @@ use std::collections::HashMap;
 use crate::ecs::Entity;
 use crate::math::Vec2;
 
+/// Верхняя граница пустых бакетов, которые `clear` держит для переиспользования.
+const MAX_KEPT_CELLS: usize = 4096;
+
 #[derive(Debug, Clone)]
 pub struct SpatialHash {
     cell: f32,
@@ -28,8 +31,11 @@ impl SpatialHash {
         for bucket in self.cells.values_mut() {
             bucket.clear();
         }
-        // Keep the buckets: the same cells are reused every frame.
-        self.cells.retain(|_, bucket| !bucket.is_empty());
+        // Пустые бакеты оставляем: их Vec переиспользуются. Полный сброс — только
+        // если таблица разрослась (иначе после большой волны память не отдаётся).
+        if self.cells.len() > MAX_KEPT_CELLS {
+            self.cells.clear();
+        }
     }
 
     pub fn insert(&mut self, point: Vec2, entity: Entity) {

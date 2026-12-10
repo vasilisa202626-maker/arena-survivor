@@ -26,6 +26,21 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Validate tag matches Cargo version
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:REF_TYPE -ne "tag") {
+            throw "Release workflow must run from a version tag (vX.Y.Z), got '$env:REF_NAME'"
+          }
+          $tag = $env:REF_NAME.TrimStart("v")
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($tag -ne $version) {
+            throw "Tag $tag does not match Cargo.toml version $version"
+          }
+
       - name: Quality gate
         shell: pwsh
         run: |
@@ -52,4 +67,4 @@ jobs:
           files: |
             dist/arena.exe
             dist/arena-windows.zip
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true

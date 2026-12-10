@@ -379,7 +379,8 @@ OPTIONS:
     --seed <N>            first seed; run i uses seed + i (default 1)
     --seed-set <A-B>      inclusive seed range; sets --seed and --runs
     --difficulty <D>      normal | cursed | nightmare (default normal)
-    --character <C>       ranger | juggernaut | oracle (default ranger)
+    --character <C>       ranger | juggernaut | oracle | arcanist | vanguard | engineer
+                          (default ranger)
     --kite-radius <PX>    bot enemy-avoidance radius in pixels (default 260)
     --policy <kite|melee> select standard kiting or close-range test profile
     --json                print one machine-readable JSON line
@@ -517,7 +518,9 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
                     .into_iter()
                     .find(|character| character_key(*character) == text)
                     .ok_or_else(|| {
-                        format!("unknown character: {text} (ranger | juggernaut | oracle)")
+                        format!(
+                            "unknown character: {text} (ranger | juggernaut | oracle | arcanist | vanguard | engineer)"
+                        )
                     })?;
             }
             other => return Err(format!("unknown argument: {other}")),
@@ -791,16 +794,37 @@ mod tests {
         assert!(parse_args(&args(&["--bogus"])).is_err());
     }
 
+    fn state_fingerprint(seed: u64) -> (u32, u32, u32, f32, f32, f64, usize) {
+        let meta = MetaProgress::default();
+        let mut game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, seed);
+        let mut bot = Bot::new();
+        let mut rng = Rng::new(seed ^ 0x9E37_79B9);
+        for _ in 0..600 {
+            let input = bot.decide(&game, &mut rng);
+            game.update(1.0 / 60.0, &input, &meta);
+        }
+        (
+            game.wave,
+            game.kills,
+            game.level,
+            game.player.hp,
+            game.player.pos.x,
+            game.damage_dealt,
+            game.enemies.len(),
+        )
+    }
+
     #[test]
-    fn same_seed_reports_are_identical() {
+    fn same_seed_reports_and_state_are_bitwise_identical() {
         let meta = MetaProgress::default();
         let first = run_one(4242, CharacterKind::Ranger, Difficulty::Normal, &meta);
         let second = run_one(4242, CharacterKind::Ranger, Difficulty::Normal, &meta);
-        assert_eq!(first.waves, second.waves);
-        assert_eq!(first.kills, second.kills);
-        assert_eq!(first.level, second.level);
-        assert_eq!(first.gold, second.gold);
-        assert!((first.seconds - second.seconds).abs() < 1e-6);
-        assert!((first.damage_dealt - second.damage_dealt).abs() < 1e-6);
+        assert_eq!(first, second, "отчёт должен совпасть побитово");
+        assert_eq!(
+            state_fingerprint(4242),
+            state_fingerprint(4242),
+            "состояние через 600 шагов должно совпасть побитово"
+        );
     }
 }
