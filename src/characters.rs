@@ -1,19 +1,26 @@
 //! Игровые персонажи: разное стартовое оружие и склонности.
 
 use crate::game::{Stats, WeaponKind};
+use crate::meta::{Achievement, MetaProgress};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharacterKind {
     Ranger,
     Juggernaut,
     Oracle,
+    Arcanist,
+    Vanguard,
+    Engineer,
 }
 
 impl CharacterKind {
-    pub const ALL: [CharacterKind; 3] = [
+    pub const ALL: [CharacterKind; 6] = [
         CharacterKind::Ranger,
         CharacterKind::Juggernaut,
         CharacterKind::Oracle,
+        CharacterKind::Arcanist,
+        CharacterKind::Vanguard,
+        CharacterKind::Engineer,
     ];
 
     pub fn name(self) -> &'static str {
@@ -21,6 +28,9 @@ impl CharacterKind {
             CharacterKind::Ranger => "Рейнджер",
             CharacterKind::Juggernaut => "Джаггернаут",
             CharacterKind::Oracle => "Оракул",
+            CharacterKind::Arcanist => "Арканист",
+            CharacterKind::Vanguard => "Авангард",
+            CharacterKind::Engineer => "Инженер",
         }
     }
 
@@ -29,6 +39,9 @@ impl CharacterKind {
             CharacterKind::Ranger => "быстрые ноги и пистолет",
             CharacterKind::Juggernaut => "тяжёлая броня, дробовик",
             CharacterKind::Oracle => "хрупкий маг с орбитами",
+            CharacterKind::Arcanist => "молнии, удача и контроль",
+            CharacterKind::Vanguard => "непробиваемая линия обороны",
+            CharacterKind::Engineer => "мины, площадь и сбор ресурсов",
         }
     }
 
@@ -37,6 +50,9 @@ impl CharacterKind {
             CharacterKind::Ranger => WeaponKind::Pistol,
             CharacterKind::Juggernaut => WeaponKind::Shotgun,
             CharacterKind::Oracle => WeaponKind::Orbit,
+            CharacterKind::Arcanist => WeaponKind::Lightning,
+            CharacterKind::Vanguard => WeaponKind::Aura,
+            CharacterKind::Engineer => WeaponKind::Mine,
         }
     }
 
@@ -57,6 +73,32 @@ impl CharacterKind {
                 stats.regen += 0.5;
                 stats.max_hp -= 10.0;
             }
+            CharacterKind::Arcanist => {
+                stats.cooldown -= 0.08;
+                stats.luck += 0.18;
+                stats.max_hp -= 12.0;
+            }
+            CharacterKind::Vanguard => {
+                stats.max_hp += 42.0;
+                stats.armor += 2.0;
+                stats.move_speed -= 22.0;
+                stats.might -= 0.05;
+            }
+            CharacterKind::Engineer => {
+                stats.area += 0.18;
+                stats.magnet += 0.25;
+                stats.move_speed -= 8.0;
+            }
+        }
+    }
+
+    /// New heroes are earned through long-term milestones; the original trio stays open.
+    pub fn is_unlocked(self, meta: &MetaProgress) -> bool {
+        match self {
+            Self::Ranger | Self::Juggernaut | Self::Oracle => true,
+            Self::Arcanist => meta.unlocked(Achievement::Wave10),
+            Self::Vanguard => meta.unlocked(Achievement::FirstVictory),
+            Self::Engineer => meta.unlocked(Achievement::RelicMaster),
         }
     }
 
@@ -65,6 +107,9 @@ impl CharacterKind {
             CharacterKind::Ranger => 0,
             CharacterKind::Juggernaut => 1,
             CharacterKind::Oracle => 2,
+            CharacterKind::Arcanist => 3,
+            CharacterKind::Vanguard => 4,
+            CharacterKind::Engineer => 5,
         }
     }
 }

@@ -1,0 +1,372 @@
+//! Versioned run checkpoint format. Checkpoints are written only at safe wave intermissions.
+use std::fs;
+use std::path::Path;
+
+use crate::characters::CharacterKind;
+use crate::contracts::{ContractKind, RunContract};
+use crate::momentum::KillMomentum;
+use crate::game::{Difficulty, Game, PassiveKind, Pickup, PickupKind, State, WeaponKind};
+use crate::math::Vec2;
+use crate::meta::MetaProgress;
+use crate::relics::RelicKind;
+use crate::rng::Rng;
+use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
+
+pub const RUN_SAVE_VERSION: u32 = 2;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunCheckpoint {
+    pub version: u32,
+    pub character: CharacterKind,
+    pub difficulty: Difficulty,
+    /// Internal deterministic RNG state, not the original seed.
+    pub seed: u64,
+    pub wave: u32,
+    pub wave_timer: f32,
+    pub elite_timer: f32,
+    pub endless: bool,
+    pub level: u32,
+    pub xp: f32,
+    pub xp_next: f32,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub player_x: f32,
+    pub player_y: f32,
+    pub elapsed: f32,
+    pub kills: u32,
+    pub elite_kills: u32,
+    pub boss_kills: u32,
+    pub damage_dealt: f64,
+    pub damage_taken: f64,
+    pub xp_collected: f64,
+    pub rerolls: u32,
+    pub earned_gold: u64,
+    pub gold_collected: u64,
+    pub weapons: Vec<(WeaponKind, u32, bool)>,
+    pub passives: Vec<(PassiveKind, u32)>,
+    pub relics: Vec<RelicKind>,
+    pub shop_might_bonus: f32,
+    pub shop_magnet_bonus: f32,
+    pub shop_max_hp_bonus: f32,
+    pub contract_kind: ContractKind,
+    pub contract_progress: f32,
+    pub contract_target: f32,
+    pub contract_reward: u64,
+    pub contract_completed: bool,
+    pub momentum_streak: u32,
+    pub momentum_best_streak: u32,
+    pub momentum_grace: f32,
+    pub momentum_overdrive: f32,
+    pub momentum_tier: u8,
+    pub pickups: Vec<(f32, f32, u8, f32)>,
+    pub shop_offers: Vec<(usize, u32)>,
+    pub shop_rerolls: u32,
+}
+
+impl RunCheckpoint {
+    pub fn capture(game: &Game) -> Self {
+        Self {
+            version: RUN_SAVE_VERSION,
+            character: game.character,
+            difficulty: game.difficulty,
+            seed: game.rng.state(),
+            wave: game.wave,
+            wave_timer: game.wave_timer,
+            elite_timer: game.elite_timer,
+            endless: game.endless,
+            level: game.level,
+            xp: game.xp,
+            xp_next: game.xp_next,
+            hp: game.player.hp,
+            max_hp: game.player.max_hp,
+            player_x: game.player.pos.x,
+            player_y: game.player.pos.y,
+            elapsed: game.elapsed,
+            kills: game.kills,
+            elite_kills: game.elite_kills,
+            boss_kills: game.boss_kills,
+            damage_dealt: game.damage_dealt,
+            damage_taken: game.damage_taken,
+            xp_collected: game.xp_collected,
+            rerolls: game.rerolls,
+            earned_gold: game.earned_gold,
+            gold_collected: game.gold_collected,
+            weapons: game.weapons.iter().map(|w| (w.kind, w.level, w.evolved)).collect(),
+            passives: game.passives.iter().map(|p| (p.kind, p.level)).collect(),
+            relics: game.relics.clone(),
+            shop_might_bonus: game.shop_might_bonus,
+            shop_magnet_bonus: game.shop_magnet_bonus,
+            shop_max_hp_bonus: game.shop_max_hp_bonus,
+            contract_kind: game.contract.kind,
+            contract_progress: game.contract.progress,
+            contract_target: game.contract.target,
+            contract_reward: game.contract.reward,
+            contract_completed: game.contract.completed,
+            momentum_streak: game.momentum.streak,
+            momentum_best_streak: game.momentum.best_streak,
+            momentum_grace: game.momentum.grace,
+            momentum_overdrive: game.momentum.overdrive,
+            momentum_tier: game.momentum.tier,
+            shop_offers: game.shop.as_ref().map(|shop| shop.offers.iter().map(|offer| (ShopItem::CATALOG.iter().position(|item| *item == offer.item).unwrap_or(0), offer.price)).collect()).unwrap_or_default(),
+            shop_rerolls: game.shop.as_ref().map(|shop| shop.rerolls).unwrap_or(0),
+            pickups: game.pickups.iter().map(|pickup| {
+                let (kind, value) = match pickup.kind {
+                    PickupKind::Gem { value } => (0, value),
+                    PickupKind::Coin { gold } => (1, gold as f32),
+                    PickupKind::Medkit { heal } => (2, heal),
+                    PickupKind::Magnet => (3, 0.0),
+                    PickupKind::Bomb => (4, 0.0),
+                    PickupKind::Chest => (5, 0.0),
+                };
+                (pickup.pos.x, pickup.pos.y, kind, value)
+            }).collect(),
+        }
+    }
+
+    /// Restore a checkpoint at a safe wave intermission. Combat entities are intentionally
+    /// absent because checkpoints are only captured after the boss encounter is cleared.
+    pub fn restore(&self, meta: &MetaProgress) -> Game {
+        let mut game = Game::new_with_difficulty(self.character, meta, self.difficulty, self.seed);
+        game.enemies.clear();
+        game.bullets.clear();
+        game.enemy_bullets.clear();
+        game.hazards.clear();
+        game.mines.clear();
+        game.pickups = self.pickups.iter().map(|(x, y, kind, value)| Pickup {
+            pos: Vec2::new(*x, *y),
+            kind: match *kind {
+                0 => PickupKind::Gem { value: *value },
+                1 => PickupKind::Coin { gold: (*value).max(0.0) as u32 },
+                2 => PickupKind::Medkit { heal: *value },
+                3 => PickupKind::Magnet,
+                4 => PickupKind::Bomb,
+                _ => PickupKind::Chest,
+            },
+            collected: false,
+        }).collect();
+        game.weapons = self.weapons.iter().map(|(kind, level, evolved)| {
+            let mut weapon = crate::game::Weapon::new(*kind);
+            weapon.level = (*level).clamp(1, WeaponKind::MAX_LEVEL);
+            weapon.evolved = *evolved;
+            weapon
+        }).collect();
+        game.passives = self.passives.iter().map(|(kind, level)| crate::game::Passive {
+            kind: *kind, level: (*level).clamp(1, PassiveKind::MAX_LEVEL),
+        }).collect();
+        game.relics = self.relics.iter().copied().take(RelicKind::MAX_SLOTS).collect();
+        game.shop_might_bonus = self.shop_might_bonus;
+        game.shop_magnet_bonus = self.shop_magnet_bonus;
+        game.shop_max_hp_bonus = self.shop_max_hp_bonus;
+        game.recompute_stats(meta);
+        game.wave = self.wave.max(1);
+        game.wave_timer = self.wave_timer.max(1.0);
+        game.elite_timer = self.elite_timer.max(0.0);
+        game.endless = self.endless;
+        game.level = self.level.max(1);
+        game.xp = self.xp.max(0.0);
+        game.xp_next = self.xp_next.max(1.0);
+        game.elapsed = self.elapsed.max(0.0);
+        game.kills = self.kills;
+        game.elite_kills = self.elite_kills;
+        game.boss_kills = self.boss_kills;
+        game.damage_dealt = self.damage_dealt;
+        game.damage_taken = self.damage_taken;
+        game.xp_collected = self.xp_collected;
+        game.rerolls = self.rerolls;
+        game.contract = RunContract { kind: self.contract_kind, progress: self.contract_progress, target: self.contract_target, reward: self.contract_reward, completed: self.contract_completed };
+        game.momentum = KillMomentum { streak: self.momentum_streak, best_streak: self.momentum_best_streak, grace: self.momentum_grace, overdrive: self.momentum_overdrive, tier: self.momentum_tier };
+        game.earned_gold = self.earned_gold;
+        game.gold_collected = self.gold_collected;
+        game.player.pos.x = self.player_x;
+        game.player.pos.y = self.player_y;
+        game.player.hp = self.hp.clamp(1.0, game.player.max_hp);
+        game.rng = Rng::new(self.seed);
+        let offers = self.shop_offers.iter().filter_map(|(index, price)| ShopItem::CATALOG.get(*index).copied().map(|item| ShopOffer { item, price: *price })).collect();
+        game.shop = Some(IntermissionShop { offers, rerolls: self.shop_rerolls, wave: game.wave });
+        game.state = State::Shop;
+        game
+    }
+
+    pub fn to_text(&self) -> String {
+        let mut out = format!(
+            "run_version={}\ncharacter={}\ndifficulty={}\nseed={}\nwave={}\nwave_timer={}\nlevel={}\nxp={}\nxp_next={}\nhp={}\nmax_hp={}\nplayer_x={}\nplayer_y={}\nelapsed={}\nkills={}\nearned_gold={}\ngold_collected={}\nshop_might_bonus={}\nshop_magnet_bonus={}\nshop_max_hp_bonus={}\n",
+            RUN_SAVE_VERSION, self.character.index(), self.difficulty.index(), self.seed, self.wave,
+            self.wave_timer, self.level, self.xp, self.xp_next, self.hp, self.max_hp,
+            self.player_x, self.player_y, self.elapsed, self.kills, self.earned_gold,
+            self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
+        );
+        out.push_str(&format!("elite_kills={}\nboss_kills={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
+        out.push_str(&format!("elite_timer={}\nendless={}\n", self.elite_timer, u8::from(self.endless)));
+        for (kind, level, evolved) in &self.weapons {
+            out.push_str(&format!("weapon={},{},{}\n", weapon_index(*kind), level, u8::from(*evolved)));
+        }
+        for (kind, level) in &self.passives {
+            out.push_str(&format!("passive={},{}\n", passive_index(*kind), level));
+        }
+        out.push_str(&format!("shop_rerolls={}\n", self.shop_rerolls));
+        for (index, price) in &self.shop_offers { out.push_str(&format!("shop_offer={},{}\n", index, price)); }
+        for relic in &self.relics {
+            out.push_str(&format!("relic={}\n", relic_index(*relic)));
+        }
+        for (x, y, kind, value) in &self.pickups {
+            out.push_str(&format!("pickup={},{},{},{}\n", x, y, kind, value));
+        }
+        out
+    }
+
+    pub fn from_text(text: &str) -> Result<Self, String> {
+        let mut fields = std::collections::BTreeMap::new();
+        let mut weapons = Vec::new();
+        let mut passives = Vec::new();
+        let mut relics = Vec::new();
+        let mut pickups = Vec::new();
+        let mut shop_offers = Vec::new();
+        for line in text.lines() {
+            if let Some((key, value)) = line.split_once('=') {
+                match key {
+                    "weapon" => {
+                        let parts: Vec<_> = value.split(',').collect();
+                        if parts.len() >= 3 {
+                            let index: usize = parts[0].parse().map_err(|_| "Оружие: индекс")?;
+                            let kind = *WeaponKind::ALL.get(index).ok_or("Оружие: неизвестный тип")?;
+                            let level = parts[1].parse().map_err(|_| "Оружие: уровень")?;
+                            let evolved = parts[2].parse::<u8>().unwrap_or(0) != 0;
+                            weapons.push((kind, level, evolved));
+                        }
+                    }
+                    "passive" => {
+                        let parts: Vec<_> = value.split(',').collect();
+                        if parts.len() >= 2 {
+                            let index: usize = parts[0].parse().map_err(|_| "Пассивка: индекс")?;
+                            let kind = *PassiveKind::ALL.get(index).ok_or("Пассивка: неизвестный тип")?;
+                            let level = parts[1].parse().map_err(|_| "Пассивка: уровень")?;
+                            passives.push((kind, level));
+                        }
+                    }
+                    "relic" => {
+                        let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
+                        relics.push(*RelicKind::ALL.get(index).ok_or("Реликвия: неизвестный тип")?);
+                    }
+                    "shop_offer" => {
+                        let parts: Vec<_> = value.split(',').collect();
+                        if parts.len() == 2 { shop_offers.push((parts[0].parse().map_err(|_| "Магазин: индекс")?, parts[1].parse().map_err(|_| "Магазин: цена")?)); }
+                    }
+                    "pickup" => {
+                        let parts: Vec<_> = value.split(',').collect();
+                        if parts.len() == 4 {
+                            pickups.push((
+                                parts[0].parse().map_err(|_| "Пикап: X")?,
+                                parts[1].parse().map_err(|_| "Пикап: Y")?,
+                                parts[2].parse().map_err(|_| "Пикап: тип")?,
+                                parts[3].parse().map_err(|_| "Пикап: значение")?,
+                            ));
+                        }
+                    }
+                    _ => { fields.insert(key, value); }
+                }
+            }
+        }
+        let number = |key: &'static str| -> Result<f32, String> {
+            fields.get(key).ok_or_else(|| format!("Нет поля {key}"))?.parse().map_err(|_| format!("Некорректное поле {key}"))
+        };
+        let float64 = |key: &'static str| -> Result<f64, String> { fields.get(key).ok_or_else(|| format!("Нет поля {key}"))?.parse().map_err(|_| format!("Некорректное поле {key}")) };
+        let int = |key: &'static str| -> Result<u64, String> {
+            fields.get(key).ok_or_else(|| format!("Нет поля {key}"))?.parse().map_err(|_| format!("Некорректное поле {key}"))
+        };
+        let version = int("run_version")? as u32;
+        if version > RUN_SAVE_VERSION { return Err("Сохранение забега создано более новой версией".to_string()); }
+        let char_index = int("character")? as usize;
+        let character = *CharacterKind::ALL.get(char_index).ok_or("Неизвестный персонаж")?;
+        let difficulty = Difficulty::from_index(int("difficulty")? as usize);
+        Ok(Self {
+            version, character, difficulty, seed:int("seed")?, wave:int("wave")? as u32,
+            wave_timer:number("wave_timer")?, elite_timer:number("elite_timer")?, endless:int("endless")? != 0, level:int("level")? as u32, xp:number("xp")?,
+            xp_next:number("xp_next")?, hp:number("hp")?, max_hp:number("max_hp")?,
+            player_x:number("player_x")?, player_y:number("player_y")?, elapsed:number("elapsed")?,
+            kills:int("kills")? as u32,
+            elite_kills:int("elite_kills")? as u32, boss_kills:int("boss_kills")? as u32,
+            damage_dealt:float64("damage_dealt")?, damage_taken:float64("damage_taken")?, xp_collected:float64("xp_collected")?, rerolls:int("rerolls")? as u32,
+            earned_gold:int("earned_gold")?,
+            gold_collected:int("gold_collected")?, weapons, passives, relics,
+            shop_might_bonus:number("shop_might_bonus")?,
+            shop_magnet_bonus:number("shop_magnet_bonus")?,
+            shop_max_hp_bonus:number("shop_max_hp_bonus")?,
+            contract_kind:contract_from_index(int("contract_kind")? as usize)?,
+            contract_progress:number("contract_progress")?, contract_target:number("contract_target")?,
+            contract_reward:int("contract_reward")?, contract_completed:int("contract_completed")? != 0,
+            momentum_streak:int("momentum_streak")? as u32, momentum_best_streak:int("momentum_best_streak")? as u32,
+            momentum_grace:number("momentum_grace")?, momentum_overdrive:number("momentum_overdrive")?, momentum_tier:int("momentum_tier")? as u8,
+            pickups, shop_offers, shop_rerolls:int("shop_rerolls")? as u32,
+        })
+    }
+
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+        if path.exists() { fs::copy(path, path.with_extension("bak"))?; }
+        let temp = path.with_extension("tmp");
+        fs::write(&temp, self.to_text())?;
+        if path.exists() { fs::remove_file(path)?; }
+        fs::rename(temp, path)
+    }
+
+    pub fn load(path: &Path) -> Option<Self> {
+        if let Ok(text) = fs::read_to_string(path) {
+            if let Ok(checkpoint) = Self::from_text(&text) { return Some(checkpoint); }
+        }
+        fs::read_to_string(path.with_extension("bak"))
+            .ok().and_then(|text| Self::from_text(&text).ok())
+    }
+
+    pub fn clear(path: &Path) {
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(path.with_extension("bak"));
+    }
+}
+
+fn contract_index(kind: ContractKind) -> usize {
+    match kind { ContractKind::Exterminator=>0, ContractKind::EliteHunter=>1, ContractKind::BossBreaker=>2, ContractKind::Quartermaster=>3, ContractKind::Evolutionist=>4, ContractKind::Endurance=>5 }
+}
+fn contract_from_index(index: usize) -> Result<ContractKind, String> {
+    match index { 0=>Ok(ContractKind::Exterminator),1=>Ok(ContractKind::EliteHunter),2=>Ok(ContractKind::BossBreaker),3=>Ok(ContractKind::Quartermaster),4=>Ok(ContractKind::Evolutionist),5=>Ok(ContractKind::Endurance),_=>Err("Неизвестный контракт".to_string()) }
+}
+fn weapon_index(kind: WeaponKind) -> usize {
+    WeaponKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
+}
+fn passive_index(kind: PassiveKind) -> usize {
+    PassiveKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
+}
+fn relic_index(kind: RelicKind) -> usize {
+    RelicKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checkpoint_roundtrip_preserves_build_and_progress() {
+        let checkpoint = RunCheckpoint {
+            version: RUN_SAVE_VERSION, character: CharacterKind::Ranger, difficulty: Difficulty::Cursed,
+            seed: 99, wave: 7, wave_timer: 3.5, elite_timer: 2.0, endless: true, level: 8, xp: 12.0, xp_next: 45.0,
+            hp: 72.0, max_hp: 110.0, player_x: 12.0, player_y: -7.0,
+            elapsed: 123.0, kills: 77, elite_kills: 2, boss_kills: 1,
+            damage_dealt: 1200.0, damage_taken: 80.0, xp_collected: 330.0, rerolls: 2,
+            earned_gold: 28, gold_collected: 10,
+            weapons: vec![(WeaponKind::Pistol, 5, true)], passives: vec![(PassiveKind::Might, 3)],
+            relics: vec![RelicKind::EmberCore], shop_might_bonus: 0.08,
+            shop_magnet_bonus: 0.0, shop_max_hp_bonus: 12.0,
+            contract_kind: ContractKind::BossBreaker, contract_progress: 1.0, contract_target: 2.0, contract_reward: 110, contract_completed: false,
+            momentum_streak: 12, momentum_best_streak: 24, momentum_grace: 3.0, momentum_overdrive: 5.0, momentum_tier: 2,
+            pickups: vec![(3.0, 4.0, 0, 5.0)],
+            shop_offers: vec![(0, 45), (8, 24)], shop_rerolls: 2,
+        };
+        let restored = RunCheckpoint::from_text(&checkpoint.to_text()).unwrap();
+        assert_eq!(restored, checkpoint);
+    }
+
+    #[test]
+    fn unsupported_future_checkpoint_is_rejected() {
+        let text = "run_version=99\ncharacter=0\ndifficulty=0\nseed=1\nwave=1\nwave_timer=1\nlevel=1\nxp=0\nxp_next=25\nhp=100\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=0\nkills=0\nearned_gold=0\ngold_collected=0\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\n";
+        assert!(RunCheckpoint::from_text(text).is_err());
+    }
+}
