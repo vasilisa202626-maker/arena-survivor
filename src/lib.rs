@@ -6,6 +6,8 @@
 //! headlessly.
 
 pub mod audio;
+pub mod balance;
+pub mod bot;
 pub mod camera;
 pub mod characters;
 pub mod ecs;

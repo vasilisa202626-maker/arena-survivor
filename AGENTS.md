@@ -6,7 +6,7 @@
 ## Проект
 
 `arena` — мини-движок и законченная survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 74 теста, ~6 700 строк, UI на русском, ассетов нет:
+(Windows, gnu-тулчейн). 106 тестов, ~8 100 строк, UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,8 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 74 теста, должны быть зелёными
+cargo test                # 106 тестов, должны быть зелёными
+cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
 
@@ -75,6 +76,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 |---|---|
 | `src/game.rs` | правила: статы, оружие/эволюции, пассивки, враги, боссы, снаряды, зоны, мины, пикапы, директор волн, карточки, бесконечный режим |
 | `src/main.rs` | экраны, ввод, рендер, звуковой банк/музыка, шрифт, мини-карта, демо-режимы |
+| `src/bot.rs` | детерминированный headless-бот (`Bot::decide`), им играют харнесс и демо-режимы |
+| `src/balance.rs`, `src/bin/balance.rs` | прогон забегов бота, агрегаты, таблица/JSON; CLI-харнесс баланса (без macroquad) |
 | `src/audio.rs` | синтез WAV (осцилляторы/шум/огибающие) + музыкальный луп и звуки |
 | `src/meta.rs` | золото, постоянные улучшения, рекорды, достижения, сейв |
 | `src/characters.rs` | три персонажа и их бонусы |

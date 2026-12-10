@@ -11,7 +11,7 @@
 |---|---|
 | Версия | 4.0.0 (`Cargo.toml`) |
 | Коммит | `83a6f87` (тег `v4.0.0`) |
-| Тесты | 74 passed (`cargo test`) |
+| Тесты | 106 passed (`cargo test`) |
 | Линтеры | `cargo fmt --check` и `cargo clippy --all-targets` — чисто |
 | Бинарник | `arena.exe` в корне (4.2 МБ) или `D:\rust\targets\arena\release\arena.exe` |
 | Строк кода | ~6 700 |
@@ -40,7 +40,8 @@ Survivor-like (bullet heaven) на Rust: забег 15 волн × 18 с с фи
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
 
-cargo test                                   # 74 passed
+cargo test                                   # 106 passed
+cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release                        # ~10 с, бинарник на D:
 powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1   # полный quality gate
 powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1  # все экраны
@@ -59,6 +60,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1  # все
 ## Устройство
 
 Подробная карта модулей — в AGENTS.md и README.md. Важное для правок:
+
+**Бот и баланс-харнесс.** `src/bot.rs` — детерминированный бот (`Bot::decide(&Game, &mut Rng) -> InputState`:
+кайтинг, лут, уклонение от зон/снарядов босса, выбор карточек с рероллом/скипом); им же играют
+демо-режимы в `main.rs`. `src/balance.rs` — `run_one`/`run_batch`, агрегаты, таблица/JSON и разбор
+аргументов; `src/bin/balance.rs` — тонкая CLI-обёртка (только `arena::`, без macroquad). Базовая
+линия и как читать таблицу — в README, раздел «Баланс и харнесс». Баланс-числа харнесс не менял.
 
 **Порядок систем в кадре** (`Game::update`): очистка событий → пауза/левелап/
 gameover-ветки → реген и таймеры → движение игрока → камера → spatial → движение

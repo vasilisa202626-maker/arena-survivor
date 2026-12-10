@@ -3,6 +3,7 @@
 //! Экраны: титул (выбор персонажа и сложности), магазин постоянных улучшений,
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
+use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::game::{
     Choice, Difficulty, EnemyKind, Game, GameEvent, InputState, PickupKind, State, Stats, Weapon,
@@ -10,6 +11,7 @@ use arena::game::{
 };
 use arena::math::{Rgba, Vec2};
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
+use arena::rng::Rng;
 use arena::time::FixedTimestep;
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
@@ -546,54 +548,24 @@ fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
         _ => 300,
     };
     let mut boss_step: Option<usize> = None;
+    // Тот же детерминированный бот, что гоняет баланс-харнесс (`arena::bot`).
+    let mut bot = Bot::new();
+    let mut bot_rng = Rng::new(0xDE30_B075);
     for step in 0..max_steps {
         let t = step as f32 * STEP;
-        // Простой ИИ: отходим от ближних врагов и целимся в ближайшего.
-        let mut threat = Vec2::ZERO;
-        let mut nearest: Option<(Vec2, f32)> = None;
-        for (_, enemy) in game.enemies.iter() {
-            let distance = enemy.pos.dist(game.player.pos);
-            if distance < 260.0 {
-                threat += (game.player.pos - enemy.pos).normalized() / distance.max(1.0);
-            }
-            if nearest.map(|(_, best)| distance < best).unwrap_or(true) {
-                nearest = Some((enemy.pos, distance));
-            }
+        let mut input = bot.decide(game, &mut bot_rng);
+        if target == "gameover" {
+            // Для экрана поражения бот не должен уворачиваться: блуждаем и стреляем по кругу.
+            input.move_dir = Vec2::new((t * 1.1).sin(), (t * 1.7).cos()) * 0.8;
+            input.aim =
+                game.player.pos + Vec2::new((t * 2.3).cos() * 320.0, (t * 2.3).sin() * 320.0);
         }
-        let kiting = threat.normalized();
-        let (move_dir, aim) = if target == "gameover" {
-            (
-                Vec2::new((t * 1.1).sin(), (t * 1.7).cos()) * 0.8,
-                game.player.pos + Vec2::new((t * 2.3).cos() * 320.0, (t * 2.3).sin() * 320.0),
-            )
-        } else if kiting.len_sq() > 0.01 {
-            (
-                kiting,
-                nearest
-                    .map(|(position, _)| position)
-                    .unwrap_or(game.player.pos),
-            )
-        } else {
-            (
-                Vec2::new((t * 0.9).sin(), (t * 1.3).cos()) * 0.8,
-                nearest
-                    .map(|(position, _)| position)
-                    .unwrap_or(game.player.pos + Vec2::new(300.0, 0.0)),
-            )
-        };
-        let choose_upgrade = if target == "levelup" {
-            None
-        } else if matches!(game.state, State::LevelUp(_)) {
-            Some(0)
-        } else {
-            None
-        };
-        let input = InputState {
-            move_dir,
-            aim,
-            choose_upgrade,
-            ..Default::default()
-        };
+        if target == "levelup" {
+            // Для экрана левелапа карточки не выбираем: останавливаемся на самом экране.
+            input.choose_upgrade = None;
+            input.reroll = false;
+            input.skip = false;
+        }
         game.update(STEP, &input, meta);
         match target {
             "levelup" if matches!(game.state, State::LevelUp(_)) => break,
