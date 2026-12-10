@@ -44,7 +44,7 @@ impl BossArchetype {
     }
 
     pub fn for_wave(wave: u32) -> Self {
-        if wave == 15 { Self::Harbinger } else { let roster = [Self::Warden, Self::Ravager, Self::Artillerist, Self::Broodmother, Self::Stormcaller, Self::Devourer]; let index = if wave > 15 { 4 + ((wave - 18) / 3) as usize } else { (wave / 3).saturating_sub(1) as usize }; roster[index % roster.len()] }
+        match wave { 3 => Self::Warden, 6 => Self::Ravager, 9 => Self::Stormcaller, 12 => Self::Devourer, 15 => Self::Harbinger, wave if wave > 15 => { let roster = [Self::Artillerist, Self::Broodmother, Self::Stormcaller, Self::Devourer]; roster[((wave - 18) / 3) as usize % roster.len()] }, _ => Self::Warden }
     }
 
     pub fn phase_plan(self, phase: u8) -> PhasePlan {
@@ -69,9 +69,10 @@ mod tests {
     #[test]
     fn final_boss_is_a_distinct_archetype() {
         assert_eq!(BossArchetype::for_wave(15), BossArchetype::Harbinger);
-        assert_eq!(BossArchetype::for_wave(9), BossArchetype::Artillerist);
-        assert_eq!(BossArchetype::for_wave(18), BossArchetype::Stormcaller);
-        assert_eq!(BossArchetype::for_wave(21), BossArchetype::Devourer);
+        assert_eq!(BossArchetype::for_wave(9), BossArchetype::Stormcaller);
+        assert_eq!(BossArchetype::for_wave(12), BossArchetype::Devourer);
+        assert_eq!(BossArchetype::for_wave(18), BossArchetype::Artillerist);
+        assert_eq!(BossArchetype::for_wave(21), BossArchetype::Broodmother);
         assert_ne!(BossArchetype::for_wave(3), BossArchetype::for_wave(6));
     }
 }
