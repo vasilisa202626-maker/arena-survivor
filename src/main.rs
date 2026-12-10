@@ -234,7 +234,7 @@ async fn main() {
         match demo.as_str() {
             "meta" => {
                 meta.gold = 480;
-                meta.levels = [2, 1, 3, 0, 1, 0, 2, 1];
+                meta.levels = [2, 1, 3, 0, 1, 0, 2, 1, 0, 0];
                 meta.records.best_wave = 9;
                 meta.records.best_kills = 137;
                 meta.achievements[Achievement::Wave10.index()] = true;
