@@ -381,6 +381,7 @@ impl MetaProgress {
         }
         let temporary = path.with_extension("txt.tmp");
         fs::write(&temporary, self.to_text())?;
+        if path.exists() { fs::remove_file(path)?; }
         fs::rename(temporary, path)
     }
 
