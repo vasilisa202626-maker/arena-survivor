@@ -1,16 +1,22 @@
-//! Versioned, atomic run checkpoint format with conservative legacy migration.
-//! The checkpoint captures deterministic progression state. Transient combat entities are
-//! intentionally not persisted by this first layer; a full combat-state serializer is tracked.
-use crate::characters::CharacterKind;
-use crate::game::{Difficulty, PassiveKind, WeaponKind};
+//! Versioned run checkpoint format. Checkpoints are written only at safe boss intermissions.
+use std::fs;
+use std::path::Path;
 
-pub const RUN_SAVE_VERSION: u32 = 1;
+use crate::characters::CharacterKind;
+use crate::game::{Difficulty, Game, PassiveKind, State, WeaponKind};
+use crate::meta::MetaProgress;
+use crate::relics::RelicKind;
+use crate::rng::Rng;
+use crate::shop::IntermissionShop;
+
+pub const RUN_SAVE_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
     pub version: u32,
     pub character: CharacterKind,
     pub difficulty: Difficulty,
+    /// Internal deterministic RNG state, not the original seed.
     pub seed: u64,
     pub wave: u32,
     pub wave_timer: f32,
@@ -19,24 +25,106 @@ pub struct RunCheckpoint {
     pub xp_next: f32,
     pub hp: f32,
     pub max_hp: f32,
+    pub player_x: f32,
+    pub player_y: f32,
     pub elapsed: f32,
     pub kills: u32,
     pub earned_gold: u64,
+    pub gold_collected: u64,
     pub weapons: Vec<(WeaponKind, u32, bool)>,
     pub passives: Vec<(PassiveKind, u32)>,
+    pub relics: Vec<RelicKind>,
+    pub shop_might_bonus: f32,
+    pub shop_magnet_bonus: f32,
+    pub shop_max_hp_bonus: f32,
 }
 
 impl RunCheckpoint {
+    pub fn capture(game: &Game) -> Self {
+        Self {
+            version: RUN_SAVE_VERSION,
+            character: game.character,
+            difficulty: game.difficulty,
+            seed: game.rng.state(),
+            wave: game.wave,
+            wave_timer: game.wave_timer,
+            level: game.level,
+            xp: game.xp,
+            xp_next: game.xp_next,
+            hp: game.player.hp,
+            max_hp: game.player.max_hp,
+            player_x: game.player.pos.x,
+            player_y: game.player.pos.y,
+            elapsed: game.elapsed,
+            kills: game.kills,
+            earned_gold: game.earned_gold,
+            gold_collected: game.gold_collected,
+            weapons: game.weapons.iter().map(|w| (w.kind, w.level, w.evolved)).collect(),
+            passives: game.passives.iter().map(|p| (p.kind, p.level)).collect(),
+            relics: game.relics.clone(),
+            shop_might_bonus: game.shop_might_bonus,
+            shop_magnet_bonus: game.shop_magnet_bonus,
+            shop_max_hp_bonus: game.shop_max_hp_bonus,
+        }
+    }
+
+    /// Restore a checkpoint at the boss intermission. Combat entities are intentionally
+    /// absent because checkpoints are only captured after the boss encounter is cleared.
+    pub fn restore(&self, meta: &MetaProgress) -> Game {
+        let mut game = Game::new_with_difficulty(self.character, meta, self.difficulty, self.seed);
+        game.enemies.clear();
+        game.bullets.clear();
+        game.enemy_bullets.clear();
+        game.hazards.clear();
+        game.mines.clear();
+        game.pickups.clear();
+        game.weapons = self.weapons.iter().map(|(kind, level, evolved)| {
+            let mut weapon = crate::game::Weapon::new(*kind);
+            weapon.level = (*level).clamp(1, WeaponKind::MAX_LEVEL);
+            weapon.evolved = *evolved;
+            weapon
+        }).collect();
+        game.passives = self.passives.iter().map(|(kind, level)| crate::game::Passive {
+            kind: *kind, level: (*level).clamp(1, PassiveKind::MAX_LEVEL),
+        }).collect();
+        game.relics = self.relics.iter().copied().take(RelicKind::MAX_SLOTS).collect();
+        game.shop_might_bonus = self.shop_might_bonus;
+        game.shop_magnet_bonus = self.shop_magnet_bonus;
+        game.shop_max_hp_bonus = self.shop_max_hp_bonus;
+        game.recompute_stats(meta);
+        game.wave = self.wave.max(1);
+        game.wave_timer = self.wave_timer.max(1.0);
+        game.level = self.level.max(1);
+        game.xp = self.xp.max(0.0);
+        game.xp_next = self.xp_next.max(1.0);
+        game.elapsed = self.elapsed.max(0.0);
+        game.kills = self.kills;
+        game.earned_gold = self.earned_gold;
+        game.gold_collected = self.gold_collected;
+        game.player.pos.x = self.player_x;
+        game.player.pos.y = self.player_y;
+        game.player.hp = self.hp.clamp(1.0, game.player.max_hp);
+        game.shop = Some(IntermissionShop::new(game.wave, game.stats.luck, game.stats.shop_discount, &mut game.rng));
+        game.state = State::Shop;
+        game
+    }
+
     pub fn to_text(&self) -> String {
-        let mut out = format!("run_version={}\ncharacter={}\ndifficulty={}\nseed={}\nwave={}\nwave_timer={}\nlevel={}\nxp={}\nxp_next={}\nhp={}\nmax_hp={}\nelapsed={}\nkills={}\nearned_gold={}\n",
+        let mut out = format!(
+            "run_version={}\ncharacter={}\ndifficulty={}\nseed={}\nwave={}\nwave_timer={}\nlevel={}\nxp={}\nxp_next={}\nhp={}\nmax_hp={}\nplayer_x={}\nplayer_y={}\nelapsed={}\nkills={}\nearned_gold={}\ngold_collected={}\nshop_might_bonus={}\nshop_magnet_bonus={}\nshop_max_hp_bonus={}\n",
             RUN_SAVE_VERSION, self.character.index(), self.difficulty.index(), self.seed, self.wave,
-            self.wave_timer, self.level, self.xp, self.xp_next, self.hp, self.max_hp, self.elapsed,
-            self.kills, self.earned_gold);
+            self.wave_timer, self.level, self.xp, self.xp_next, self.hp, self.max_hp,
+            self.player_x, self.player_y, self.elapsed, self.kills, self.earned_gold,
+            self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
+        );
         for (kind, level, evolved) in &self.weapons {
-            out.push_str(&format!("weapon={},{},{}\n", *kind as u8, level, u8::from(*evolved)));
+            out.push_str(&format!("weapon={},{},{}\n", weapon_index(*kind), level, u8::from(*evolved)));
         }
         for (kind, level) in &self.passives {
-            out.push_str(&format!("passive={},{},\n", *kind as u8, level));
+            out.push_str(&format!("passive={},{}\n", passive_index(*kind), level));
+        }
+        for relic in &self.relics {
+            out.push_str(&format!("relic={}\n", relic_index(*relic)));
         }
         out
     }
@@ -45,6 +133,7 @@ impl RunCheckpoint {
         let mut fields = std::collections::BTreeMap::new();
         let mut weapons = Vec::new();
         let mut passives = Vec::new();
+        let mut relics = Vec::new();
         for line in text.lines() {
             if let Some((key, value)) = line.split_once('=') {
                 match key {
@@ -67,6 +156,10 @@ impl RunCheckpoint {
                             passives.push((kind, level));
                         }
                     }
+                    "relic" => {
+                        let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
+                        relics.push(*RelicKind::ALL.get(index).ok_or("Реликвия: неизвестный тип")?);
+                    }
                     _ => { fields.insert(key, value); }
                 }
             }
@@ -86,29 +179,66 @@ impl RunCheckpoint {
             version, character, difficulty, seed:int("seed")?, wave:int("wave")? as u32,
             wave_timer:number("wave_timer")?, level:int("level")? as u32, xp:number("xp")?,
             xp_next:number("xp_next")?, hp:number("hp")?, max_hp:number("max_hp")?,
-            elapsed:number("elapsed")?, kills:int("kills")? as u32, earned_gold:int("earned_gold")?,
-            weapons, passives,
+            player_x:number("player_x")?, player_y:number("player_y")?, elapsed:number("elapsed")?,
+            kills:int("kills")? as u32, earned_gold:int("earned_gold")?,
+            gold_collected:int("gold_collected")?, weapons, passives, relics,
+            shop_might_bonus:number("shop_might_bonus")?,
+            shop_magnet_bonus:number("shop_magnet_bonus")?,
+            shop_max_hp_bonus:number("shop_max_hp_bonus")?,
         })
     }
+
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() { fs::create_dir_all(parent)?; }
+        if path.exists() { fs::copy(path, path.with_extension("run.bak"))?; }
+        let temp = path.with_extension("run.tmp");
+        fs::write(&temp, self.to_text())?;
+        if path.exists() { fs::remove_file(path)?; }
+        fs::rename(temp, path)
+    }
+
+    pub fn load(path: &Path) -> Option<Self> {
+        fs::read_to_string(path).ok().and_then(|text| Self::from_text(&text).ok())
+    }
+
+    pub fn clear(path: &Path) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+fn weapon_index(kind: WeaponKind) -> usize {
+    WeaponKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
+}
+fn passive_index(kind: PassiveKind) -> usize {
+    PassiveKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
+}
+fn relic_index(kind: RelicKind) -> usize {
+    RelicKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::Weapon;
+
     #[test]
     fn checkpoint_roundtrip_preserves_build_and_progress() {
         let checkpoint = RunCheckpoint {
             version: RUN_SAVE_VERSION, character: CharacterKind::Ranger, difficulty: Difficulty::Cursed,
             seed: 99, wave: 7, wave_timer: 3.5, level: 8, xp: 12.0, xp_next: 45.0,
-            hp: 72.0, max_hp: 110.0, elapsed: 123.0, kills: 77, earned_gold: 28,
+            hp: 72.0, max_hp: 110.0, player_x: 12.0, player_y: -7.0,
+            elapsed: 123.0, kills: 77, earned_gold: 28, gold_collected: 10,
             weapons: vec![(WeaponKind::Pistol, 5, true)], passives: vec![(PassiveKind::Might, 3)],
+            relics: vec![RelicKind::EmberCore], shop_might_bonus: 0.08,
+            shop_magnet_bonus: 0.0, shop_max_hp_bonus: 12.0,
         };
         let restored = RunCheckpoint::from_text(&checkpoint.to_text()).unwrap();
         assert_eq!(restored, checkpoint);
     }
+
     #[test]
     fn unsupported_future_checkpoint_is_rejected() {
-        let text = "run_version=99\ncharacter=0\ndifficulty=0\nseed=1\nwave=1\nwave_timer=1\nlevel=1\nxp=0\nxp_next=25\nhp=100\nmax_hp=100\nelapsed=0\nkills=0\nearned_gold=0\n";
+        let text = "run_version=99\ncharacter=0\ndifficulty=0\nseed=1\nwave=1\nwave_timer=1\nlevel=1\nxp=0\nxp_next=25\nhp=100\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=0\nkills=0\nearned_gold=0\ngold_collected=0\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\n";
         assert!(RunCheckpoint::from_text(text).is_err());
     }
 }
