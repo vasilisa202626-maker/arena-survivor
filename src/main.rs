@@ -1521,6 +1521,11 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     if !game.relics.is_empty() {
         let relic_names = game.relics.iter().map(|relic| relic.name()).collect::<Vec<_>>().join(" / ");
         mq::draw_text(&format!("РЕЛИКВИИ: {}", relic_names), 22.0, 126.0, 13.0, mq::Color::new(0.78, 0.68, 1.0, 1.0));
+        let resonances = game.active_relic_resonances();
+        if !resonances.is_empty() {
+            let label = resonances.iter().map(|item| item.name()).collect::<Vec<_>>().join(" / ");
+            mq::draw_text(&format!("РЕЗОНАНС: {}", label), 22.0, 146.0, 13.0, mq::Color::new(0.48, 0.90, 0.82, 1.0));
+        }
     }
 
     // Здоровье.
