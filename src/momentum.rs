@@ -21,6 +21,8 @@ impl KillMomentum {
         self.overdrive = (self.overdrive - dt).max(0.0);
         if self.grace <= 0.0 {
             self.streak = 0;
+        }
+        if self.overdrive <= 0.0 {
             self.tier = 0;
         }
     }
