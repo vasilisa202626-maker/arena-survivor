@@ -539,7 +539,7 @@ async fn main() {
 // ------------------------------------------------------------------ helpers
 
 fn pressed_digit() -> Option<usize> {
-    const DIGITS: [mq::KeyCode; 9] = [
+    const DIGITS: [mq::KeyCode; 10] = [
         mq::KeyCode::Key1,
         mq::KeyCode::Key2,
         mq::KeyCode::Key3,
