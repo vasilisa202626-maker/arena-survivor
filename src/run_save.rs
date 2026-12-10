@@ -92,7 +92,7 @@ impl RunCheckpoint {
         game.mines.clear();
         game.pickups = self.pickups.iter().map(|(x, y, kind, value)| Pickup {
             pos: Vec2::new(*x, *y),
-            kind: match kind {
+            kind: match *kind {
                 0 => PickupKind::Gem { value: *value },
                 1 => PickupKind::Coin { gold: (*value).max(0.0) as u32 },
                 2 => PickupKind::Medkit { heal: *value },
@@ -128,6 +128,7 @@ impl RunCheckpoint {
         game.player.pos.x = self.player_x;
         game.player.pos.y = self.player_y;
         game.player.hp = self.hp.clamp(1.0, game.player.max_hp);
+        game.rng = Rng::new(self.seed);
         game.shop = Some(IntermissionShop::new(game.wave, game.stats.luck, game.stats.shop_discount, &mut game.rng));
         game.state = State::Shop;
         game
