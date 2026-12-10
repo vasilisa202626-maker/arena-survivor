@@ -137,7 +137,11 @@ impl IntermissionShop {
         match offer.item {
             ShopItem::Weapon(kind) => {
                 if let Some(weapon) = game.weapons.iter_mut().find(|weapon| weapon.kind == kind) {
-                    weapon.level = (weapon.level + 1).min(WeaponKind::MAX_LEVEL);
+                    if weapon.level >= WeaponKind::MAX_LEVEL {
+                        game.earned_gold += offer.price as u64;
+                        return Err("Оружие уже максимального уровня".to_string());
+                    }
+                    weapon.level += 1;
                 } else if game.weapons.len() < crate::game::MAX_WEAPONS {
                     game.weapons.push(crate::game::Weapon::new(kind));
                 } else {
@@ -184,6 +188,14 @@ mod tests {
             assert!(!shop.offers[i + 1..].iter().any(|other| other.item == offer.item));
         }
         assert!(ShopOffer::for_wave(ShopItem::Medkit, 8, 0.0).price > ShopOffer::for_wave(ShopItem::Medkit, 1, 0.0).price);
+    }
+
+    #[test]
+    fn passive_upgrades_are_part_of_the_catalog_without_shifting_legacy_items() {
+        assert_eq!(ShopItem::CATALOG[0], ShopItem::Weapon(WeaponKind::Pistol));
+        assert_eq!(ShopItem::CATALOG[13], ShopItem::RerollToken);
+        assert_eq!(ShopItem::CATALOG.len(), 22);
+        assert!(ShopItem::CATALOG[14..].iter().all(|item| matches!(item, ShopItem::Passive(_))));
     }
 
     #[test]
