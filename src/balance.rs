@@ -434,13 +434,11 @@ pub fn parse_args(args: &[String]) -> Result<Command, String> {
         match flag {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => options.json = true,
-            "--policy" => {
-                match value()? {
-                    "kite" => options.policy.kite_radius = 260.0,
-                    "melee" => options.policy.kite_radius = 90.0,
-                    other => return Err(format!("unknown policy: {other} (kite | melee)")),
-                }
-            }
+            "--policy" => match value()? {
+                "kite" => options.policy.kite_radius = 260.0,
+                "melee" => options.policy.kite_radius = 90.0,
+                other => return Err(format!("unknown policy: {other} (kite | melee)")),
+            },
             "--kite-radius" => {
                 let text = value()?;
                 let radius = text
