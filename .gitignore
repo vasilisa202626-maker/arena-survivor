@@ -6,3 +6,6 @@ demo-run-err.txt
 # Локальный конфиг Cargo с абсолютными путями конкретной машины.
 # Переносимая версия — .cargo/config.toml.example
 /.cargo/config.toml
+
+# Артефакты прогонов баланс-харнесса
+balance-results-*.jsonl

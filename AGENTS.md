@@ -6,7 +6,7 @@
 ## Проект
 
 `arena` — мини-движок и законченная survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 106 тестов, ~8 100 строк, UI на русском, ассетов нет:
+(Windows, gnu-тулчейн). 141 тест, ~11 300 строк, UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,7 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 106 тестов, должны быть зелёными
+cargo test                # 141 тест, должны быть зелёными
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 | `src/balance.rs`, `src/bin/balance.rs` | прогон забегов бота, агрегаты, таблица/JSON; CLI-харнесс баланса (без macroquad) |
 | `src/audio.rs` | синтез WAV (осцилляторы/шум/огибающие) + музыкальный луп и звуки |
 | `src/meta.rs` | золото, постоянные улучшения, рекорды, достижения, сейв |
-| `src/characters.rs` | три персонажа и их бонусы |
+| `src/characters.rs` | шесть персонажей, три открываются достижениями |
 | `src/ecs.rs`, `src/spatial.rs`, `src/time.rs` | сущности, grid, фиксированный шаг |
 | `src/camera.rs`, `src/particles.rs`, `src/floating.rs`, `src/math.rs`, `src/rng.rs` | камера/тряска, частицы, текст урона, математика, сид |
 
@@ -88,6 +88,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 
 ## Git
 
-История линейная, тег `v4.0.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
+История линейная, тег `v5.4.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
 (примеры: `arena 4.0: procedural music, ...`). Работай в `main` и коммить по завершении
 каждой задачи, чтобы изменения можно было ревьюить.

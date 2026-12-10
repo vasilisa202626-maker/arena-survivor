@@ -13,6 +13,7 @@
 //! * **карточки** — эволюции, затем улучшение оружия, затем новое оружие, затем
 //!   пассивки по весам, иначе золото; плохой пул ревёрится, пока есть заряды.
 
+use crate::characters::CharacterKind;
 use crate::game::{
     Choice, Game, InputState, PassiveKind, PickupKind, State, ARENA_HALF, MAX_WEAPONS,
 };
@@ -211,12 +212,43 @@ impl Bot {
         input
     }
 
+    /// Радиус кайтинга с поправкой на оружие ближнего боя.
+    ///
+    /// Политика «держать дистанцию 260 px» не даёт работать орбитам и ауре:
+    /// враги не подходят в зону поражения, волна не закрывается и забег
+    /// зависает. Поэтому у героев с ближним стартовым оружием (Оракул — орбиты,
+    /// Авангард — аура) бот подходит ближе, по фактическому радиусу поражения,
+    /// но не меньше 60 px. У остальных героев политика не меняется.
+    fn effective_kite_radius(&self, game: &Game) -> f32 {
+        let mut radius = self.policy.kite_radius.max(1.0);
+        let close_hero = matches!(
+            game.character,
+            CharacterKind::Oracle | CharacterKind::Vanguard
+        );
+        if !close_hero {
+            return radius;
+        }
+        let orbs = game.orbit_positions();
+        if !orbs.is_empty() {
+            let reach = orbs
+                .iter()
+                .map(|orb| orb.dist(game.player.pos))
+                .fold(0.0f32, f32::max)
+                + 18.0;
+            radius = radius.min(reach.max(60.0));
+        }
+        if let Some(aura) = game.aura_visual_radius() {
+            radius = radius.min((aura * 0.85).max(60.0));
+        }
+        radius
+    }
+
     fn decide_playing(&mut self, game: &Game, rng: &mut Rng) -> InputState {
         let phase = *self
             .phase
             .get_or_insert_with(|| rng.range_f32(0.0, std::f32::consts::TAU));
         let player = game.player.pos;
-        let radius = self.policy.kite_radius.max(1.0);
+        let radius = self.effective_kite_radius(game);
 
         // Угроза: сумма «от врага», ближние врагу весят больше.
         let mut threat = Vec2::ZERO;

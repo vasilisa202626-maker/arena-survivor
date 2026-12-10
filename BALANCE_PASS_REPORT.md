@@ -81,3 +81,38 @@ Not run: `cargo fmt`, Clippy, `cargo test`, release build, or benchmark matrix.
 The GitHub Actions workflow already present on main is intended to run the
 quality gate after the pull request is opened. Do not interpret the existence
 of the workflow as a passing result.
+
+## Проверка на Windows (Arena Survivor 5.4.0, 10.12.2026)
+
+Окружение: Windows x86_64, Rust 1.100.1, gnu-тулчейн. Прогнаны `cargo fmt --check`,
+`cargo clippy --all-targets`, `cargo test` (141 тест), `cargo build --release`, а также
+`scripts/test-balance-matrix.ps1` (24 батча, оба набора сидов).
+
+### Итоги матрицы
+
+| Сложность | win_rate (стандартная политика) | Цель | Статус |
+|---|---|---|---|
+| Обычная | 5–16% | 20–35% | ниже цели |
+| Проклятие | 0–3% | 5–12% | ниже цели |
+| Кошмар | 0–1% | 0–2% | в цели |
+
+- Пик смертей на «Обычной» — волны 6–8 (ранний спайк остаётся), а не 9–12.
+- Оракул/Авангард функциональны, но слабы: 3.8–4.2 волны, 0% побед. Профиль
+  `--policy melee` даёт Оракулу 4.29 волны и 102 убийства — политика больше не
+  «зависает», но цель «волна 9+» не достигнута.
+- Побед у бота пока меньше целевой вилки; следующие шаги — сгладить HP/урон волн 5–8,
+  разобраться с ранним магазинным давлением и усилить орбиты/ауру.
+
+### Чек-лист приёмки
+
+- [x] all 24 matrix batches complete without errors;
+- [ ] Normal win rate 20–35%, wave 10–12, both seed sets — **нет** (5–16%, 8.4–9.6);
+- [ ] Cursed 5–12% — **нет** (0–3%);
+- [x] Nightmare 0–2% — да (0–1%);
+- [ ] deaths peak waves 9–12 — **нет** (пик 6–8);
+- [ ] Oracle melee reaches wave 9+ — **нет** (4.29), kills 30–60 — да (102);
+- [x] fmt, Clippy, tests, release build pass;
+- [x] visual checks `--demo hazard`/`--demo levelup` (скриншоты пересобраны).
+
+Игровые правила и числа этим патчем больше не менялись; зафиксированы реальные
+значения на одной платформе, чтобы следующая итерация баланса начиналась с данных.

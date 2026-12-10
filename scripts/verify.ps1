@@ -1,4 +1,4 @@
-# Полный quality gate проекта arena.
+﻿# Полный quality gate проекта arena.
 # Запуск: powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1
 # Параметр -SkipBuild пропускает release-сборку (для быстрой проверки логики).
 param([switch]$SkipBuild)
