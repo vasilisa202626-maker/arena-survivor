@@ -1906,11 +1906,14 @@ impl Game {
                         pulled.push(pickup.kind);
                     }
                 }
+                let mut magnet_xp = 0.0;
                 for gem in pulled {
                     if let PickupKind::Gem { value } = gem {
-                        self.xp += value * self.stats.growth;
+                        magnet_xp += value * self.stats.growth;
                     }
                 }
+                self.xp += magnet_xp;
+                self.xp_collected += magnet_xp as f64;
                 self.pickups
                     .retain(|pickup| !matches!(pickup.kind, PickupKind::Gem { .. }));
                 self.float_texts.spawn(
