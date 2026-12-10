@@ -1,6 +1,6 @@
 //! Рендер, меню и платформенная обвязка — единственный файл, знающий macroquad.
 //!
-//! Экраны: титул (выбор персонажа и сложности), магазин постоянных улучшений,
+//! Экраны: главное меню входа, профиль игрока, выбор героя, мастерская,
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
 use arena::biomes;
@@ -13,7 +13,9 @@ use arena::game::{
 };
 use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
+use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade};
+use arena::profile::{ProfileSummary, TROPHY_NAMES};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
@@ -26,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.14.1: Active Dominion".to_owned(),
+        window_title: "Arena Survivor 5.15: Dominion Profiles".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -196,14 +198,33 @@ fn install_cyrillic_font() {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MenuOrigin {
+    Main,
+    Title,
+}
+
 enum Screen {
+    MainMenu {
+        selected: usize,
+    },
     Title {
         selected: usize,
         difficulty: Difficulty,
     },
     MetaShop {
         message: String,
+        origin: MenuOrigin,
     },
+    Profile {
+        origin: MenuOrigin,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LeaveTarget {
+    Menu,
+    Profile,
 }
 
 #[macroquad::main(window_conf)]
@@ -224,10 +245,7 @@ async fn main() {
         .unwrap_or_default();
     let mut saved_difficulty = Difficulty::from_index(meta.difficulty as usize);
 
-    let mut screen = Screen::Title {
-        selected: 0,
-        difficulty: saved_difficulty,
-    };
+    let mut screen = Screen::MainMenu { selected: 0 };
     let mut run: Option<Game> = None;
     let mut run_banked = false;
     let mut clock = FixedTimestep::new(STEP as f64, 5);
@@ -250,6 +268,29 @@ async fn main() {
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
     if let Some(demo) = parse_demo() {
         match demo.as_str() {
+            "menu" => {
+                screen = Screen::MainMenu { selected: 0 };
+            }
+            "profile" => {
+                meta.gold = 480;
+                meta.levels = [2, 1, 3, 0, 1, 0, 2, 1, 0, 0];
+                meta.records.best_wave = 9;
+                meta.records.best_kills = 137;
+                meta.records.best_level = 7;
+                meta.records.runs = 5;
+                meta.achievements[Achievement::Wave10.index()] = true;
+                meta.achievements[Achievement::Kills100.index()] = true;
+                meta.secret_boss_mask = 0b01;
+                screen = Screen::Profile {
+                    origin: MenuOrigin::Main,
+                };
+            }
+            "title" => {
+                screen = Screen::Title {
+                    selected: 0,
+                    difficulty: saved_difficulty,
+                };
+            }
             "meta" => {
                 meta.gold = 480;
                 meta.levels = [2, 1, 3, 0, 1, 0, 2, 1, 0, 0];
@@ -259,6 +300,7 @@ async fn main() {
                 meta.achievements[Achievement::Kills100.index()] = true;
                 screen = Screen::MetaShop {
                     message: "демо-магазин".to_string(),
+                    origin: MenuOrigin::Title,
                 };
             }
             "weapons" => {
@@ -368,61 +410,117 @@ async fn main() {
         bank.tick(frame_dt_f32, &mut cooldowns);
 
         match &mut screen {
+            Screen::MainMenu { selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
+                    *selected = menu::step_selection(*selected, -1, menu::MAIN_MENU_OPTIONS.len());
+                }
+                if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) {
+                    *selected = menu::step_selection(*selected, 1, menu::MAIN_MENU_OPTIONS.len());
+                }
+                for (index, key) in [
+                    mq::KeyCode::Key1,
+                    mq::KeyCode::Key2,
+                    mq::KeyCode::Key3,
+                    mq::KeyCode::Key4,
+                ]
+                .iter()
+                .enumerate()
+                {
+                    if mq::is_key_pressed(*key) {
+                        *selected = index;
+                    }
+                }
+                if pressed_enter() {
+                    match *selected {
+                        0 => {
+                            screen = Screen::Title {
+                                selected: 0,
+                                difficulty: saved_difficulty,
+                            };
+                        }
+                        1 => {
+                            screen = Screen::Profile {
+                                origin: MenuOrigin::Main,
+                            };
+                        }
+                        2 => {
+                            screen = Screen::MetaShop {
+                                message: String::new(),
+                                origin: MenuOrigin::Main,
+                            };
+                        }
+                        _ => {
+                            save_meta(&meta, save_path.as_deref());
+                            break;
+                        }
+                    }
+                }
+            }
             Screen::Title {
                 selected,
                 difficulty,
             } => {
-                if let Some(digit) = pressed_digit() {
-                    if digit < CharacterKind::ALL.len()
-                        && CharacterKind::ALL[digit].is_unlocked(&meta)
-                    {
-                        *selected = digit;
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    screen = Screen::MainMenu { selected: 0 };
+                } else {
+                    if let Some(digit) = pressed_digit() {
+                        if digit < CharacterKind::ALL.len()
+                            && CharacterKind::ALL[digit].is_unlocked(&meta)
+                        {
+                            *selected = digit;
+                        }
                     }
-                }
-                if mq::is_key_pressed(mq::KeyCode::Q) {
-                    *difficulty = Difficulty::from_index(
-                        (difficulty.index() + Difficulty::ALL.len() - 1) % Difficulty::ALL.len(),
-                    );
-                    saved_difficulty = *difficulty;
-                    meta.difficulty = difficulty.index() as u8;
-                    save_meta(&meta, save_path.as_deref());
-                }
-                if mq::is_key_pressed(mq::KeyCode::E) {
-                    *difficulty =
-                        Difficulty::from_index((difficulty.index() + 1) % Difficulty::ALL.len());
-                    saved_difficulty = *difficulty;
-                    meta.difficulty = difficulty.index() as u8;
-                    save_meta(&meta, save_path.as_deref());
-                }
-                if mq::is_key_pressed(mq::KeyCode::C) {
-                    if let Some(saved) = checkpoint.take() {
-                        run = Some(saved.restore(&meta));
+                    if mq::is_key_pressed(mq::KeyCode::Q) {
+                        *difficulty = Difficulty::from_index(
+                            (difficulty.index() + Difficulty::ALL.len() - 1)
+                                % Difficulty::ALL.len(),
+                        );
+                        saved_difficulty = *difficulty;
+                        meta.difficulty = difficulty.index() as u8;
+                        save_meta(&meta, save_path.as_deref());
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::E) {
+                        *difficulty = Difficulty::from_index(
+                            (difficulty.index() + 1) % Difficulty::ALL.len(),
+                        );
+                        saved_difficulty = *difficulty;
+                        meta.difficulty = difficulty.index() as u8;
+                        save_meta(&meta, save_path.as_deref());
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::C) {
+                        if let Some(saved) = checkpoint.take() {
+                            run = Some(saved.restore(&meta));
+                            run_banked = false;
+                            checkpoint_saved_wave = None;
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::P) {
+                        screen = Screen::Profile {
+                            origin: MenuOrigin::Title,
+                        };
+                    } else if mq::is_key_pressed(mq::KeyCode::Tab) {
+                        screen = Screen::MetaShop {
+                            message: String::new(),
+                            origin: MenuOrigin::Title,
+                        };
+                    } else if pressed_enter() && run.is_none() {
+                        let character = CharacterKind::ALL[*selected];
+                        run = Some(Game::new_with_difficulty(
+                            character,
+                            &meta,
+                            *difficulty,
+                            next_seed(),
+                        ));
                         run_banked = false;
+                        checkpoint = None;
                         checkpoint_saved_wave = None;
+                        if let Some(path) = run_save_path.as_ref() {
+                            RunCheckpoint::clear(path);
+                        }
                     }
-                }
-                if pressed_enter() && run.is_none() {
-                    let character = CharacterKind::ALL[*selected];
-                    run = Some(Game::new_with_difficulty(
-                        character,
-                        &meta,
-                        *difficulty,
-                        next_seed(),
-                    ));
-                    run_banked = false;
-                    checkpoint = None;
-                    checkpoint_saved_wave = None;
-                    if let Some(path) = run_save_path.as_ref() {
-                        RunCheckpoint::clear(path);
-                    }
-                }
-                if mq::is_key_pressed(mq::KeyCode::Tab) {
-                    screen = Screen::MetaShop {
-                        message: String::new(),
-                    };
                 }
             }
-            Screen::MetaShop { message } => {
+            Screen::MetaShop { message, origin } => {
                 if let Some(digit) = pressed_digit() {
                     if digit < MetaUpgrade::ALL.len() {
                         let upgrade = MetaUpgrade::ALL[digit];
@@ -439,15 +537,34 @@ async fn main() {
                     || mq::is_key_pressed(mq::KeyCode::Escape)
                     || pressed_enter()
                 {
-                    screen = Screen::Title {
-                        selected: 0,
-                        difficulty: saved_difficulty,
+                    screen = match *origin {
+                        MenuOrigin::Main => Screen::MainMenu { selected: 2 },
+                        MenuOrigin::Title => Screen::Title {
+                            selected: 0,
+                            difficulty: saved_difficulty,
+                        },
+                    };
+                }
+            }
+            Screen::Profile { origin } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) || pressed_enter() {
+                    screen = match *origin {
+                        MenuOrigin::Main => Screen::MainMenu { selected: 1 },
+                        MenuOrigin::Title => Screen::Title {
+                            selected: 0,
+                            difficulty: saved_difficulty,
+                        },
+                    };
+                } else if mq::is_key_pressed(mq::KeyCode::Tab) {
+                    screen = Screen::MetaShop {
+                        message: String::new(),
+                        origin: MenuOrigin::Main,
                     };
                 }
             }
         }
 
-        let mut leave_run: Option<(usize, Difficulty)> = None;
+        let mut leave_run: Option<(usize, Difficulty, LeaveTarget)> = None;
         let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
         if let Some(game) = run.as_mut() {
             let input = read_run_input(game, screen_size);
@@ -512,7 +629,14 @@ async fn main() {
                 if mq::is_key_pressed(mq::KeyCode::R) {
                     restart_run = Some((game.character, game.difficulty));
                 }
-                if mq::is_key_pressed(mq::KeyCode::Q) {
+                let leave_to = if mq::is_key_pressed(mq::KeyCode::Q) {
+                    Some(LeaveTarget::Profile)
+                } else if mq::is_key_pressed(mq::KeyCode::E) {
+                    Some(LeaveTarget::Menu)
+                } else {
+                    None
+                };
+                if let Some(target) = leave_to {
                     meta.gold += game.gold_earned();
                     let trophies = meta.unlock_secret_bosses(game.secret_boss_mask);
                     if trophies > 0 {
@@ -523,7 +647,7 @@ async fn main() {
                     }
                     save_meta(&meta, save_path.as_deref());
                     run_banked = true;
-                    leave_run = Some((game.character.index(), game.difficulty));
+                    leave_run = Some((game.character.index(), game.difficulty, target));
                 }
             }
             if matches!(game.state, State::Victory) && mq::is_key_pressed(mq::KeyCode::C) {
@@ -578,7 +702,14 @@ async fn main() {
                 run_banked = true;
             }
             if finished && mq::is_key_pressed(mq::KeyCode::R) {
-                leave_run = Some((game.character.index(), game.difficulty));
+                leave_run = Some((
+                    game.character.index(),
+                    game.difficulty,
+                    LeaveTarget::Profile,
+                ));
+            }
+            if finished && mq::is_key_pressed(mq::KeyCode::Escape) {
+                leave_run = Some((game.character.index(), game.difficulty, LeaveTarget::Menu));
             }
         }
         if let Some((character, difficulty)) = restart_run {
@@ -591,13 +722,16 @@ async fn main() {
             run_banked = false;
             cooldowns = SoundCooldowns::default();
         }
-        if let Some((character_index, difficulty)) = leave_run {
+        if let Some((character_index, difficulty, target)) = leave_run {
             run = None;
             saved_difficulty = difficulty;
-            screen = Screen::Title {
-                selected: character_index,
-                difficulty,
+            screen = match target {
+                LeaveTarget::Menu => Screen::MainMenu { selected: 0 },
+                LeaveTarget::Profile => Screen::Profile {
+                    origin: MenuOrigin::Main,
+                },
             };
+            let _ = character_index;
         }
 
         let update_elapsed = ((mq::get_time() - frame_start) * 1000.0) as f32;
@@ -608,11 +742,13 @@ async fn main() {
             draw_run(game, screen_size, muted);
         } else {
             match &screen {
+                Screen::MainMenu { selected } => draw_main_menu(&meta, *selected, screen_size),
                 Screen::Title {
                     selected,
                     difficulty,
                 } => draw_title(&meta, *selected, *difficulty, screen_size),
-                Screen::MetaShop { message } => draw_meta_shop(&meta, message, screen_size),
+                Screen::MetaShop { message, .. } => draw_meta_shop(&meta, message, screen_size),
+                Screen::Profile { .. } => draw_profile(&meta, screen_size),
             }
         }
         draw_toasts(&toasts, screen_size);
@@ -826,6 +962,486 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
 
 // -------------------------------------------------------------- титул/мета
 
+// ---------------------------------------------------------- меню и профиль
+
+fn panel(x: f32, y: f32, w: f32, h: f32, accent: mq::Color) {
+    mq::draw_rectangle(x, y, w, h, mq::Color::new(0.05, 0.07, 0.11, 0.94));
+    mq::draw_rectangle(x, y, w, 3.0, accent);
+    mq::draw_rectangle_lines(x, y, w, h, 1.5, mq::Color::new(0.20, 0.28, 0.36, 1.0));
+}
+
+fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq::Color) {
+    mq::draw_rectangle(x, y, width, height, mq::Color::new(0.12, 0.15, 0.20, 1.0));
+    let clamped = fraction.clamp(0.0, 1.0);
+    mq::draw_rectangle(x, y, width * clamped, height, fill);
+    mq::draw_rectangle_lines(
+        x,
+        y,
+        width,
+        height,
+        1.0,
+        mq::Color::new(0.30, 0.38, 0.48, 1.0),
+    );
+}
+
+fn draw_menu_background(screen: mq::Vec2, time: f32) {
+    mq::clear_background(mq::Color::new(0.025, 0.035, 0.055, 1.0));
+    // Мягкий вертикальный градиент.
+    let bands = 14;
+    for band in 0..bands {
+        let fraction = band as f32 / bands as f32;
+        mq::draw_rectangle(
+            0.0,
+            screen.y * fraction,
+            screen.x,
+            screen.y / bands as f32 + 1.0,
+            mq::Color::new(0.03 + 0.02 * fraction, 0.05 + 0.03 * fraction, 0.09, 1.0),
+        );
+    }
+    draw_background_stars(screen);
+    // Арена-эмблема из концентрических окружностей и лучей.
+    let cx = screen.x * 0.76;
+    let cy = screen.y * 0.42;
+    let pulse = 1.0 + (time * 1.2).sin() * 0.02;
+    for (index, radius) in [70.0f32, 130.0, 200.0, 290.0].iter().enumerate() {
+        let alpha = 0.24 - index as f32 * 0.045;
+        mq::draw_circle_lines(
+            cx,
+            cy,
+            radius * pulse,
+            1.5,
+            mq::Color::new(0.25, 0.75, 0.72, alpha.max(0.05)),
+        );
+    }
+    for spoke in 0..8 {
+        let angle = spoke as f32 * std::f32::consts::TAU / 8.0 + time * 0.15;
+        let direction = Vec2::from_angle(angle);
+        mq::draw_line(
+            cx + direction.x * 72.0,
+            cy + direction.y * 72.0,
+            cx + direction.x * 196.0,
+            cy + direction.y * 196.0,
+            1.0,
+            mq::Color::new(0.25, 0.65, 0.65, 0.16),
+        );
+    }
+    mq::draw_circle(cx, cy, 4.0, mq::Color::new(0.45, 0.95, 0.85, 0.7));
+}
+
+fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
+    let time = mq::get_time() as f32;
+    draw_menu_background(screen, time);
+    let summary = ProfileSummary::from_meta(meta);
+    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
+
+    mq::draw_text(
+        "ARENA SURVIVOR",
+        screen.x * 0.075,
+        screen.y * 0.17,
+        58.0,
+        mq::WHITE,
+    );
+    mq::draw_text(
+        "ВХОД В ПРОФИЛЬ",
+        screen.x * 0.078,
+        screen.y * 0.17 + 34.0,
+        20.0,
+        accent,
+    );
+    mq::draw_text(
+        "процедурная арена • шесть героев • бесконечные волны",
+        screen.x * 0.078,
+        screen.y * 0.17 + 60.0,
+        15.0,
+        mq::Color::new(0.55, 0.64, 0.74, 1.0),
+    );
+
+    let card_x = screen.x * 0.075;
+    let card_w = 430.0;
+    let button_h = 58.0;
+    let gap = 12.0;
+    let buttons_y = screen.y * 0.36;
+    panel(
+        card_x - 16.0,
+        buttons_y - 20.0,
+        card_w + 32.0,
+        button_h * 4.0 + gap * 3.0 + 40.0,
+        mq::Color::new(0.25, 0.35, 0.42, 1.0),
+    );
+    mq::draw_text(
+        "ГЛАВНОЕ МЕНЮ",
+        card_x,
+        buttons_y - 4.0,
+        14.0,
+        mq::Color::new(0.62, 0.72, 0.80, 1.0),
+    );
+
+    for (index, option) in menu::MAIN_MENU_OPTIONS.iter().enumerate() {
+        let y = buttons_y + 16.0 + index as f32 * (button_h + gap);
+        let active = index == selected;
+        let fill = if active {
+            mq::Color::new(0.10, 0.24, 0.26, 1.0)
+        } else {
+            mq::Color::new(0.07, 0.10, 0.14, 1.0)
+        };
+        mq::draw_rectangle(card_x, y, card_w, button_h, fill);
+        mq::draw_rectangle_lines(
+            card_x,
+            y,
+            card_w,
+            button_h,
+            if active { 2.5 } else { 1.2 },
+            if active {
+                accent
+            } else {
+                mq::Color::new(0.22, 0.28, 0.34, 1.0)
+            },
+        );
+        if active {
+            mq::draw_rectangle(card_x, y, 6.0, button_h, accent);
+        }
+        mq::draw_text(
+            format!("{}", index + 1),
+            card_x + 20.0,
+            y + button_h * 0.5 + 7.0,
+            18.0,
+            if active {
+                accent
+            } else {
+                mq::Color::new(0.45, 0.52, 0.60, 1.0)
+            },
+        );
+        mq::draw_text(
+            *option,
+            card_x + 58.0,
+            y + button_h * 0.5 + 8.0,
+            24.0,
+            if active {
+                mq::WHITE
+            } else {
+                mq::Color::new(0.70, 0.76, 0.84, 1.0)
+            },
+        );
+        if *option == "ВЫХОД" {
+            mq::draw_text(
+                "закрыть игру",
+                card_x + card_w - 132.0,
+                y + button_h * 0.5 + 6.0,
+                13.0,
+                mq::Color::new(0.55, 0.58, 0.64, 1.0),
+            );
+        }
+    }
+
+    // Мини-карточка профиля справа.
+    let info_x = screen.x * 0.56;
+    let info_y = screen.y * 0.26;
+    let info_w = screen.x * 0.36;
+    panel(
+        info_x,
+        info_y,
+        info_w,
+        250.0,
+        mq::Color::new(0.30, 0.42, 0.50, 1.0),
+    );
+    mq::draw_text(
+        "ПРОФИЛЬ ИГРОКА",
+        info_x + 20.0,
+        info_y + 32.0,
+        18.0,
+        mq::Color::new(0.75, 0.85, 0.92, 1.0),
+    );
+    mq::draw_text(
+        format!("золото: {}", summary.gold),
+        info_x + 20.0,
+        info_y + 62.0,
+        17.0,
+        color(COLOR_COIN),
+    );
+    mq::draw_text(
+        format!("забегов: {}", summary.runs),
+        info_x + 20.0,
+        info_y + 88.0,
+        15.0,
+        mq::Color::new(0.70, 0.78, 0.86, 1.0),
+    );
+    mq::draw_text(
+        format!(
+            "рекорд: волна {} | убийств {}",
+            summary.best_wave, summary.best_kills
+        ),
+        info_x + 20.0,
+        info_y + 112.0,
+        15.0,
+        mq::Color::new(0.70, 0.78, 0.86, 1.0),
+    );
+    mq::draw_text(
+        format!(
+            "достижения: {}/{}",
+            summary.achievements, summary.achievements_total
+        ),
+        info_x + 20.0,
+        info_y + 142.0,
+        15.0,
+        mq::Color::new(0.72, 0.86, 0.80, 1.0),
+    );
+    progress_bar(
+        info_x + 20.0,
+        info_y + 152.0,
+        info_w - 40.0,
+        10.0,
+        summary.achievement_percent() as f32 / 100.0,
+        mq::Color::new(0.35, 0.86, 0.72, 1.0),
+    );
+    mq::draw_text(
+        format!(
+            "герои: {}/{} | трофеи: {}/2",
+            summary.heroes, summary.heroes_total, summary.trophies
+        ),
+        info_x + 20.0,
+        info_y + 190.0,
+        15.0,
+        mq::Color::new(0.72, 0.78, 0.90, 1.0),
+    );
+    mq::draw_text(
+        format!("версия {}", env!("CARGO_PKG_VERSION")),
+        info_x + 20.0,
+        info_y + 222.0,
+        13.0,
+        mq::Color::new(0.45, 0.52, 0.60, 1.0),
+    );
+
+    mq::draw_text(
+        "W/S или 1-4 — выбор | ENTER — войти | M — звук | F11 — полный экран",
+        screen.x * 0.075,
+        screen.y - 26.0,
+        15.0,
+        mq::Color::new(0.48, 0.56, 0.66, 1.0),
+    );
+}
+
+fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
+    let time = mq::get_time() as f32;
+    draw_menu_background(screen, time);
+    let summary = ProfileSummary::from_meta(meta);
+    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
+
+    mq::draw_text(
+        "ПРОФИЛЬ ИГРОКА",
+        screen.x * 0.06,
+        screen.y * 0.10,
+        40.0,
+        mq::WHITE,
+    );
+    mq::draw_text(
+        format!("локальный профиль • версия {}", env!("CARGO_PKG_VERSION")),
+        screen.x * 0.062,
+        screen.y * 0.10 + 24.0,
+        14.0,
+        mq::Color::new(0.52, 0.62, 0.72, 1.0),
+    );
+
+    let left_x = screen.x * 0.06;
+    let left_w = screen.x * 0.42;
+    let top = screen.y * 0.19;
+    panel(
+        left_x,
+        top,
+        left_w,
+        330.0,
+        mq::Color::new(0.30, 0.42, 0.50, 1.0),
+    );
+    mq::draw_text(
+        "СВОДКА",
+        left_x + 18.0,
+        top + 28.0,
+        16.0,
+        mq::Color::new(0.75, 0.85, 0.92, 1.0),
+    );
+    let rows = [
+        ("золото", format!("{}", summary.gold)),
+        ("забегов", format!("{}", summary.runs)),
+        ("лучшая волна", format!("{}", summary.best_wave)),
+        ("лучшие убийства", format!("{}", summary.best_kills)),
+        ("лучший уровень", format!("{}", summary.best_level)),
+        (
+            "лучшее время",
+            format!(
+                "{}:{:02}",
+                summary.best_seconds / 60,
+                summary.best_seconds % 60
+            ),
+        ),
+        (
+            "героев открыто",
+            format!("{}/{}", summary.heroes, summary.heroes_total),
+        ),
+        (
+            "достижения",
+            format!(
+                "{}/{} ({}%)",
+                summary.achievements,
+                summary.achievements_total,
+                summary.achievement_percent()
+            ),
+        ),
+    ];
+    for (index, (label, value)) in rows.iter().enumerate() {
+        let y = top + 58.0 + index as f32 * 26.0;
+        mq::draw_text(
+            *label,
+            left_x + 18.0,
+            y,
+            15.0,
+            mq::Color::new(0.58, 0.66, 0.76, 1.0),
+        );
+        let size = mq::measure_text(value, None, 16, 1.0);
+        mq::draw_text(
+            value,
+            left_x + left_w - size.width - 18.0,
+            y,
+            16.0,
+            mq::WHITE,
+        );
+    }
+    mq::draw_text(
+        summary.next_goal(),
+        left_x + 18.0,
+        top + 300.0,
+        14.0,
+        mq::Color::new(0.90, 0.78, 0.40, 1.0),
+    );
+
+    // Трофеи и мастерская под сводкой.
+    let sub_y = top + 348.0;
+    panel(
+        left_x,
+        sub_y,
+        left_w,
+        116.0,
+        mq::Color::new(0.34, 0.32, 0.48, 1.0),
+    );
+    mq::draw_text(
+        "ТРОФЕИ ТАЙНЫХ БОССОВ",
+        left_x + 18.0,
+        sub_y + 26.0,
+        14.0,
+        mq::Color::new(0.78, 0.74, 0.92, 1.0),
+    );
+    for (index, name) in TROPHY_NAMES.iter().enumerate() {
+        let unlocked = summary.has_trophy(index);
+        let color = if unlocked {
+            mq::Color::new(1.0, 0.82, 0.35, 1.0)
+        } else {
+            mq::Color::new(0.42, 0.46, 0.54, 1.0)
+        };
+        mq::draw_text(
+            if unlocked { "[x]" } else { "[ ]" },
+            left_x + 18.0,
+            sub_y + 56.0 + index as f32 * 28.0,
+            16.0,
+            color,
+        );
+        mq::draw_text(
+            *name,
+            left_x + 58.0,
+            sub_y + 56.0 + index as f32 * 28.0,
+            15.0,
+            color,
+        );
+    }
+
+    // Правая колонка: достижения и мастерская.
+    let right_x = screen.x * 0.52;
+    let right_w = screen.x * 0.42;
+    panel(
+        right_x,
+        top,
+        right_w,
+        470.0,
+        mq::Color::new(0.30, 0.44, 0.40, 1.0),
+    );
+    mq::draw_text(
+        "ДОСТИЖЕНИЯ",
+        right_x + 18.0,
+        top + 28.0,
+        16.0,
+        mq::Color::new(0.75, 0.90, 0.82, 1.0),
+    );
+    progress_bar(
+        right_x + 18.0,
+        top + 38.0,
+        right_w - 36.0,
+        8.0,
+        summary.achievement_percent() as f32 / 100.0,
+        mq::Color::new(0.35, 0.86, 0.72, 1.0),
+    );
+    for (index, achievement) in Achievement::ALL.iter().enumerate() {
+        let col = index % 2;
+        let row = index / 2;
+        let x = right_x + 18.0 + col as f32 * (right_w / 2.0 - 10.0);
+        let y = top + 68.0 + row as f32 * 34.0;
+        let unlocked = meta.unlocked(*achievement);
+        let color = if unlocked {
+            mq::Color::new(0.72, 0.95, 0.84, 1.0)
+        } else {
+            mq::Color::new(0.44, 0.50, 0.58, 1.0)
+        };
+        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 14.0, color);
+        mq::draw_text(achievement.name(), x + 34.0, y, 13.0, color);
+    }
+    mq::draw_text(
+        "МАСТЕРСКАЯ",
+        right_x + 18.0,
+        top + 330.0,
+        16.0,
+        mq::Color::new(0.90, 0.84, 0.66, 1.0),
+    );
+    progress_bar(
+        right_x + 18.0,
+        top + 340.0,
+        right_w - 36.0,
+        8.0,
+        summary.upgrade_percent() as f32 / 100.0,
+        mq::Color::new(0.95, 0.74, 0.30, 1.0),
+    );
+    let names = MetaUpgrade::ALL;
+    for (index, upgrade) in names.iter().enumerate() {
+        let col = index % 5;
+        let row = index / 5;
+        let x = right_x + 18.0 + col as f32 * ((right_w - 36.0) / 5.0);
+        let y = top + 374.0 + row as f32 * 44.0;
+        let level = meta.level(*upgrade);
+        mq::draw_text(
+            format!("{}", level),
+            x,
+            y,
+            15.0,
+            if level > 0 {
+                mq::Color::new(1.0, 0.86, 0.40, 1.0)
+            } else {
+                mq::Color::new(0.46, 0.50, 0.58, 1.0)
+            },
+        );
+        mq::draw_text(
+            upgrade.name(),
+            x,
+            y + 18.0,
+            11.0,
+            mq::Color::new(0.62, 0.68, 0.76, 1.0),
+        );
+    }
+
+    mq::draw_text(
+        "ESC — назад | TAB — мастерская | M — звук",
+        screen.x * 0.06,
+        screen.y - 22.0,
+        15.0,
+        mq::Color::new(0.48, 0.56, 0.66, 1.0),
+    );
+    let _ = accent;
+}
+
 fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, screen: mq::Vec2) {
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
@@ -967,7 +1583,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         screen,
     );
     text_center(
-        "ENTER - начать | TAB - мета-прогрессия",
+        "ENTER - начать | P - профиль | TAB - мастерская | Esc - в меню",
         diff_y + 30.0,
         20.0,
         mq::WHITE,
@@ -1221,25 +1837,55 @@ fn draw_pause_screen(screen: mq::Vec2) {
         0.0,
         screen.x,
         screen.y,
-        mq::Color::new(0.02, 0.02, 0.05, 0.78),
+        mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    text_center("ПАУЗА", screen.y * 0.30, 56.0, mq::WHITE, screen);
+    let width = 560.0;
+    let height = 330.0;
+    let x = (screen.x - width) / 2.0;
+    let y = (screen.y - height) / 2.0;
+    panel(x, y, width, height, mq::Color::new(0.35, 0.85, 0.78, 1.0));
+    mq::draw_text("ПАУЗА", x + 24.0, y + 52.0, 40.0, mq::WHITE);
+    mq::draw_text(
+        "забег сохранён — можно вернуться к охоте",
+        x + 26.0,
+        y + 78.0,
+        14.0,
+        mq::Color::new(0.58, 0.68, 0.76, 1.0),
+    );
     let lines = [
-        "Esc / P - продолжить",
-        "R - начать заново",
-        "Q - в меню (золото сохранится)",
-        "M - звук вкл/выкл",
-        "F11 - полный экран",
+        ("Esc / P", "продолжить"),
+        ("R", "начать заново"),
+        ("Q", "выйти в профиль игрока"),
+        ("E", "выйти в главное меню"),
+        ("M", "звук вкл/выкл"),
+        ("F11", "полный экран"),
     ];
-    for (index, line) in lines.iter().enumerate() {
-        text_center(
-            line,
-            screen.y * 0.30 + 60.0 + index as f32 * 34.0,
-            22.0,
-            mq::Color::new(0.78, 0.82, 0.90, 1.0),
-            screen,
+    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
+    for (index, (key, label)) in lines.iter().enumerate() {
+        let line_y = y + 116.0 + index as f32 * 32.0;
+        mq::draw_rectangle(
+            x + 24.0,
+            line_y - 19.0,
+            72.0,
+            26.0,
+            mq::Color::new(0.10, 0.16, 0.20, 1.0),
+        );
+        mq::draw_text(*key, x + 34.0, line_y, 15.0, accent);
+        mq::draw_text(
+            *label,
+            x + 112.0,
+            line_y,
+            17.0,
+            mq::Color::new(0.80, 0.86, 0.92, 1.0),
         );
     }
+    mq::draw_text(
+        "золото забега и трофеи сохранятся при любом выходе",
+        x + 24.0,
+        y + height - 22.0,
+        13.0,
+        mq::Color::new(0.62, 0.70, 0.78, 1.0),
+    );
 }
 
 fn draw_toasts(toasts: &[(String, f32)], screen: mq::Vec2) {
@@ -1257,24 +1903,340 @@ fn draw_toasts(toasts: &[(String, f32)], screen: mq::Vec2) {
     }
 }
 
+fn fade(c: mq::Color, alpha: f32) -> mq::Color {
+    mq::Color::new(c.r, c.g, c.b, c.a * alpha.clamp(0.0, 1.0))
+}
+
+fn shade(c: mq::Color, factor: f32, alpha: f32) -> mq::Color {
+    mq::Color::new(
+        (c.r * factor).clamp(0.0, 1.0),
+        (c.g * factor).clamp(0.0, 1.0),
+        (c.b * factor).clamp(0.0, 1.0),
+        alpha,
+    )
+}
+
+fn safe_dir(v: Vec2) -> Vec2 {
+    if v.len_sq() > 1e-8 {
+        v.normalized()
+    } else {
+        Vec2::new(1.0, 0.0)
+    }
+}
+
+fn draw_triangle(a: Vec2, b: Vec2, c: Vec2, color: mq::Color) {
+    mq::draw_triangle(
+        mq::vec2(a.x, a.y),
+        mq::vec2(b.x, b.y),
+        mq::vec2(c.x, c.y),
+        color,
+    );
+}
+
+fn draw_shadow(pos: Vec2, radius: f32, alpha: f32) {
+    mq::draw_circle(
+        pos.x,
+        pos.y + radius * 0.85,
+        radius * 1.05,
+        mq::Color::new(0.0, 0.0, 0.0, alpha),
+    );
+}
+
+fn draw_health_bar(pos: Vec2, radius: f32, fraction: f32, accent: mq::Color) {
+    let width = radius * 2.0;
+    let x = pos.x - radius;
+    let y = pos.y - radius - 10.0;
+    mq::draw_rectangle(
+        x - 1.0,
+        y - 1.0,
+        width + 2.0,
+        6.0,
+        mq::Color::new(0.03, 0.04, 0.06, 0.9),
+    );
+    mq::draw_rectangle(x, y, width, 4.0, mq::Color::new(0.10, 0.12, 0.16, 1.0));
+    mq::draw_rectangle(x, y, width * fraction.clamp(0.0, 1.0), 4.0, accent);
+}
+
+fn draw_eye(pos: Vec2, direction: Vec2, radius: f32, color: mq::Color) {
+    let eye = pos + direction * radius * 0.42;
+    mq::draw_circle(eye.x, eye.y, radius * 0.28, color);
+    mq::draw_circle(
+        eye.x + direction.x * radius * 0.10,
+        eye.y + direction.y * radius * 0.10,
+        radius * 0.12,
+        mq::Color::new(0.02, 0.02, 0.03, 1.0),
+    );
+}
+
+fn draw_enemy_model(
+    pos: Vec2,
+    radius: f32,
+    kind: EnemyKind,
+    dir: Vec2,
+    body: mq::Color,
+    time: f32,
+) {
+    let angle = dir.y.atan2(dir.x);
+    let dark = shade(body, 0.55, 1.0);
+    let light = shade(body, 1.25, 1.0);
+    match kind {
+        EnemyKind::Chaser => {
+            let rotation = angle + std::f32::consts::FRAC_PI_2;
+            mq::draw_poly(pos.x, pos.y, 3, radius * 1.15, rotation, body);
+            mq::draw_poly(pos.x, pos.y, 3, radius * 0.62, rotation, dark);
+            draw_eye(pos, dir, radius, light);
+            let perp = Vec2::new(-dir.y, dir.x);
+            for side in [-1.0, 1.0] {
+                mq::draw_line(
+                    pos.x - dir.x * radius * 0.2,
+                    pos.y - dir.y * radius * 0.2,
+                    pos.x - dir.x * radius * 0.9 + perp.x * side * radius * 0.5,
+                    pos.y - dir.y * radius * 0.9 + perp.y * side * radius * 0.5,
+                    2.0,
+                    dark,
+                );
+            }
+        }
+        EnemyKind::Runner => {
+            let rotation = angle + std::f32::consts::FRAC_PI_4;
+            mq::draw_poly(pos.x, pos.y, 4, radius * 1.2, rotation, body);
+            mq::draw_poly(pos.x, pos.y, 4, radius * 0.55, rotation, light);
+            draw_eye(pos, dir, radius, mq::WHITE);
+            let perp = Vec2::new(-dir.y, dir.x);
+            for offset in [0.9f32, 1.4, 1.9] {
+                let start = pos - dir * radius * offset;
+                mq::draw_line(
+                    start.x + perp.x * radius * 0.25,
+                    start.y + perp.y * radius * 0.25,
+                    start.x - perp.x * radius * 0.25,
+                    start.y - perp.y * radius * 0.25,
+                    1.5,
+                    shade(body, 1.0, 0.35),
+                );
+            }
+        }
+        EnemyKind::Tank => {
+            mq::draw_poly(pos.x, pos.y, 6, radius, std::f32::consts::FRAC_PI_6, body);
+            mq::draw_poly(pos.x, pos.y, 6, radius * 0.68, 0.0, dark);
+            for plate in 0..3 {
+                let a = time * 0.4 + plate as f32 * std::f32::consts::TAU / 3.0;
+                let plate_pos = pos + Vec2::new(a.cos(), a.sin()) * radius * 0.42;
+                mq::draw_circle(plate_pos.x, plate_pos.y, radius * 0.16, light);
+            }
+            draw_eye(pos, dir, radius, light);
+        }
+        EnemyKind::Elite => {
+            mq::draw_poly(pos.x, pos.y, 8, radius, time * 0.18, dark);
+            mq::draw_poly(pos.x, pos.y, 8, radius * 0.72, -time * 0.12, body);
+            draw_eye(pos, dir, radius, light);
+            for spike in 0..3 {
+                let a = -std::f32::consts::FRAC_PI_2 + (spike as f32 - 1.0) * 0.55 + time * 0.2;
+                let tip = pos + Vec2::new(a.cos(), a.sin()) * radius * 1.35;
+                let left = pos + Vec2::new(a.cos() + 0.22, a.sin() + 0.12) * radius * 0.95;
+                let right = pos + Vec2::new(a.cos() - 0.22, a.sin() - 0.12) * radius * 0.95;
+                draw_triangle(tip, left, right, light);
+            }
+        }
+        EnemyKind::Boss => {
+            mq::draw_poly(
+                pos.x,
+                pos.y,
+                10,
+                radius * 1.08,
+                time * 0.08,
+                shade(body, 0.72, 1.0),
+            );
+            mq::draw_poly(pos.x, pos.y, 6, radius * 0.78, -time * 0.05, body);
+            mq::draw_circle(pos.x, pos.y, radius * 0.44, dark);
+            draw_eye(pos, dir, radius, mq::Color::new(1.0, 0.92, 0.55, 1.0));
+            for side in [-1.0, 1.0] {
+                let base = pos + Vec2::new(side * radius * 0.55, -radius * 0.55);
+                let tip = base + Vec2::new(side * radius * 0.35, -radius * 0.62);
+                let inner = base + Vec2::new(-side * radius * 0.18, -radius * 0.1);
+                draw_triangle(base, tip, inner, light);
+            }
+        }
+        EnemyKind::EmberHound => {
+            let body_pos = pos - dir * radius * 0.18;
+            mq::draw_circle(body_pos.x, body_pos.y, radius * 0.82, body);
+            let head = pos + dir * radius * 0.55;
+            mq::draw_circle(head.x, head.y, radius * 0.5, light);
+            draw_eye(
+                head,
+                dir,
+                radius * 0.9,
+                mq::Color::new(0.1, 0.05, 0.02, 1.0),
+            );
+            let perp = Vec2::new(-dir.y, dir.x);
+            for side in [-1.0, 1.0] {
+                let ear = head + perp * side * radius * 0.25;
+                let tip = ear + perp * side * radius * 0.3 - dir * radius * 0.15;
+                draw_triangle(ear, tip, ear + dir * radius * 0.2, dark);
+            }
+            for leg in 0..2 {
+                let offset = if leg == 0 { -0.55 } else { 0.45 };
+                let paw = body_pos + Vec2::new(offset * radius, radius * 0.75);
+                mq::draw_line(
+                    body_pos.x + offset * radius * 0.3,
+                    body_pos.y + radius * 0.3,
+                    paw.x,
+                    paw.y,
+                    2.5 * (radius / 13.0).max(0.6),
+                    dark,
+                );
+            }
+            mq::draw_circle(pos.x, pos.y, radius * 1.6, shade(body, 1.0, 0.10));
+        }
+        EnemyKind::BriarGuard => {
+            mq::draw_poly(pos.x, pos.y, 8, radius, time * 0.10, dark);
+            mq::draw_circle(pos.x, pos.y, radius * 0.62, body);
+            for spike in 0..8 {
+                let a = spike as f32 * std::f32::consts::TAU / 8.0 + time * 0.10;
+                let base = pos + Vec2::new(a.cos(), a.sin()) * radius * 0.85;
+                let tip = pos + Vec2::new(a.cos(), a.sin()) * radius * 1.25;
+                let perp = Vec2::new(-a.sin(), a.cos()) * radius * 0.16;
+                draw_triangle(base + perp, tip, base - perp, body);
+            }
+            draw_eye(pos, dir, radius, light);
+        }
+        EnemyKind::FrostWisp => {
+            mq::draw_circle(pos.x, pos.y, radius * 1.9, shade(body, 1.0, 0.12));
+            mq::draw_circle(pos.x, pos.y, radius * 0.85, body);
+            mq::draw_circle(pos.x, pos.y, radius * 0.38, mq::WHITE);
+            for shard in 0..3 {
+                let a = time * 1.4 + shard as f32 * std::f32::consts::TAU / 3.0;
+                let base = pos + Vec2::new(a.cos(), a.sin()) * radius;
+                let tip = pos + Vec2::new(a.cos(), a.sin()) * radius * 1.5;
+                let perp = Vec2::new(-a.sin(), a.cos()) * radius * 0.14;
+                draw_triangle(base + perp, tip, base - perp, light);
+            }
+        }
+        EnemyKind::RiftStalker => {
+            let rotation = angle + std::f32::consts::FRAC_PI_4;
+            mq::draw_poly(pos.x, pos.y, 4, radius * 1.1, rotation, body);
+            mq::draw_poly(pos.x, pos.y, 4, radius * 0.55, rotation, dark);
+            draw_eye(pos, dir, radius, mq::Color::new(0.95, 0.75, 1.0, 1.0));
+            let perp = Vec2::new(-dir.y, dir.x);
+            for side in [-1.0, 1.0] {
+                let start = pos + dir * radius * 0.6 + perp * side * radius * 0.35;
+                let tip = start + dir * radius * 0.55 + perp * side * radius * 0.25;
+                mq::draw_line(start.x, start.y, tip.x, tip.y, 2.0, light);
+            }
+            mq::draw_circle(pos.x, pos.y, radius * 1.5, shade(body, 1.0, 0.10));
+        }
+        EnemyKind::ArchiveSentinel => {
+            mq::draw_circle(pos.x, pos.y, radius, dark);
+            mq::draw_circle(pos.x, pos.y, radius * 0.72, body);
+            mq::draw_circle_lines(pos.x, pos.y, radius * 0.95, 2.0, shade(body, 1.3, 0.9));
+            for node in 0..4 {
+                let a = time * 0.9 + node as f32 * std::f32::consts::TAU / 4.0;
+                let node_pos = pos + Vec2::new(a.cos(), a.sin()) * radius * 0.95;
+                mq::draw_circle(node_pos.x, node_pos.y, radius * 0.12, light);
+            }
+            draw_eye(pos, dir, radius * 0.9, mq::Color::new(0.85, 1.0, 1.0, 1.0));
+        }
+        EnemyKind::CrimsonDuelist => {
+            let rotation = angle + std::f32::consts::FRAC_PI_4;
+            mq::draw_poly(pos.x, pos.y, 4, radius * 1.15, rotation, body);
+            mq::draw_poly(pos.x, pos.y, 4, radius * 0.5, rotation, light);
+            draw_eye(pos, dir, radius, mq::WHITE);
+            let blade_start = pos + dir * radius * 0.4;
+            let blade_end = blade_start + dir * radius * 1.5;
+            mq::draw_line(
+                blade_start.x,
+                blade_start.y,
+                blade_end.x,
+                blade_end.y,
+                2.0,
+                mq::Color::new(1.0, 0.85, 0.90, 0.95),
+            );
+            let perp = Vec2::new(-dir.y, dir.x);
+            draw_triangle(
+                pos - dir * radius * 0.8,
+                pos - dir * radius * 1.5 + perp * radius * 0.4,
+                pos - dir * radius * 1.5 - perp * radius * 0.4,
+                shade(body, 0.6, 0.85),
+            );
+        }
+    }
+}
+
 fn draw_arena(game: &Game, screen: Vec2) {
     let biome = biomes::for_wave(game.wave);
-    let grid_color = color_alpha(biome.grid, 0.92);
+    let scale = game.camera.scale(screen);
+    let center = screen_pos(&game.camera, Vec2::ZERO, screen);
+    mq::draw_circle(
+        center.x,
+        center.y,
+        620.0 * scale.max(0.6),
+        color_alpha(biome.grid, 0.16),
+    );
+    mq::draw_circle(
+        center.x,
+        center.y,
+        380.0 * scale.max(0.6),
+        color_alpha(biome.grid, 0.10),
+    );
+
     let step = 100.0;
     let mut x = -ARENA_HALF.x;
+    let mut index = 0;
     while x <= ARENA_HALF.x {
         let top = screen_pos(&game.camera, Vec2::new(x, -ARENA_HALF.y), screen);
         let bottom = screen_pos(&game.camera, Vec2::new(x, ARENA_HALF.y), screen);
-        mq::draw_line(top.x, top.y, bottom.x, bottom.y, 1.0, grid_color);
+        let major = index % 4 == 0;
+        mq::draw_line(
+            top.x,
+            top.y,
+            bottom.x,
+            bottom.y,
+            if major { 1.5 } else { 1.0 },
+            if major {
+                color_alpha(biome.grid, 0.75)
+            } else {
+                color_alpha(biome.grid, 0.28)
+            },
+        );
         x += step;
+        index += 1;
     }
     let mut y = -ARENA_HALF.y;
+    let mut index = 0;
     while y <= ARENA_HALF.y {
         let left = screen_pos(&game.camera, Vec2::new(-ARENA_HALF.x, y), screen);
         let right = screen_pos(&game.camera, Vec2::new(ARENA_HALF.x, y), screen);
-        mq::draw_line(left.x, left.y, right.x, right.y, 1.0, grid_color);
+        let major = index % 4 == 0;
+        mq::draw_line(
+            left.x,
+            left.y,
+            right.x,
+            right.y,
+            if major { 1.5 } else { 1.0 },
+            if major {
+                color_alpha(biome.grid, 0.75)
+            } else {
+                color_alpha(biome.grid, 0.28)
+            },
+        );
         y += step;
+        index += 1;
     }
+
+    mq::draw_circle_lines(
+        center.x,
+        center.y,
+        120.0 * scale,
+        2.0,
+        color_alpha(biome.border, 0.35),
+    );
+    mq::draw_circle_lines(
+        center.x,
+        center.y,
+        60.0 * scale,
+        1.5,
+        color_alpha(biome.border, 0.22),
+    );
+
     let corner = screen_pos(
         &game.camera,
         Vec2::new(-ARENA_HALF.x, -ARENA_HALF.y),
@@ -1282,6 +2244,24 @@ fn draw_arena(game: &Game, screen: Vec2) {
     );
     let size = screen_pos(&game.camera, Vec2::new(ARENA_HALF.x, ARENA_HALF.y), screen) - corner;
     mq::draw_rectangle_lines(corner.x, corner.y, size.x, size.y, 3.0, color(biome.border));
+    mq::draw_rectangle_lines(
+        corner.x + 6.0,
+        corner.y + 6.0,
+        size.x - 12.0,
+        size.y - 12.0,
+        1.0,
+        color_alpha(biome.border, 0.25),
+    );
+    let bracket = 46.0;
+    for (bx, by, sx, sy) in [
+        (corner.x, corner.y, 1.0, 1.0),
+        (corner.x + size.x, corner.y, -1.0, 1.0),
+        (corner.x, corner.y + size.y, 1.0, -1.0),
+        (corner.x + size.x, corner.y + size.y, -1.0, -1.0),
+    ] {
+        mq::draw_line(bx, by, bx + bracket * sx, by, 3.0, color(biome.border));
+        mq::draw_line(bx, by, bx, by + bracket * sy, 3.0, color(biome.border));
+    }
 }
 
 fn draw_aura(game: &Game, screen: Vec2) {
@@ -1607,34 +2587,48 @@ fn draw_bullets(game: &Game, screen: Vec2) {
 fn draw_enemies(game: &Game, screen: Vec2) {
     let scale = game.camera.scale(screen);
     let time = mq::get_time() as f32;
+    let player = screen_pos(&game.camera, game.player.pos, screen);
     for (_, enemy) in game.enemies.iter() {
         let pos = screen_pos(&game.camera, enemy.pos, screen);
         let radius = enemy.kind.radius() * scale;
         let body = if enemy.hit_flash > 0.0 {
             mq::WHITE
         } else if enemy.enraged {
-            mq::Color::new(0.95, 0.25, 0.25, 1.0)
+            mq::Color::new(0.98, 0.30, 0.30, 1.0)
         } else {
             color(enemy.kind.color())
         };
+        let dir = safe_dir(Vec2::new(player.x - pos.x, player.y - pos.y));
+
+        draw_shadow(pos, radius, 0.28 * scale.min(1.5));
+
         if enemy.kind == EnemyKind::Boss {
             mq::draw_circle(
                 pos.x,
                 pos.y,
-                radius * 1.35,
-                color_alpha(enemy.kind.color(), 0.22),
+                radius * 1.8,
+                color_alpha(enemy.kind.color(), 0.10),
+            );
+            let pulse = 2.0 + (time * 4.0).sin() * 2.0;
+            mq::draw_circle_lines(
+                pos.x,
+                pos.y,
+                radius * 1.5 + pulse,
+                2.0,
+                color_alpha(enemy.kind.color(), 0.45),
             );
             if enemy.enraged {
-                let pulse = 3.0 + (time * 6.0).sin() * 2.0;
+                let radius_ring = radius * 1.8 + (time * 7.0).sin().abs() * 5.0;
                 mq::draw_circle_lines(
                     pos.x,
                     pos.y,
-                    radius * 1.7 + pulse,
+                    radius_ring,
                     3.0,
-                    mq::Color::new(1.0, 0.25, 0.25, 0.8),
+                    mq::Color::new(1.0, 0.28, 0.28, 0.85),
                 );
             }
         }
+
         if enemy.kind == EnemyKind::Elite {
             let affix_color = match enemy.affix {
                 Some(EliteAffix::Swift) => mq::Color::new(0.30, 0.85, 1.0, 0.9),
@@ -1651,39 +2645,27 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             };
             mq::draw_poly(
                 pos.x,
-                pos.y - radius - 5.0,
+                pos.y - radius - 10.0,
                 pip,
                 4.0 * scale,
                 0.0,
                 affix_color,
             );
         }
-        mq::draw_circle(
-            pos.x,
-            pos.y,
-            radius + 2.0,
-            color_alpha(enemy.kind.color(), 0.22),
-        );
-        mq::draw_circle(pos.x, pos.y, radius, body);
-        mq::draw_circle(
-            pos.x,
-            pos.y,
-            radius * 0.45,
-            color_alpha(Rgba::rgb(0, 0, 0), 0.28),
-        );
+
+        draw_enemy_model(pos, radius, enemy.kind, dir, body, time);
 
         if enemy.hp < enemy.max_hp {
             let fraction = (enemy.hp / enemy.max_hp).clamp(0.0, 1.0);
-            let width = radius * 2.0;
-            let x = pos.x - radius;
-            let y = pos.y - radius - 8.0;
-            mq::draw_rectangle(x, y, width, 4.0, mq::Color::new(0.1, 0.1, 0.1, 0.8));
-            mq::draw_rectangle(
-                x,
-                y,
-                width * fraction,
-                4.0,
-                mq::Color::new(0.3, 0.9, 0.4, 0.9),
+            draw_health_bar(
+                pos,
+                radius,
+                fraction,
+                if enemy.enraged {
+                    mq::Color::new(1.0, 0.35, 0.35, 1.0)
+                } else {
+                    mq::Color::new(0.35, 0.92, 0.50, 1.0)
+                },
             );
         }
     }
@@ -1696,14 +2678,20 @@ fn draw_orbs(game: &Game, screen: Vec2) {
         mq::draw_circle(
             pos.x,
             pos.y,
-            13.0 * scale,
-            mq::Color::new(0.38, 0.65, 0.98, 0.25),
+            16.0 * scale,
+            mq::Color::new(0.38, 0.65, 0.98, 0.16),
         );
         mq::draw_circle(
             pos.x,
             pos.y,
-            7.0 * scale,
-            mq::Color::new(0.55, 0.78, 1.0, 1.0),
+            9.0 * scale,
+            mq::Color::new(0.42, 0.70, 1.0, 0.55),
+        );
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            5.0 * scale,
+            mq::Color::new(0.80, 0.92, 1.0, 1.0),
         );
     }
 }
@@ -1717,36 +2705,225 @@ fn draw_player(game: &Game, screen: Vec2) {
         1.0
     };
     let radius = PLAYER_RADIUS * scale;
+    let accent = game
+        .weapons
+        .first()
+        .map(|weapon| color(weapon.kind.color()))
+        .unwrap_or(color(COLOR_PLAYER));
+    // Корпус всегда бирюзовый, чтобы игрок не сливался с врагами; цвет оружия
+    // остаётся акцентом плаща и наплечников.
+    let body_c = color(COLOR_PLAYER);
+    let time = mq::get_time() as f32;
+
+    let mouse = Vec2::new(mq::mouse_position().0, mq::mouse_position().1);
+    let aim = safe_dir(Vec2::new(mouse.x - pos.x, mouse.y - pos.y));
+    let back = Vec2::new(-aim.x, -aim.y);
+
+    draw_shadow(pos, radius, 0.30);
+
+    if game.dash_timer > 0.0 {
+        let dash_dir = safe_dir(Vec2::new(game.dash_dir.x, game.dash_dir.y));
+        for step in 1..4 {
+            let trail = pos - dash_dir * radius * step as f32 * 0.7;
+            mq::draw_circle(
+                trail.x,
+                trail.y,
+                radius * (0.9 - step as f32 * 0.18),
+                color_alpha(COLOR_PLAYER, 0.16 * blink),
+            );
+        }
+    }
 
     mq::draw_circle(
         pos.x,
         pos.y,
-        radius * 1.9,
-        color_alpha(COLOR_PLAYER, 0.10 * blink),
+        radius * 2.1,
+        color_alpha(COLOR_PLAYER, 0.08 * blink),
     );
-    mq::draw_circle(pos.x, pos.y, radius, color_alpha(COLOR_PLAYER, blink));
+    mq::draw_circle(pos.x, pos.y, radius * 1.55, fade(accent, 0.10 * blink));
+
+    let perp = Vec2::new(-aim.y, aim.x);
+    draw_triangle(
+        pos + back * radius * 0.2,
+        pos + back * radius * 1.5 + perp * radius * 0.95,
+        pos + back * radius * 1.5 - perp * radius * 0.95,
+        fade(shade(accent, 0.55, 1.0), 0.9 * blink),
+    );
+
+    let stride = (time * 11.0).sin() * 0.5;
+    for side in [-1.0f32, 1.0] {
+        let base = pos + perp * side * radius * 0.32;
+        let foot = base
+            + back * (radius * 0.55 + stride * side * radius * 0.5)
+            + perp * side * radius * 0.12;
+        mq::draw_line(
+            base.x,
+            base.y,
+            foot.x,
+            foot.y,
+            (radius * 0.30).max(2.0),
+            shade(accent, 0.75, 0.9 * blink),
+        );
+    }
+
+    // Тёмный контур делает силуэт читаемым на любом биоме.
+    mq::draw_circle(pos.x, pos.y, radius * 1.22, fade(mq::BLACK, 0.45 * blink));
     mq::draw_circle(
         pos.x,
         pos.y,
-        radius * 0.5,
-        color_alpha(Rgba::rgb(15, 90, 85), blink),
+        radius * 1.10,
+        fade(shade(body_c, 0.72, 1.0), blink),
     );
-
-    let mouse = mq::vec2(mq::mouse_position().0, mq::mouse_position().1);
-    let direction = Vec2::new(mouse.x - pos.x, mouse.y - pos.y).normalized();
-    let tip = pos + direction * (radius + 18.0);
+    mq::draw_circle(pos.x, pos.y, radius, fade(shade(body_c, 1.05, 1.0), blink));
+    mq::draw_circle_lines(
+        pos.x,
+        pos.y,
+        radius * 1.10,
+        2.0,
+        fade(mq::WHITE, 0.45 * blink),
+    );
+    for side in [-1.0f32, 1.0] {
+        let shoulder = pos + perp * side * radius * 0.92;
+        mq::draw_circle(
+            shoulder.x,
+            shoulder.y,
+            radius * 0.30,
+            fade(shade(body_c, 0.55, 1.0), blink),
+        );
+    }
+    let head = pos + aim * radius * 0.26;
+    mq::draw_circle(
+        head.x,
+        head.y,
+        radius * 0.52,
+        fade(shade(body_c, 1.55, 1.0), blink),
+    );
+    mq::draw_circle_lines(
+        head.x,
+        head.y,
+        radius * 0.52,
+        1.5,
+        fade(mq::WHITE, 0.35 * blink),
+    );
+    let visor_end = head + aim * radius * 0.40 + perp * radius * 0.16;
     mq::draw_line(
-        pos.x,
-        pos.y,
-        tip.x,
-        tip.y,
-        4.0,
-        color_alpha(COLOR_PLAYER, 0.75 * blink),
+        head.x + perp.x * radius * 0.20,
+        head.y + perp.y * radius * 0.20,
+        visor_end.x,
+        visor_end.y,
+        2.2,
+        fade(mq::Color::new(0.55, 1.0, 0.95, 1.0), blink),
     );
+
+    let weapon = game
+        .weapons
+        .first()
+        .map(|weapon| weapon.kind)
+        .unwrap_or(WeaponKind::Pistol);
+    let hand = pos + aim * radius * 0.25 + perp * radius * 0.66;
+    let muzzle = hand + aim * radius * 1.05;
+    match weapon {
+        WeaponKind::Pistol => {
+            mq::draw_line(
+                hand.x,
+                hand.y,
+                muzzle.x,
+                muzzle.y,
+                3.5,
+                shade(accent, 1.1, 1.0),
+            );
+            mq::draw_circle(
+                muzzle.x,
+                muzzle.y,
+                3.0 * scale,
+                fade(mq::WHITE, 0.9 * blink),
+            );
+        }
+        WeaponKind::Shotgun => {
+            for offset in [-0.14f32, 0.14] {
+                let shift = perp * radius * offset;
+                mq::draw_line(
+                    hand.x + shift.x,
+                    hand.y + shift.y,
+                    muzzle.x + shift.x,
+                    muzzle.y + shift.y,
+                    2.8,
+                    shade(accent, 1.1, 1.0),
+                );
+            }
+        }
+        WeaponKind::Knife => {
+            for offset in [0.0f32, 0.28, -0.28] {
+                let direction = safe_dir(aim + perp * offset);
+                let start = hand + direction * radius * 0.15;
+                let end = start + direction * radius * 1.05;
+                draw_triangle(
+                    end,
+                    start + perp * 3.0,
+                    start - perp * 3.0,
+                    fade(mq::WHITE, 0.9 * blink),
+                );
+            }
+        }
+        WeaponKind::Boomerang => {
+            let spin = time * 8.0;
+            let tip = hand + aim * radius * 0.85;
+            let a = hand + aim * radius * 0.25 + perp * radius * 0.35;
+            let b = hand + aim * radius * 0.25 - perp * radius * 0.35;
+            draw_triangle(a, b, tip, shade(accent, 1.1, 1.0));
+            mq::draw_circle(pos.x, pos.y, radius * 1.8, fade(accent, 0.05));
+            let _ = spin;
+        }
+        WeaponKind::Lightning => {
+            mq::draw_line(
+                hand.x,
+                hand.y,
+                hand.x + aim.x * radius * 0.6,
+                hand.y + aim.y * radius * 0.6,
+                2.5,
+                shade(accent, 0.8, 1.0),
+            );
+            mq::draw_circle(
+                hand.x + aim.x * radius * 0.9,
+                hand.y + aim.y * radius * 0.9,
+                radius * 0.24,
+                fade(mq::Color::new(0.95, 0.95, 0.55, 1.0), blink),
+            );
+            mq::draw_circle_lines(
+                hand.x + aim.x * radius * 0.9,
+                hand.y + aim.y * radius * 0.9,
+                radius * 0.36,
+                1.5,
+                fade(mq::WHITE, 0.5 * blink),
+            );
+        }
+        WeaponKind::Aura => {
+            mq::draw_circle_lines(pos.x, pos.y, radius * 1.9, 1.5, fade(accent, 0.5 * blink));
+        }
+        WeaponKind::Orbit => {
+            mq::draw_circle(hand.x, hand.y, radius * 0.28, fade(accent, 0.95 * blink));
+        }
+        WeaponKind::Mine => {
+            mq::draw_rectangle(
+                hand.x - radius * 0.20,
+                hand.y - radius * 0.26,
+                radius * 0.40,
+                radius * 0.52,
+                shade(accent, 0.9, blink),
+            );
+            mq::draw_circle(
+                hand.x,
+                hand.y - radius * 0.3,
+                radius * 0.10,
+                fade(mq::Color::new(1.0, 0.4, 0.3, 1.0), blink),
+            );
+        }
+    }
+
     if game.muzzle_flash > 0.0 {
         mq::draw_circle(
-            tip.x,
-            tip.y,
+            muzzle.x,
+            muzzle.y,
             6.0 + game.muzzle_flash * 9.0,
             color_alpha(Rgba::rgb(253, 224, 71), game.muzzle_flash * 0.8),
         );
@@ -1858,6 +3035,35 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
 fn draw_hud(game: &Game, screen: mq::Vec2) {
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
+    // Панели HUD: тёмные полосы сверху и снизу для читаемости на любом фоне.
+    mq::draw_rectangle(
+        0.0,
+        0.0,
+        screen.x,
+        176.0,
+        mq::Color::new(0.02, 0.03, 0.05, 0.45),
+    );
+    mq::draw_rectangle(
+        0.0,
+        176.0,
+        screen.x,
+        1.0,
+        mq::Color::new(0.30, 0.60, 0.58, 0.35),
+    );
+    mq::draw_rectangle(
+        0.0,
+        screen.y - 118.0,
+        screen.x,
+        118.0,
+        mq::Color::new(0.02, 0.03, 0.05, 0.42),
+    );
+    mq::draw_rectangle(
+        0.0,
+        screen.y - 118.0,
+        screen.x,
+        1.0,
+        mq::Color::new(0.30, 0.60, 0.58, 0.30),
+    );
 
     let biome = biomes::for_wave(game.wave);
     mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));

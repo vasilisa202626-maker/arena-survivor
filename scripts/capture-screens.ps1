@@ -9,7 +9,7 @@
 # виснет, ожидая закрытия pipe, потому что GUI-процесс живёт до Stop-Process.
 param(
     [string[]]$Demos = @(
-        "title", "run", "weapons", "levelup", "bossfight",
+        "menu", "profile", "title", "run", "weapons", "levelup", "bossfight",
         "hazard", "pause", "victory", "endless", "gameover", "meta"
     ),
     [switch]$NoBuild
@@ -45,6 +45,9 @@ using System;
 using System.Runtime.InteropServices;
 public class CaptureWin32 {
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+    [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr hWnd, ref POINT point);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -94,7 +97,9 @@ function Capture-Demo {
     Start-Sleep -Milliseconds 700
 
     $rect = New-Object CaptureWin32+RECT
-    [CaptureWin32]::GetWindowRect($process.MainWindowHandle, [ref]$rect) | Out-Null
+    [CaptureWin32]::GetClientRect($process.MainWindowHandle, [ref]$rect) | Out-Null
+    $origin = New-Object CaptureWin32+POINT
+    [CaptureWin32]::ClientToScreen($process.MainWindowHandle, [ref]$origin) | Out-Null
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
     if ($width -le 0 -or $height -le 0) {
@@ -105,7 +110,7 @@ function Capture-Demo {
 
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
+    $graphics.CopyFromScreen($origin.X, $origin.Y, 0, 0, (New-Object System.Drawing.Size $width, $height))
     $file = Join-Path $root ("shot-{0}.png" -f $Demo)
     $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose()
