@@ -7,6 +7,7 @@
 //! repeatable stages with a final boss.
 
 use crate::camera::Camera;
+use crate::momentum::KillMomentum;
 use crate::characters::CharacterKind;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
@@ -712,6 +713,8 @@ pub struct Game {
     pub xp_collected: f64,
     /// Вспышка экрана при важных событиях.
     pub flash: f32,
+    /// Kill-chain state is run-local and deliberately excluded from meta saves.
+    pub momentum: KillMomentum,
 }
 
 impl Game {
@@ -776,6 +779,7 @@ impl Game {
             gold_collected: 0,
             xp_collected: 0.0,
             flash: 0.0,
+            momentum: KillMomentum::default(),
         };
         game.wave = 1;
         game.spawn_wave();
@@ -813,6 +817,7 @@ impl Game {
         for passive in &self.passives {
             passive.kind.apply(passive.level, &mut stats);
         }
+        crate::synergy::apply(&self.weapons, &self.passives, &mut stats);
         let hp_bonus = stats.max_hp - self.stats.max_hp;
         if hp_bonus > 0.0 {
             self.player.hp += hp_bonus;
@@ -882,6 +887,7 @@ impl Game {
         }
 
         self.elapsed += dt;
+        self.momentum.update(dt);
         self.particles.update(dt);
         self.float_texts.update(dt);
         self.camera.shake.update(dt);
@@ -1134,8 +1140,8 @@ impl Game {
             let kind = self.weapons[weapon_index].kind;
             let evolved = self.weapons[weapon_index].evolved;
             let level = self.weapons[weapon_index].level;
-            let damage = self.weapons[weapon_index].damage() * self.stats.might;
-            let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown).max(0.05);
+            let damage = self.weapons[weapon_index].damage() * self.stats.might * self.momentum.damage_multiplier();
+            let cooldown = (self.weapons[weapon_index].cooldown() * self.stats.cooldown * self.momentum.cooldown_multiplier()).max(0.05);
             self.weapons[weapon_index].timer -= dt;
             if self.weapons[weapon_index].timer > 0.0 {
                 continue;
@@ -1337,7 +1343,7 @@ impl Game {
                 .weapon(WeaponKind::Orbit)
                 .map(|weapon| weapon.damage())
                 .unwrap_or(8.0)
-                * self.stats.might;
+                * self.stats.might * self.momentum.damage_multiplier();
             let radius = 70.0 * self.stats.area;
             let count = orbit_count(level, evolved);
             for index in 0..count {
@@ -1567,6 +1573,17 @@ impl Game {
         self.enemies.remove(entity);
         self.kills += 1;
         self.events.push(GameEvent::Kill);
+        if self.momentum.on_kill() {
+            let label = self.momentum.label().unwrap_or("РАЗГОН");
+            self.float_texts.spawn(
+                pos + Vec2::new(0.0, -48.0),
+                format!("{}!", label),
+                COLOR_CRIT,
+                1.1,
+                24.0,
+            );
+            self.camera.shake.add(0.12);
+        }
         self.pickups.push(Pickup {
             pos,
             kind: PickupKind::Gem { value: kind.xp() },
@@ -2138,6 +2155,10 @@ impl Game {
     }
 
     // ------------------------------------------------------------- helpers
+
+    pub fn active_synergies(&self) -> Vec<crate::synergy::BuildSynergy> {
+        crate::synergy::active(&self.weapons, &self.passives)
+    }
 
     pub fn hp_fraction(&self) -> f32 {
         if self.player.max_hp <= 0.0 {
