@@ -184,6 +184,7 @@ impl RunCheckpoint {
             self.player_x, self.player_y, self.elapsed, self.kills, self.earned_gold,
             self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
         );
+        out.push_str(&format!("elite_kills={}\nboss_kills={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
         for (kind, level, evolved) in &self.weapons {
             out.push_str(&format!("weapon={},{},{}\n", weapon_index(*kind), level, u8::from(*evolved)));
         }
@@ -249,6 +250,7 @@ impl RunCheckpoint {
         let number = |key: &'static str| -> Result<f32, String> {
             fields.get(key).ok_or_else(|| format!("Нет поля {key}"))?.parse().map_err(|_| format!("Некорректное поле {key}"))
         };
+        let float64 = |key: &'static str| -> Result<f64, String> { fields.get(key).ok_or_else(|| format!("Нет поля {key}"))?.parse().map_err(|_| format!("Некорректное поле {key}")) };
         let int = |key: &'static str| -> Result<u64, String> {
             fields.get(key).ok_or_else(|| format!("Нет поля {key}"))?.parse().map_err(|_| format!("Некорректное поле {key}"))
         };
@@ -262,11 +264,20 @@ impl RunCheckpoint {
             wave_timer:number("wave_timer")?, level:int("level")? as u32, xp:number("xp")?,
             xp_next:number("xp_next")?, hp:number("hp")?, max_hp:number("max_hp")?,
             player_x:number("player_x")?, player_y:number("player_y")?, elapsed:number("elapsed")?,
-            kills:int("kills")? as u32, earned_gold:int("earned_gold")?,
+            kills:int("kills")? as u32,
+            elite_kills:int("elite_kills")? as u32, boss_kills:int("boss_kills")? as u32,
+            damage_dealt:float64("damage_dealt")?, damage_taken:float64("damage_taken")?, xp_collected:float64("xp_collected")?, rerolls:int("rerolls")? as u32,
+            earned_gold:int("earned_gold")?,
             gold_collected:int("gold_collected")?, weapons, passives, relics,
             shop_might_bonus:number("shop_might_bonus")?,
             shop_magnet_bonus:number("shop_magnet_bonus")?,
-            shop_max_hp_bonus:number("shop_max_hp_bonus")?, pickups,
+            shop_max_hp_bonus:number("shop_max_hp_bonus")?,
+            contract_kind:contract_from_index(int("contract_kind")? as usize)?,
+            contract_progress:number("contract_progress")?, contract_target:number("contract_target")?,
+            contract_reward:int("contract_reward")?, contract_completed:int("contract_completed")? != 0,
+            momentum_streak:int("momentum_streak")? as u32, momentum_best_streak:int("momentum_best_streak")? as u32,
+            momentum_grace:number("momentum_grace")?, momentum_overdrive:number("momentum_overdrive")?, momentum_tier:int("momentum_tier")? as u8,
+            pickups,
         })
     }
 
@@ -288,6 +299,12 @@ impl RunCheckpoint {
     }
 }
 
+fn contract_index(kind: ContractKind) -> usize {
+    match kind { ContractKind::Exterminator=>0, ContractKind::EliteHunter=>1, ContractKind::BossBreaker=>2, ContractKind::Quartermaster=>3, ContractKind::Evolutionist=>4, ContractKind::Endurance=>5 }
+}
+fn contract_from_index(index: usize) -> Result<ContractKind, String> {
+    match index { 0=>Ok(ContractKind::Exterminator),1=>Ok(ContractKind::EliteHunter),2=>Ok(ContractKind::BossBreaker),3=>Ok(ContractKind::Quartermaster),4=>Ok(ContractKind::Evolutionist),5=>Ok(ContractKind::Endurance),_=>Err("Неизвестный контракт".to_string()) }
+}
 fn weapon_index(kind: WeaponKind) -> usize {
     WeaponKind::ALL.iter().position(|item| *item == kind).unwrap_or(0)
 }
@@ -308,10 +325,14 @@ mod tests {
             version: RUN_SAVE_VERSION, character: CharacterKind::Ranger, difficulty: Difficulty::Cursed,
             seed: 99, wave: 7, wave_timer: 3.5, level: 8, xp: 12.0, xp_next: 45.0,
             hp: 72.0, max_hp: 110.0, player_x: 12.0, player_y: -7.0,
-            elapsed: 123.0, kills: 77, earned_gold: 28, gold_collected: 10,
+            elapsed: 123.0, kills: 77, elite_kills: 2, boss_kills: 1,
+            damage_dealt: 1200.0, damage_taken: 80.0, xp_collected: 330.0, rerolls: 2,
+            earned_gold: 28, gold_collected: 10,
             weapons: vec![(WeaponKind::Pistol, 5, true)], passives: vec![(PassiveKind::Might, 3)],
             relics: vec![RelicKind::EmberCore], shop_might_bonus: 0.08,
             shop_magnet_bonus: 0.0, shop_max_hp_bonus: 12.0,
+            contract_kind: ContractKind::BossBreaker, contract_progress: 1.0, contract_target: 2.0, contract_reward: 110, contract_completed: false,
+            momentum_streak: 12, momentum_best_streak: 24, momentum_grace: 3.0, momentum_overdrive: 5.0, momentum_tier: 2,
             pickups: vec![(3.0, 4.0, 0, 5.0)],
         };
         let restored = RunCheckpoint::from_text(&checkpoint.to_text()).unwrap();
