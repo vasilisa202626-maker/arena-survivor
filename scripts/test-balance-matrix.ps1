@@ -2,7 +2,7 @@
 
 # Полная матрица: все 6 персонажей × 3 сложности × 2 набора сидов.
 # Оракул и Авангард дополнительно прогоняются с ближней политикой.
-$characters = @("ranger", "juggernaut", "oracle", "arcanist", "vanguard", "engineer", "chronomancer")
+$characters = @("ranger", "juggernaut", "oracle", "arcanist", "vanguard", "engineer")
 $difficulties = @("normal", "cursed", "nightmare")
 $seedSets = @("1-100", "1000-1100")
 
@@ -41,4 +41,4 @@ $fullOutputPath = [System.IO.Path]::GetFullPath($outputPath)
 [System.IO.File]::WriteAllLines($fullOutputPath, $results, $utf8NoBom)
 Write-Host ""
 Write-Host "Готово: $fullOutputPath"
-Write-Host "Записано JSON-строк: $($results.Count) (ожидается 54)"
+Write-Host "Записано JSON-строк: $($results.Count) (ожидается 48)"

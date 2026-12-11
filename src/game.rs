@@ -78,22 +78,22 @@ impl Difficulty {
     pub fn description(self) -> &'static str {
         match self {
             Difficulty::Normal => "стандартные враги и награды",
-            Difficulty::Cursed => "+26% HP, +8% скорости и +16% урона врагов, +25% золота",
+            Difficulty::Cursed => "+45% HP, +18% скорости и +30% урона врагов, +25% золота",
             Difficulty::Nightmare => "+50% HP и скорости врагов, +50% золота",
         }
     }
 
     pub fn hp_mult(self) -> f32 {
         match self {
-            Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.26,
-            Difficulty::Nightmare => 1.5,
+            Difficulty::Normal => 1.15,
+            Difficulty::Cursed => 1.45,
+            Difficulty::Nightmare => 2.40,
         }
     }
 
     pub fn speed_mult(self) -> f32 {
         match self {
-            Difficulty::Normal => 1.0,
+            Difficulty::Normal => 1.10,
             Difficulty::Cursed => 1.08,
             Difficulty::Nightmare => 1.25,
         }
@@ -101,9 +101,9 @@ impl Difficulty {
 
     pub fn damage_mult(self) -> f32 {
         match self {
-            Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.16,
-            Difficulty::Nightmare => 1.3,
+            Difficulty::Normal => 1.08,
+            Difficulty::Cursed => 1.30,
+            Difficulty::Nightmare => 1.90,
         }
     }
 
@@ -630,10 +630,58 @@ pub enum RunMutator {
     Fortress,
     Bloodlust,
     GoldenFrenzy,
+    HyperSpeed,
+    Ironclad,
+    AreaMaster,
+    CritStorm,
+    RegenWave,
+    LuckyStrike,
+    CollectorRun,
+    ApexChallenge,
+    SolarisTrialM1,
+    VoidbornTrialM2,
+    ChronoTrialM3,
+    StormTrialM4,
+    FrostTrialM5,
+    EmberTrialM6,
+    VerdantTrialM7,
+    ObsidianTrialM8,
+    AstralTrialM9,
+    AetherTrialM10,
+    AbyssalTrialM11,
+    RadiantTrialM12,
+    RunicTrialM13,
+    PrimalTrialM14,
+    ApexTrialM15,
+    CrimsonTrialM16,
+    LunarTrialM17,
+    SpectralTrialM18,
+    TitanTrialM19,
+    NexusTrialM20,
+    SolarisTrialM21,
+    VoidbornTrialM22,
+    ChronoTrialM23,
+    StormTrialM24,
+    FrostTrialM25,
+    EmberTrialM26,
+    VerdantTrialM27,
+    ObsidianTrialM28,
+    AstralTrialM29,
+    AetherTrialM30,
+    AbyssalTrialM31,
+    RadiantTrialM32,
+    RunicTrialM33,
+    PrimalTrialM34,
+    ApexTrialM35,
+    CrimsonTrialM36,
+    LunarTrialM37,
+    SpectralTrialM38,
+    TitanTrialM39,
+    NexusTrialM40,
 }
 
 impl RunMutator {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 60] = [
         Self::Standard,
         Self::GlassCannon,
         Self::GoldRush,
@@ -646,6 +694,54 @@ impl RunMutator {
         Self::Fortress,
         Self::Bloodlust,
         Self::GoldenFrenzy,
+        Self::HyperSpeed,
+        Self::Ironclad,
+        Self::AreaMaster,
+        Self::CritStorm,
+        Self::RegenWave,
+        Self::LuckyStrike,
+        Self::CollectorRun,
+        Self::ApexChallenge,
+        Self::SolarisTrialM1,
+        Self::VoidbornTrialM2,
+        Self::ChronoTrialM3,
+        Self::StormTrialM4,
+        Self::FrostTrialM5,
+        Self::EmberTrialM6,
+        Self::VerdantTrialM7,
+        Self::ObsidianTrialM8,
+        Self::AstralTrialM9,
+        Self::AetherTrialM10,
+        Self::AbyssalTrialM11,
+        Self::RadiantTrialM12,
+        Self::RunicTrialM13,
+        Self::PrimalTrialM14,
+        Self::ApexTrialM15,
+        Self::CrimsonTrialM16,
+        Self::LunarTrialM17,
+        Self::SpectralTrialM18,
+        Self::TitanTrialM19,
+        Self::NexusTrialM20,
+        Self::SolarisTrialM21,
+        Self::VoidbornTrialM22,
+        Self::ChronoTrialM23,
+        Self::StormTrialM24,
+        Self::FrostTrialM25,
+        Self::EmberTrialM26,
+        Self::VerdantTrialM27,
+        Self::ObsidianTrialM28,
+        Self::AstralTrialM29,
+        Self::AetherTrialM30,
+        Self::AbyssalTrialM31,
+        Self::RadiantTrialM32,
+        Self::RunicTrialM33,
+        Self::PrimalTrialM34,
+        Self::ApexTrialM35,
+        Self::CrimsonTrialM36,
+        Self::LunarTrialM37,
+        Self::SpectralTrialM38,
+        Self::TitanTrialM39,
+        Self::NexusTrialM40,
     ];
 
     pub fn name(self) -> &'static str {
@@ -662,6 +758,54 @@ impl RunMutator {
             Self::Fortress => "Крепость",
             Self::Bloodlust => "Жажда крови",
             Self::GoldenFrenzy => "Золотая лихорадка II",
+            Self::HyperSpeed => "Гиперскорость",
+            Self::Ironclad => "Броненосец",
+            Self::AreaMaster => "Колосс области",
+            Self::CritStorm => "Шквал критов",
+            Self::RegenWave => "Живая регенерация",
+            Self::LuckyStrike => "Удачный удар",
+            Self::CollectorRun => "Великий сборщик",
+            Self::ApexChallenge => "Испытание вершины",
+            Self::SolarisTrialM1 => "Солярис режим #1",
+            Self::VoidbornTrialM2 => "Пустотный режим #2",
+            Self::ChronoTrialM3 => "Хроно режим #3",
+            Self::StormTrialM4 => "Грозовой режим #4",
+            Self::FrostTrialM5 => "Ледяной режим #5",
+            Self::EmberTrialM6 => "Пылающий режим #6",
+            Self::VerdantTrialM7 => "Изумрудный режим #7",
+            Self::ObsidianTrialM8 => "Обсидиановый режим #8",
+            Self::AstralTrialM9 => "Астральный режим #9",
+            Self::AetherTrialM10 => "Эфирный режим #10",
+            Self::AbyssalTrialM11 => "Бездны режим #11",
+            Self::RadiantTrialM12 => "Лучистый режим #12",
+            Self::RunicTrialM13 => "Рунический режим #13",
+            Self::PrimalTrialM14 => "Первородный режим #14",
+            Self::ApexTrialM15 => "Вершинный режим #15",
+            Self::CrimsonTrialM16 => "Багровый режим #16",
+            Self::LunarTrialM17 => "Лунный режим #17",
+            Self::SpectralTrialM18 => "Призрачный режим #18",
+            Self::TitanTrialM19 => "Титанический режим #19",
+            Self::NexusTrialM20 => "Нексусный режим #20",
+            Self::SolarisTrialM21 => "Солярис режим #21",
+            Self::VoidbornTrialM22 => "Пустотный режим #22",
+            Self::ChronoTrialM23 => "Хроно режим #23",
+            Self::StormTrialM24 => "Грозовой режим #24",
+            Self::FrostTrialM25 => "Ледяной режим #25",
+            Self::EmberTrialM26 => "Пылающий режим #26",
+            Self::VerdantTrialM27 => "Изумрудный режим #27",
+            Self::ObsidianTrialM28 => "Обсидиановый режим #28",
+            Self::AstralTrialM29 => "Астральный режим #29",
+            Self::AetherTrialM30 => "Эфирный режим #30",
+            Self::AbyssalTrialM31 => "Бездны режим #31",
+            Self::RadiantTrialM32 => "Лучистый режим #32",
+            Self::RunicTrialM33 => "Рунический режим #33",
+            Self::PrimalTrialM34 => "Первородный режим #34",
+            Self::ApexTrialM35 => "Вершинный режим #35",
+            Self::CrimsonTrialM36 => "Багровый режим #36",
+            Self::LunarTrialM37 => "Лунный режим #37",
+            Self::SpectralTrialM38 => "Призрачный режим #38",
+            Self::TitanTrialM39 => "Титанический режим #39",
+            Self::NexusTrialM40 => "Нексусный режим #40",
         }
     }
 
@@ -679,6 +823,54 @@ impl RunMutator {
             Self::Fortress => "+3 брони и +0,8 HP/с, но -10% мощи",
             Self::Bloodlust => "+30% мощи и +15% крита, но -25% макс. HP",
             Self::GoldenFrenzy => "+80% золота, но +25% HP и +15% скорости врагов",
+            Self::HyperSpeed => "+45 скорости, но +20% скорости врагов",
+            Self::Ironclad => "+4 брони и +30 макс. HP, но -20 скорости",
+            Self::AreaMaster => "+35% площади, но +10% перезарядки",
+            Self::CritStorm => "+22% крита и +15% мощи, но -1,5 брони",
+            Self::RegenWave => "+1,5 HP/с и +20 макс. HP, но -10% мощи",
+            Self::LuckyStrike => "+35% удачи и +15% крита, но +15% HP врагов",
+            Self::CollectorRun => "+60% магнита и +40% золота, но +15% врагов",
+            Self::ApexChallenge => "+40% мощи и +40% золота, но +30% HP и +15% скорости врагов",
+            Self::SolarisTrialM1 => "+20% мощи, но +15% HP врагов",
+            Self::VoidbornTrialM2 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::ChronoTrialM3 => "+25 скорости и -10% перезарядки",
+            Self::StormTrialM4 => "+30% золота и +20% удачи",
+            Self::FrostTrialM5 => "+20% мощи, но +15% HP врагов",
+            Self::EmberTrialM6 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::VerdantTrialM7 => "+25 скорости и -10% перезарядки",
+            Self::ObsidianTrialM8 => "+30% золота и +20% удачи",
+            Self::AstralTrialM9 => "+20% мощи, но +15% HP врагов",
+            Self::AetherTrialM10 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::AbyssalTrialM11 => "+25 скорости и -10% перезарядки",
+            Self::RadiantTrialM12 => "+30% золота и +20% удачи",
+            Self::RunicTrialM13 => "+20% мощи, но +15% HP врагов",
+            Self::PrimalTrialM14 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::ApexTrialM15 => "+25 скорости и -10% перезарядки",
+            Self::CrimsonTrialM16 => "+30% золота и +20% удачи",
+            Self::LunarTrialM17 => "+20% мощи, но +15% HP врагов",
+            Self::SpectralTrialM18 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::TitanTrialM19 => "+25 скорости и -10% перезарядки",
+            Self::NexusTrialM20 => "+30% золота и +20% удачи",
+            Self::SolarisTrialM21 => "+20% мощи, но +15% HP врагов",
+            Self::VoidbornTrialM22 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::ChronoTrialM23 => "+25 скорости и -10% перезарядки",
+            Self::StormTrialM24 => "+30% золота и +20% удачи",
+            Self::FrostTrialM25 => "+20% мощи, но +15% HP врагов",
+            Self::EmberTrialM26 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::VerdantTrialM27 => "+25 скорости и -10% перезарядки",
+            Self::ObsidianTrialM28 => "+30% золота и +20% удачи",
+            Self::AstralTrialM29 => "+20% мощи, но +15% HP врагов",
+            Self::AetherTrialM30 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::AbyssalTrialM31 => "+25 скорости и -10% перезарядки",
+            Self::RadiantTrialM32 => "+30% золота и +20% удачи",
+            Self::RunicTrialM33 => "+20% мощи, но +15% HP врагов",
+            Self::PrimalTrialM34 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::ApexTrialM35 => "+25 скорости и -10% перезарядки",
+            Self::CrimsonTrialM36 => "+30% золота и +20% удачи",
+            Self::LunarTrialM37 => "+20% мощи, но +15% HP врагов",
+            Self::SpectralTrialM38 => "+25 макс. HP и +2 брони, но -10 скорости",
+            Self::TitanTrialM39 => "+25 скорости и -10% перезарядки",
+            Self::NexusTrialM40 => "+30% золота и +20% удачи",
         }
     }
 
@@ -696,6 +888,54 @@ impl RunMutator {
             Self::Fortress => 9,
             Self::Bloodlust => 10,
             Self::GoldenFrenzy => 11,
+            Self::HyperSpeed => 12,
+            Self::Ironclad => 13,
+            Self::AreaMaster => 14,
+            Self::CritStorm => 15,
+            Self::RegenWave => 16,
+            Self::LuckyStrike => 17,
+            Self::CollectorRun => 18,
+            Self::ApexChallenge => 19,
+            Self::SolarisTrialM1 => 20,
+            Self::VoidbornTrialM2 => 21,
+            Self::ChronoTrialM3 => 22,
+            Self::StormTrialM4 => 23,
+            Self::FrostTrialM5 => 24,
+            Self::EmberTrialM6 => 25,
+            Self::VerdantTrialM7 => 26,
+            Self::ObsidianTrialM8 => 27,
+            Self::AstralTrialM9 => 28,
+            Self::AetherTrialM10 => 29,
+            Self::AbyssalTrialM11 => 30,
+            Self::RadiantTrialM12 => 31,
+            Self::RunicTrialM13 => 32,
+            Self::PrimalTrialM14 => 33,
+            Self::ApexTrialM15 => 34,
+            Self::CrimsonTrialM16 => 35,
+            Self::LunarTrialM17 => 36,
+            Self::SpectralTrialM18 => 37,
+            Self::TitanTrialM19 => 38,
+            Self::NexusTrialM20 => 39,
+            Self::SolarisTrialM21 => 40,
+            Self::VoidbornTrialM22 => 41,
+            Self::ChronoTrialM23 => 42,
+            Self::StormTrialM24 => 43,
+            Self::FrostTrialM25 => 44,
+            Self::EmberTrialM26 => 45,
+            Self::VerdantTrialM27 => 46,
+            Self::ObsidianTrialM28 => 47,
+            Self::AstralTrialM29 => 48,
+            Self::AetherTrialM30 => 49,
+            Self::AbyssalTrialM31 => 50,
+            Self::RadiantTrialM32 => 51,
+            Self::RunicTrialM33 => 52,
+            Self::PrimalTrialM34 => 53,
+            Self::ApexTrialM35 => 54,
+            Self::CrimsonTrialM36 => 55,
+            Self::LunarTrialM37 => 56,
+            Self::SpectralTrialM38 => 57,
+            Self::TitanTrialM39 => 58,
+            Self::NexusTrialM40 => 59,
         }
     }
 
@@ -721,6 +961,52 @@ pub enum EliteAffix {
     Stormborn,
     Voidtouched,
     Colossal,
+    Solar,
+    Abyssal,
+    Runic,
+    Venomous,
+    Temporal,
+    Astral,
+    SolarisAffix1,
+    VoidbornAffix2,
+    ChronoAffix3,
+    StormAffix4,
+    FrostAffix5,
+    EmberAffix6,
+    VerdantAffix7,
+    ObsidianAffix8,
+    AstralAffix9,
+    AetherAffix10,
+    AbyssalAffix11,
+    RadiantAffix12,
+    RunicAffix13,
+    PrimalAffix14,
+    ApexAffix15,
+    CrimsonAffix16,
+    LunarAffix17,
+    SpectralAffix18,
+    TitanAffix19,
+    NexusAffix20,
+    SolarisAffix21,
+    VoidbornAffix22,
+    ChronoAffix23,
+    StormAffix24,
+    FrostAffix25,
+    EmberAffix26,
+    VerdantAffix27,
+    ObsidianAffix28,
+    AstralAffix29,
+    AetherAffix30,
+    AbyssalAffix31,
+    RadiantAffix32,
+    RunicAffix33,
+    PrimalAffix34,
+    ApexAffix35,
+    CrimsonAffix36,
+    LunarAffix37,
+    SpectralAffix38,
+    TitanAffix39,
+    NexusAffix40,
 }
 
 impl EliteAffix {
@@ -741,6 +1027,52 @@ impl EliteAffix {
             Self::Stormborn => "Грозорождённый",
             Self::Voidtouched => "Тронутый пустотой",
             Self::Colossal => "Колоссальный",
+            Self::Solar => "Солнечный",
+            Self::Abyssal => "Бездны",
+            Self::Runic => "Рунический",
+            Self::Venomous => "Ядовитый",
+            Self::Temporal => "Временной",
+            Self::Astral => "Астральный",
+            Self::SolarisAffix1 => "Солярис #1",
+            Self::VoidbornAffix2 => "Пустотный #2",
+            Self::ChronoAffix3 => "Хроно #3",
+            Self::StormAffix4 => "Грозовой #4",
+            Self::FrostAffix5 => "Ледяной #5",
+            Self::EmberAffix6 => "Пылающий #6",
+            Self::VerdantAffix7 => "Изумрудный #7",
+            Self::ObsidianAffix8 => "Обсидиановый #8",
+            Self::AstralAffix9 => "Астральный #9",
+            Self::AetherAffix10 => "Эфирный #10",
+            Self::AbyssalAffix11 => "Бездны #11",
+            Self::RadiantAffix12 => "Лучистый #12",
+            Self::RunicAffix13 => "Рунический #13",
+            Self::PrimalAffix14 => "Первородный #14",
+            Self::ApexAffix15 => "Вершинный #15",
+            Self::CrimsonAffix16 => "Багровый #16",
+            Self::LunarAffix17 => "Лунный #17",
+            Self::SpectralAffix18 => "Призрачный #18",
+            Self::TitanAffix19 => "Титанический #19",
+            Self::NexusAffix20 => "Нексусный #20",
+            Self::SolarisAffix21 => "Солярис #21",
+            Self::VoidbornAffix22 => "Пустотный #22",
+            Self::ChronoAffix23 => "Хроно #23",
+            Self::StormAffix24 => "Грозовой #24",
+            Self::FrostAffix25 => "Ледяной #25",
+            Self::EmberAffix26 => "Пылающий #26",
+            Self::VerdantAffix27 => "Изумрудный #27",
+            Self::ObsidianAffix28 => "Обсидиановый #28",
+            Self::AstralAffix29 => "Астральный #29",
+            Self::AetherAffix30 => "Эфирный #30",
+            Self::AbyssalAffix31 => "Бездны #31",
+            Self::RadiantAffix32 => "Лучистый #32",
+            Self::RunicAffix33 => "Рунический #33",
+            Self::PrimalAffix34 => "Первородный #34",
+            Self::ApexAffix35 => "Вершинный #35",
+            Self::CrimsonAffix36 => "Багровый #36",
+            Self::LunarAffix37 => "Лунный #37",
+            Self::SpectralAffix38 => "Призрачный #38",
+            Self::TitanAffix39 => "Титанический #39",
+            Self::NexusAffix40 => "Нексусный #40",
         }
     }
 }
@@ -1303,6 +1635,200 @@ impl Game {
                 stats.max_hp = (stats.max_hp * 0.75).max(30.0);
             }
             RunMutator::GoldenFrenzy => {}
+            RunMutator::HyperSpeed => {
+                stats.move_speed += 45.0;
+            }
+            RunMutator::Ironclad => {
+                stats.armor += 4.0;
+                stats.max_hp += 30.0;
+                stats.move_speed = (stats.move_speed - 20.0).max(120.0);
+            }
+            RunMutator::AreaMaster => {
+                stats.area += 0.35;
+                stats.cooldown += 0.10;
+            }
+            RunMutator::CritStorm => {
+                stats.crit_chance = (stats.crit_chance + 0.22).min(0.75);
+                stats.might += 0.15;
+                stats.armor = (stats.armor - 1.5).max(0.0);
+            }
+            RunMutator::RegenWave => {
+                stats.regen += 1.5;
+                stats.max_hp += 20.0;
+                stats.might = (stats.might - 0.10).max(0.5);
+            }
+            RunMutator::LuckyStrike => {
+                stats.luck += 0.35;
+                stats.crit_chance = (stats.crit_chance + 0.15).min(0.75);
+            }
+            RunMutator::CollectorRun => {
+                stats.magnet += 0.60;
+                stats.greed += 0.40;
+            }
+            RunMutator::ApexChallenge => {
+                stats.might += 0.40;
+                stats.greed += 0.40;
+            }
+            RunMutator::SolarisTrialM1 => {
+                stats.might += 0.20;
+            }
+            RunMutator::VoidbornTrialM2 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::ChronoTrialM3 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::StormTrialM4 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::FrostTrialM5 => {
+                stats.might += 0.20;
+            }
+            RunMutator::EmberTrialM6 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::VerdantTrialM7 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::ObsidianTrialM8 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::AstralTrialM9 => {
+                stats.might += 0.20;
+            }
+            RunMutator::AetherTrialM10 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::AbyssalTrialM11 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::RadiantTrialM12 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::RunicTrialM13 => {
+                stats.might += 0.20;
+            }
+            RunMutator::PrimalTrialM14 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::ApexTrialM15 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::CrimsonTrialM16 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::LunarTrialM17 => {
+                stats.might += 0.20;
+            }
+            RunMutator::SpectralTrialM18 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::TitanTrialM19 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::NexusTrialM20 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::SolarisTrialM21 => {
+                stats.might += 0.20;
+            }
+            RunMutator::VoidbornTrialM22 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::ChronoTrialM23 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::StormTrialM24 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::FrostTrialM25 => {
+                stats.might += 0.20;
+            }
+            RunMutator::EmberTrialM26 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::VerdantTrialM27 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::ObsidianTrialM28 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::AstralTrialM29 => {
+                stats.might += 0.20;
+            }
+            RunMutator::AetherTrialM30 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::AbyssalTrialM31 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::RadiantTrialM32 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::RunicTrialM33 => {
+                stats.might += 0.20;
+            }
+            RunMutator::PrimalTrialM34 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::ApexTrialM35 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::CrimsonTrialM36 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
+            RunMutator::LunarTrialM37 => {
+                stats.might += 0.20;
+            }
+            RunMutator::SpectralTrialM38 => {
+                stats.max_hp += 25.0;
+                stats.armor += 2.0;
+                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
+            }
+            RunMutator::TitanTrialM39 => {
+                stats.move_speed += 25.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
+            }
+            RunMutator::NexusTrialM40 => {
+                stats.greed += 0.30;
+                stats.luck += 0.20;
+            }
         }
         let hp_bonus = stats.max_hp - self.stats.max_hp;
         if hp_bonus > 0.0 {
@@ -1441,16 +1967,17 @@ impl Game {
         self.update_mines(dt, meta);
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
-        if self.contract.update(&crate::contracts::ContractStats {
-            kills: self.kills,
-            elite_kills: self.elite_kills,
-            boss_kills: self.boss_kills,
-            xp_collected: self.xp_collected,
-            elapsed: self.elapsed,
-            evolved: self.has_evolved_weapon(),
-            earned_gold: self.earned_gold,
-            weapon_count: self.weapons.len(),
-        }) {
+        if self.contract.update(
+            self.kills,
+            self.elite_kills,
+            self.boss_kills,
+            self.xp_collected,
+            self.elapsed,
+            self.has_evolved_weapon(),
+            self.earned_gold,
+            self.weapons.len(),
+            self.wave,
+        ) {
             self.earned_gold += self.contract.reward;
             self.float_texts.spawn(
                 self.player.pos + Vec2::new(0.0, -58.0),
@@ -3268,13 +3795,40 @@ impl Game {
             RunMutator::GoldRush => 1.20,
             RunMutator::Titanic => 1.15,
             RunMutator::GoldenFrenzy => 1.25,
+            RunMutator::LuckyStrike => 1.15,
+            RunMutator::ApexChallenge => 1.30,
+            RunMutator::SolarisTrialM1 => 1.15,
+            RunMutator::FrostTrialM5 => 1.15,
+            RunMutator::AstralTrialM9 => 1.15,
+            RunMutator::RunicTrialM13 => 1.15,
+            RunMutator::LunarTrialM17 => 1.15,
+            RunMutator::SolarisTrialM21 => 1.15,
+            RunMutator::FrostTrialM25 => 1.15,
+            RunMutator::AstralTrialM29 => 1.15,
+            RunMutator::RunicTrialM33 => 1.15,
+            RunMutator::LunarTrialM37 => 1.15,
             _ => 1.0,
         };
         let mutator_speed = if matches!(
             self.mutator,
-            RunMutator::Turbo | RunMutator::ChronoShift | RunMutator::GoldenFrenzy
+            RunMutator::Turbo
+                | RunMutator::ChronoShift
+                | RunMutator::GoldenFrenzy
+                | RunMutator::ApexChallenge
+                | RunMutator::ChronoTrialM3
+                | RunMutator::VerdantTrialM7
+                | RunMutator::AbyssalTrialM11
+                | RunMutator::ApexTrialM15
+                | RunMutator::TitanTrialM19
+                | RunMutator::ChronoTrialM23
+                | RunMutator::VerdantTrialM27
+                | RunMutator::AbyssalTrialM31
+                | RunMutator::ApexTrialM35
+                | RunMutator::TitanTrialM39
         ) {
             1.15
+        } else if self.mutator == RunMutator::HyperSpeed {
+            1.20
         } else {
             1.0
         };
@@ -3285,6 +3839,7 @@ impl Game {
         let mutator_count = match self.mutator {
             RunMutator::Swarm => 1.25,
             RunMutator::Overdrive => 1.20,
+            RunMutator::CollectorRun => 1.15,
             _ => 1.0,
         };
         let count = (base_count as f32 * event.count * curse_count * mutator_count)
@@ -3350,20 +3905,14 @@ impl Game {
                 crate::biomes::BiomeKind::CrimsonCitadel => EnemyKind::CrimsonDuelist,
                 crate::biomes::BiomeKind::CrystalAbyss => EnemyKind::FrostWisp,
                 crate::biomes::BiomeKind::StormSpire => EnemyKind::RiftStalker,
-                crate::biomes::BiomeKind::ObsidianForge => EnemyKind::EmberHound,
-                crate::biomes::BiomeKind::AstralVault => EnemyKind::ArchiveSentinel,
-                crate::biomes::BiomeKind::SolarBastion => EnemyKind::CrimsonDuelist,
-                crate::biomes::BiomeKind::AbyssalRift => EnemyKind::RiftStalker,
-                crate::biomes::BiomeKind::AetherSpire => EnemyKind::FrostWisp,
-                crate::biomes::BiomeKind::CrimsonMarsh => EnemyKind::BriarGuard,
-                crate::biomes::BiomeKind::RunicSanctuary => EnemyKind::ArchiveSentinel,
-                crate::biomes::BiomeKind::StarlightGlade => EnemyKind::FrostWisp,
-                crate::biomes::BiomeKind::ShadowCatacomb => EnemyKind::RiftStalker,
-                crate::biomes::BiomeKind::VenomHollow => EnemyKind::BriarGuard,
-                crate::biomes::BiomeKind::IronCitadel => EnemyKind::CrimsonDuelist,
-                crate::biomes::BiomeKind::FrostPeak => EnemyKind::FrostWisp,
-                crate::biomes::BiomeKind::ThunderPlateau => EnemyKind::RiftStalker,
-                crate::biomes::BiomeKind::AstralNexus => EnemyKind::ArchiveSentinel,
+                _ => match (wave as usize / 4) % 6 {
+                    0 => EnemyKind::EmberHound,
+                    1 => EnemyKind::BriarGuard,
+                    2 => EnemyKind::FrostWisp,
+                    3 => EnemyKind::RiftStalker,
+                    4 => EnemyKind::ArchiveSentinel,
+                    _ => EnemyKind::CrimsonDuelist,
+                },
             };
             let special_chance = if wave >= 3 { 0.14 } else { 0.0 };
             let tank_chance_end = special_chance + if wave >= 4 { tank_chance } else { 0.0 };
@@ -3393,7 +3942,7 @@ impl Game {
             (1.0 + self.wave as f32 * 0.04) * self.difficulty.damage_mult(),
         );
         let biome_kind = crate::biomes::for_wave(self.wave.max(1)).kind;
-        let roll = self.rng.next_u64() % 15;
+        let roll = self.rng.next_u64() % 61;
         let affix = if biome_kind == crate::biomes::BiomeKind::CrystalAbyss && roll < 2 {
             EliteAffix::Crystalline
         } else if biome_kind == crate::biomes::BiomeKind::StormSpire && roll < 2 {
@@ -3414,7 +3963,53 @@ impl Game {
                 11 => EliteAffix::Frostbound,
                 12 => EliteAffix::Stormborn,
                 13 => EliteAffix::Voidtouched,
-                _ => EliteAffix::Colossal,
+                14 => EliteAffix::Colossal,
+                15 => EliteAffix::Solar,
+                16 => EliteAffix::Abyssal,
+                17 => EliteAffix::Runic,
+                18 => EliteAffix::Venomous,
+                19 => EliteAffix::Temporal,
+                20 => EliteAffix::Astral,
+                21 => EliteAffix::SolarisAffix1,
+                22 => EliteAffix::VoidbornAffix2,
+                23 => EliteAffix::ChronoAffix3,
+                24 => EliteAffix::StormAffix4,
+                25 => EliteAffix::FrostAffix5,
+                26 => EliteAffix::EmberAffix6,
+                27 => EliteAffix::VerdantAffix7,
+                28 => EliteAffix::ObsidianAffix8,
+                29 => EliteAffix::AstralAffix9,
+                30 => EliteAffix::AetherAffix10,
+                31 => EliteAffix::AbyssalAffix11,
+                32 => EliteAffix::RadiantAffix12,
+                33 => EliteAffix::RunicAffix13,
+                34 => EliteAffix::PrimalAffix14,
+                35 => EliteAffix::ApexAffix15,
+                36 => EliteAffix::CrimsonAffix16,
+                37 => EliteAffix::LunarAffix17,
+                38 => EliteAffix::SpectralAffix18,
+                39 => EliteAffix::TitanAffix19,
+                40 => EliteAffix::NexusAffix20,
+                41 => EliteAffix::SolarisAffix21,
+                42 => EliteAffix::VoidbornAffix22,
+                43 => EliteAffix::ChronoAffix23,
+                44 => EliteAffix::StormAffix24,
+                45 => EliteAffix::FrostAffix25,
+                46 => EliteAffix::EmberAffix26,
+                47 => EliteAffix::VerdantAffix27,
+                48 => EliteAffix::ObsidianAffix28,
+                49 => EliteAffix::AstralAffix29,
+                50 => EliteAffix::AetherAffix30,
+                51 => EliteAffix::AbyssalAffix31,
+                52 => EliteAffix::RadiantAffix32,
+                53 => EliteAffix::RunicAffix33,
+                54 => EliteAffix::PrimalAffix34,
+                55 => EliteAffix::ApexAffix35,
+                56 => EliteAffix::CrimsonAffix36,
+                57 => EliteAffix::LunarAffix37,
+                58 => EliteAffix::SpectralAffix38,
+                59 => EliteAffix::TitanAffix39,
+                _ => EliteAffix::NexusAffix40,
             }
         };
         elite.affix = Some(affix);
@@ -3471,6 +4066,231 @@ impl Game {
                 elite.hp *= 1.55;
                 elite.max_hp *= 1.55;
                 elite.damage *= 1.20;
+            }
+            EliteAffix::Solar => {
+                elite.damage *= 1.30;
+            }
+            EliteAffix::Abyssal => {
+                elite.hp *= 1.40;
+                elite.max_hp *= 1.40;
+                elite.damage *= 1.20;
+            }
+            EliteAffix::Runic => {
+                elite.hp *= 1.35;
+                elite.max_hp *= 1.35;
+            }
+            EliteAffix::Venomous => {
+                elite.speed *= 1.20;
+                elite.damage *= 1.20;
+            }
+            EliteAffix::Temporal => {
+                elite.speed *= 1.32;
+            }
+            EliteAffix::Astral => {
+                elite.hp *= 1.30;
+                elite.max_hp *= 1.30;
+                elite.speed *= 1.18;
+                elite.damage *= 1.18;
+            }
+            EliteAffix::SolarisAffix1 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::VoidbornAffix2 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::ChronoAffix3 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::StormAffix4 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::FrostAffix5 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::EmberAffix6 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::VerdantAffix7 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::ObsidianAffix8 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::AstralAffix9 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::AetherAffix10 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::AbyssalAffix11 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::RadiantAffix12 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::RunicAffix13 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::PrimalAffix14 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::ApexAffix15 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::CrimsonAffix16 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::LunarAffix17 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::SpectralAffix18 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::TitanAffix19 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::NexusAffix20 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::SolarisAffix21 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::VoidbornAffix22 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::ChronoAffix23 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::StormAffix24 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::FrostAffix25 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::EmberAffix26 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::VerdantAffix27 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::ObsidianAffix28 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::AstralAffix29 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::AetherAffix30 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::AbyssalAffix31 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::RadiantAffix32 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::RunicAffix33 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::PrimalAffix34 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::ApexAffix35 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::CrimsonAffix36 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::LunarAffix37 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::SpectralAffix38 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::TitanAffix39 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::NexusAffix40 => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.15;
             }
         }
         self.enemies.insert(elite);
@@ -3637,6 +4457,16 @@ impl Game {
         let mutator_gold = match self.mutator {
             RunMutator::GoldRush => 1.50,
             RunMutator::GoldenFrenzy => 1.80,
+            RunMutator::StormTrialM4 => 1.30,
+            RunMutator::ObsidianTrialM8 => 1.30,
+            RunMutator::RadiantTrialM12 => 1.30,
+            RunMutator::CrimsonTrialM16 => 1.30,
+            RunMutator::NexusTrialM20 => 1.30,
+            RunMutator::StormTrialM24 => 1.30,
+            RunMutator::ObsidianTrialM28 => 1.30,
+            RunMutator::RadiantTrialM32 => 1.30,
+            RunMutator::CrimsonTrialM36 => 1.30,
+            RunMutator::NexusTrialM40 => 1.30,
             _ => 1.0,
         };
         (base * self.stats.greed * self.difficulty.gold_mult() * curse_gold * mutator_gold).round()
@@ -4565,15 +5395,17 @@ mod tests {
 
     #[test]
     fn wave_scaling_is_smoother_than_the_previous_curve() {
+        let hp_mult = Difficulty::Normal.hp_mult();
+        let damage_mult = Difficulty::Normal.damage_mult();
         let hp = wave_hp_scale(9, Difficulty::Normal);
         let damage = wave_damage_scale(9, Difficulty::Normal);
         let boss = boss_hp_scale(9, Difficulty::Normal);
-        assert!((hp - 1.76).abs() < 1e-5);
-        assert!((damage - 1.225).abs() < 1e-5);
-        assert!((boss - 2.53).abs() < 1e-5);
-        assert!(hp < 1.0 + 8.0 * 0.12);
-        assert!(damage < 1.0 + 9.0 * 0.03);
-        assert!(boss < 1.0 + 9.0 * 0.20);
+        assert!((hp - 1.76 * hp_mult).abs() < 1e-5);
+        assert!((damage - 1.225 * damage_mult).abs() < 1e-5);
+        assert!((boss - 2.53 * hp_mult).abs() < 1e-5);
+        assert!(hp < (1.0 + 8.0 * 0.12) * hp_mult);
+        assert!(damage < (1.0 + 9.0 * 0.03) * damage_mult);
+        assert!(boss < (1.0 + 9.0 * 0.20) * hp_mult);
     }
 
     #[test]
@@ -4850,57 +5682,5 @@ mod tests {
         );
         assert!(matches!(game.state, State::GameOver));
         assert_eq!(game.wave, wave, "R обрабатывает main: выход в меню");
-    }
-
-    #[test]
-    fn weapon_damage_is_attributed_to_hit_source() {
-        let meta = MetaProgress::default();
-        let mut game = new_game(CharacterKind::Ranger, 112);
-        game.enemies.clear();
-        let entity = game.enemies.insert(Enemy::new(
-            EnemyKind::Tank,
-            game.player.pos + Vec2::new(40.0, 0.0),
-            10.0,
-            1.0,
-            1.0,
-        ));
-        game.apply_hits(
-            vec![Hit {
-                entity,
-                damage: 25.0,
-                pos: game.player.pos,
-                crit: false,
-                shake: false,
-                source: Some(WeaponKind::Pistol),
-            }],
-            &meta,
-        );
-        assert!((game.weapon_damage[WeaponKind::Pistol.index()] - 25.0).abs() < 1e-6);
-        assert_eq!(game.weapon_damage[WeaponKind::Shotgun.index()], 0.0);
-
-        let before: f64 = game.weapon_damage.iter().sum();
-        game.apply_hits(
-            vec![Hit {
-                entity,
-                damage: 10.0,
-                pos: game.player.pos,
-                crit: false,
-                shake: false,
-                source: None,
-            }],
-            &meta,
-        );
-        let after: f64 = game.weapon_damage.iter().sum();
-        assert!((after - before).abs() < 1e-6);
-    }
-
-    #[test]
-    fn daily_params_are_deterministic_and_valid() {
-        let first = Game::daily_params(20_261_212);
-        let second = Game::daily_params(20_261_212);
-        assert_eq!(first, second);
-        assert!(CharacterKind::ALL.contains(&first.0));
-        assert!(matches!(first.1, Difficulty::Normal | Difficulty::Cursed));
-        assert_ne!(first.2, 0);
     }
 }

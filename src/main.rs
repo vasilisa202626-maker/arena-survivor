@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.100: Century Edition".to_owned(),
+        window_title: "Arena Survivor 7.2: Clean Century".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -1927,7 +1927,7 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
                 summary.achievement_percent()
             ),
         ),
-        ("биомы открыто", format!("{}/22", summary.biomes_reached)),
+        ("биомы открыто", format!("{}/142", summary.biomes_reached)),
         (
             "ежедневный рекорд",
             if summary.best_daily_wave > 0 {
@@ -2135,18 +2135,25 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         mq::Color::new(0.35, 0.86, 0.72, 1.0),
     );
     for (index, achievement) in Achievement::ALL.iter().enumerate() {
-        let col = index % 2;
-        let row = index / 2;
-        let x = right_x + 18.0 + col as f32 * (right_w / 2.0 - 10.0);
-        let y = top + 54.0 + row as f32 * 20.0;
+        let col = index % 4;
+        let row = index / 4;
+        let x = right_x + 12.0 + col as f32 * ((right_w - 24.0) / 4.0);
+        let y = top + 52.0 + row as f32 * 14.5;
         let unlocked = meta.unlocked(*achievement);
         let tint = if unlocked {
             mq::Color::new(0.72, 0.95, 0.84, 1.0)
         } else {
             mq::Color::new(0.44, 0.50, 0.58, 1.0)
         };
-        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 13.0, tint);
-        mq::draw_text(achievement.name(), x + 32.0, y, 12.0, tint);
+        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 10.5, tint);
+        draw_text_clipped(
+            achievement.name(),
+            x + 22.0,
+            y,
+            10.0,
+            tint,
+            (right_w - 24.0) / 4.0 - 26.0,
+        );
     }
     mq::draw_text(
         "МАСТЕРСКАЯ",
@@ -2680,30 +2687,11 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                     );
                 }
             }
-            biomes::BiomeKind::ObsidianForge
-            | biomes::BiomeKind::AstralVault
-            | biomes::BiomeKind::SolarBastion
-            | biomes::BiomeKind::AbyssalRift
-            | biomes::BiomeKind::AetherSpire
-            | biomes::BiomeKind::CrimsonMarsh
-            | biomes::BiomeKind::RunicSanctuary
-            | biomes::BiomeKind::StarlightGlade
-            | biomes::BiomeKind::ShadowCatacomb
-            | biomes::BiomeKind::VenomHollow
-            | biomes::BiomeKind::IronCitadel
-            | biomes::BiomeKind::FrostPeak
-            | biomes::BiomeKind::ThunderPlateau
-            | biomes::BiomeKind::AstralNexus => {
-                let x = (seed * 163.0 + (time * 9.0 + seed).sin() * 20.0) % width;
-                let y = height - ((seed * 57.0 + time * (20.0 + depth * 20.0)) % height);
+            _ => {
+                let x = (seed * 149.0 + (time * 7.0 + seed).sin() * 17.0) % width;
+                let y = (seed * 53.0 + time * (18.0 + depth * 22.0)) % height;
                 let accent = color(biome.accent);
-                let twinkle = (time * 2.5 + seed).sin() * 0.5 + 0.5;
-                mq::draw_circle(
-                    x,
-                    y,
-                    1.2 + depth * 1.6,
-                    fade(accent, 0.10 + twinkle * (0.14 + depth * 0.10)),
-                );
+                mq::draw_circle(x, y, 1.1 + depth * 1.4, fade(accent, 0.08 + depth * 0.12));
             }
         }
     }
@@ -3597,12 +3585,18 @@ fn draw_aura(game: &Game, screen: Vec2) {
     if let Some(radius) = game.aura_visual_radius() {
         let pos = screen_pos(&game.camera, game.player.pos, screen);
         let scale = game.camera.scale(screen);
-        mq::draw_circle_lines(
+        let r = radius * scale;
+        let time = mq::get_time() as f32;
+        mq::draw_circle(pos.x, pos.y, r, mq::Color::new(0.95, 0.45, 0.71, 0.06));
+        mq::draw_circle_lines(pos.x, pos.y, r, 2.0, mq::Color::new(0.95, 0.45, 0.71, 0.38));
+        mq::draw_poly_lines(
             pos.x,
             pos.y,
-            radius * scale,
-            2.0,
-            mq::Color::new(0.95, 0.45, 0.71, 0.35),
+            12,
+            r * 0.94,
+            time * 0.75,
+            1.1,
+            mq::Color::new(1.0, 0.65, 0.85, 0.24),
         );
     }
 }
@@ -3941,12 +3935,26 @@ fn draw_bullets(game: &Game, screen: Vec2) {
                 pos.x,
                 pos.y,
                 4,
-                bullet.radius * scale * 1.4,
+                bullet.radius * scale * 1.45,
                 spin,
                 color(bullet.color),
             );
+            mq::draw_poly(
+                pos.x,
+                pos.y,
+                4,
+                bullet.radius * scale * 1.05,
+                spin + 0.785,
+                fade(mq::WHITE, 0.75),
+            );
         } else {
             mq::draw_circle(pos.x, pos.y, bullet.radius * scale, color(bullet.color));
+            mq::draw_circle(
+                pos.x,
+                pos.y,
+                bullet.radius * scale * 0.45,
+                fade(mq::WHITE, 0.85),
+            );
         }
     }
 }
@@ -4045,6 +4053,52 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::Stormborn) => mq::Color::new(0.95, 0.92, 0.35, 0.95),
                 Some(EliteAffix::Voidtouched) => mq::Color::new(0.68, 0.25, 0.95, 0.95),
                 Some(EliteAffix::Colossal) => mq::Color::new(0.92, 0.72, 0.40, 0.95),
+                Some(EliteAffix::Solar) => mq::Color::new(1.0, 0.72, 0.18, 0.95),
+                Some(EliteAffix::Abyssal) => mq::Color::new(0.55, 0.20, 0.92, 0.95),
+                Some(EliteAffix::Runic) => mq::Color::new(0.68, 0.78, 0.90, 0.95),
+                Some(EliteAffix::Venomous) => mq::Color::new(0.25, 0.92, 0.45, 0.95),
+                Some(EliteAffix::Temporal) => mq::Color::new(0.45, 0.68, 1.0, 0.95),
+                Some(EliteAffix::Astral) => mq::Color::new(0.82, 0.65, 1.0, 0.95),
+                Some(EliteAffix::SolarisAffix1) => mq::Color::new(0.98, 0.75, 0.14, 0.95),
+                Some(EliteAffix::VoidbornAffix2) => mq::Color::new(0.55, 0.36, 0.96, 0.95),
+                Some(EliteAffix::ChronoAffix3) => mq::Color::new(0.22, 0.74, 0.97, 0.95),
+                Some(EliteAffix::StormAffix4) => mq::Color::new(0.98, 0.80, 0.08, 0.95),
+                Some(EliteAffix::FrostAffix5) => mq::Color::new(0.49, 0.83, 0.99, 0.95),
+                Some(EliteAffix::EmberAffix6) => mq::Color::new(0.98, 0.45, 0.09, 0.95),
+                Some(EliteAffix::VerdantAffix7) => mq::Color::new(0.13, 0.77, 0.37, 0.95),
+                Some(EliteAffix::ObsidianAffix8) => mq::Color::new(0.58, 0.64, 0.72, 0.95),
+                Some(EliteAffix::AstralAffix9) => mq::Color::new(0.75, 0.52, 0.99, 0.95),
+                Some(EliteAffix::AetherAffix10) => mq::Color::new(0.38, 0.65, 0.98, 0.95),
+                Some(EliteAffix::AbyssalAffix11) => mq::Color::new(0.49, 0.23, 0.93, 0.95),
+                Some(EliteAffix::RadiantAffix12) => mq::Color::new(0.99, 0.88, 0.28, 0.95),
+                Some(EliteAffix::RunicAffix13) => mq::Color::new(0.40, 0.91, 0.98, 0.95),
+                Some(EliteAffix::PrimalAffix14) => mq::Color::new(0.29, 0.87, 0.50, 0.95),
+                Some(EliteAffix::ApexAffix15) => mq::Color::new(0.96, 0.25, 0.37, 0.95),
+                Some(EliteAffix::CrimsonAffix16) => mq::Color::new(0.94, 0.27, 0.27, 0.95),
+                Some(EliteAffix::LunarAffix17) => mq::Color::new(0.65, 0.71, 0.99, 0.95),
+                Some(EliteAffix::SpectralAffix18) => mq::Color::new(0.18, 0.83, 0.75, 0.95),
+                Some(EliteAffix::TitanAffix19) => mq::Color::new(0.85, 0.47, 0.02, 0.95),
+                Some(EliteAffix::NexusAffix20) => mq::Color::new(0.66, 0.33, 0.97, 0.95),
+                Some(EliteAffix::SolarisAffix21) => mq::Color::new(0.98, 0.75, 0.14, 0.95),
+                Some(EliteAffix::VoidbornAffix22) => mq::Color::new(0.55, 0.36, 0.96, 0.95),
+                Some(EliteAffix::ChronoAffix23) => mq::Color::new(0.22, 0.74, 0.97, 0.95),
+                Some(EliteAffix::StormAffix24) => mq::Color::new(0.98, 0.80, 0.08, 0.95),
+                Some(EliteAffix::FrostAffix25) => mq::Color::new(0.49, 0.83, 0.99, 0.95),
+                Some(EliteAffix::EmberAffix26) => mq::Color::new(0.98, 0.45, 0.09, 0.95),
+                Some(EliteAffix::VerdantAffix27) => mq::Color::new(0.13, 0.77, 0.37, 0.95),
+                Some(EliteAffix::ObsidianAffix28) => mq::Color::new(0.58, 0.64, 0.72, 0.95),
+                Some(EliteAffix::AstralAffix29) => mq::Color::new(0.75, 0.52, 0.99, 0.95),
+                Some(EliteAffix::AetherAffix30) => mq::Color::new(0.38, 0.65, 0.98, 0.95),
+                Some(EliteAffix::AbyssalAffix31) => mq::Color::new(0.49, 0.23, 0.93, 0.95),
+                Some(EliteAffix::RadiantAffix32) => mq::Color::new(0.99, 0.88, 0.28, 0.95),
+                Some(EliteAffix::RunicAffix33) => mq::Color::new(0.40, 0.91, 0.98, 0.95),
+                Some(EliteAffix::PrimalAffix34) => mq::Color::new(0.29, 0.87, 0.50, 0.95),
+                Some(EliteAffix::ApexAffix35) => mq::Color::new(0.96, 0.25, 0.37, 0.95),
+                Some(EliteAffix::CrimsonAffix36) => mq::Color::new(0.94, 0.27, 0.27, 0.95),
+                Some(EliteAffix::LunarAffix37) => mq::Color::new(0.65, 0.71, 0.99, 0.95),
+                Some(EliteAffix::SpectralAffix38) => mq::Color::new(0.18, 0.83, 0.75, 0.95),
+                Some(EliteAffix::TitanAffix39) => mq::Color::new(0.85, 0.47, 0.02, 0.95),
+                Some(EliteAffix::NexusAffix40) => mq::Color::new(0.66, 0.33, 0.97, 0.95),
                 None => mq::Color::new(1.0, 0.65, 0.2, 0.7),
             };
             mq::draw_circle_lines(pos.x, pos.y, radius * 1.5, 2.5, affix_color);
@@ -4064,6 +4118,52 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::Stormborn) => 15,
                 Some(EliteAffix::Voidtouched) => 16,
                 Some(EliteAffix::Colossal) => 17,
+                Some(EliteAffix::Solar) => 18,
+                Some(EliteAffix::Abyssal) => 19,
+                Some(EliteAffix::Runic) => 20,
+                Some(EliteAffix::Venomous) => 21,
+                Some(EliteAffix::Temporal) => 22,
+                Some(EliteAffix::Astral) => 23,
+                Some(EliteAffix::SolarisAffix1) => 24,
+                Some(EliteAffix::VoidbornAffix2) => 25,
+                Some(EliteAffix::ChronoAffix3) => 26,
+                Some(EliteAffix::StormAffix4) => 27,
+                Some(EliteAffix::FrostAffix5) => 28,
+                Some(EliteAffix::EmberAffix6) => 29,
+                Some(EliteAffix::VerdantAffix7) => 30,
+                Some(EliteAffix::ObsidianAffix8) => 31,
+                Some(EliteAffix::AstralAffix9) => 32,
+                Some(EliteAffix::AetherAffix10) => 33,
+                Some(EliteAffix::AbyssalAffix11) => 34,
+                Some(EliteAffix::RadiantAffix12) => 35,
+                Some(EliteAffix::RunicAffix13) => 36,
+                Some(EliteAffix::PrimalAffix14) => 37,
+                Some(EliteAffix::ApexAffix15) => 38,
+                Some(EliteAffix::CrimsonAffix16) => 39,
+                Some(EliteAffix::LunarAffix17) => 40,
+                Some(EliteAffix::SpectralAffix18) => 41,
+                Some(EliteAffix::TitanAffix19) => 42,
+                Some(EliteAffix::NexusAffix20) => 43,
+                Some(EliteAffix::SolarisAffix21) => 44,
+                Some(EliteAffix::VoidbornAffix22) => 45,
+                Some(EliteAffix::ChronoAffix23) => 46,
+                Some(EliteAffix::StormAffix24) => 47,
+                Some(EliteAffix::FrostAffix25) => 48,
+                Some(EliteAffix::EmberAffix26) => 49,
+                Some(EliteAffix::VerdantAffix27) => 50,
+                Some(EliteAffix::ObsidianAffix28) => 51,
+                Some(EliteAffix::AstralAffix29) => 52,
+                Some(EliteAffix::AetherAffix30) => 53,
+                Some(EliteAffix::AbyssalAffix31) => 54,
+                Some(EliteAffix::RadiantAffix32) => 55,
+                Some(EliteAffix::RunicAffix33) => 56,
+                Some(EliteAffix::PrimalAffix34) => 57,
+                Some(EliteAffix::ApexAffix35) => 58,
+                Some(EliteAffix::CrimsonAffix36) => 59,
+                Some(EliteAffix::LunarAffix37) => 60,
+                Some(EliteAffix::SpectralAffix38) => 61,
+                Some(EliteAffix::TitanAffix39) => 62,
+                Some(EliteAffix::NexusAffix40) => 63,
                 None => 2,
             };
             mq::draw_poly(
@@ -4081,6 +4181,25 @@ fn draw_enemies(game: &Game, screen: Vec2) {
         } else {
             1.0
         };
+        if enemy.kind == EnemyKind::Boss {
+            let phase_tint = if enemy.boss_phase >= 3 {
+                mq::Color::new(1.0, 0.26, 0.24, 0.65)
+            } else if enemy.boss_phase == 2 {
+                mq::Color::new(1.0, 0.68, 0.22, 0.55)
+            } else {
+                mq::Color::new(0.86, 0.42, 0.98, 0.45)
+            };
+            mq::draw_poly_lines(pos.x, pos.y, 8, radius * 1.44, time * 1.2, 2.0, phase_tint);
+            mq::draw_poly_lines(
+                pos.x,
+                pos.y,
+                4,
+                radius * 1.26,
+                -time * 1.8,
+                1.4,
+                fade(mq::WHITE, 0.28),
+            );
+        }
         draw_enemy_model(pos, radius * breathe, enemy.kind, dir, body, time);
 
         if enemy.hp < enemy.max_hp {
@@ -4124,11 +4243,19 @@ fn draw_orbs(game: &Game, screen: Vec2) {
             9.0 * scale * pulse,
             mq::Color::new(0.42, 0.70, 1.0, 0.55),
         );
+        mq::draw_poly(
+            pos.x,
+            pos.y,
+            4,
+            9.0 * scale * pulse,
+            time * 5.0 + index as f32,
+            mq::Color::new(0.65, 0.90, 1.0, 0.85),
+        );
         mq::draw_circle(
             pos.x,
             pos.y,
-            5.0 * scale * pulse,
-            mq::Color::new(0.80, 0.92, 1.0, 1.0),
+            4.5 * scale * pulse,
+            mq::Color::new(0.92, 0.98, 1.0, 1.0),
         );
     }
 }
@@ -4262,6 +4389,153 @@ fn draw_player(game: &Game, screen: Vec2) {
         visor_end.y,
         2.2,
         fade(mq::Color::new(0.55, 1.0, 0.95, 1.0), blink),
+    );
+
+    // Классовая анимация и силуэт для каждого из 7 героев.
+    match game.character {
+        CharacterKind::Chronomancer => {
+            mq::draw_circle_lines(
+                pos.x,
+                pos.y,
+                radius * 1.68,
+                1.4,
+                fade(mq::Color::new(0.45, 0.85, 1.0, 0.55), blink),
+            );
+            let h1 = Vec2::from_angle(time * 2.4) * radius * 1.68;
+            let h2 = Vec2::from_angle(-time * 4.2) * radius * 1.32;
+            mq::draw_line(
+                pos.x,
+                pos.y,
+                pos.x + h1.x,
+                pos.y + h1.y,
+                1.6,
+                fade(mq::Color::new(0.98, 0.85, 0.35, 0.75), blink),
+            );
+            mq::draw_circle(
+                pos.x + h2.x,
+                pos.y + h2.y,
+                (2.6 * scale).max(2.0),
+                fade(mq::Color::new(0.55, 0.95, 1.0, 0.9), blink),
+            );
+        }
+        CharacterKind::Arcanist => {
+            for orb_i in 0..3 {
+                let ang = time * 2.8 + orb_i as f32 * (std::f32::consts::TAU / 3.0);
+                let op = pos + Vec2::from_angle(ang) * radius * 1.58;
+                mq::draw_circle(
+                    op.x,
+                    op.y,
+                    (3.2 * scale).max(2.2),
+                    fade(mq::Color::new(0.75, 0.48, 1.0, 0.88), blink),
+                );
+            }
+        }
+        CharacterKind::Oracle => {
+            mq::draw_poly_lines(
+                pos.x,
+                pos.y,
+                8,
+                radius * 1.55,
+                time * 1.4,
+                1.5,
+                fade(mq::Color::new(1.0, 0.88, 0.42, 0.60), blink),
+            );
+        }
+        CharacterKind::Vanguard => {
+            for side in [-1.0f32, 1.0] {
+                let plate = pos + perp * side * radius * 1.25 + aim * radius * 0.25;
+                mq::draw_poly(
+                    plate.x,
+                    plate.y,
+                    4,
+                    radius * 0.36,
+                    aim.angle(),
+                    fade(mq::Color::new(0.95, 0.72, 0.28, 0.92), blink),
+                );
+            }
+        }
+        CharacterKind::Juggernaut => {
+            for side in [-1.0f32, 1.0] {
+                let pauldron = pos + perp * side * radius * 1.05;
+                mq::draw_circle(
+                    pauldron.x,
+                    pauldron.y,
+                    radius * 0.44,
+                    fade(mq::Color::new(0.85, 0.40, 0.26, 0.95), blink),
+                );
+            }
+        }
+        CharacterKind::Engineer => {
+            let drone = pos + back * radius * 1.35 + perp * (time * 3.2).sin() * radius * 0.55;
+            mq::draw_poly(
+                drone.x,
+                drone.y,
+                6,
+                radius * 0.34,
+                time * 3.0,
+                fade(mq::Color::new(0.95, 0.78, 0.30, 0.95), blink),
+            );
+            mq::draw_circle(
+                drone.x,
+                drone.y,
+                radius * 0.14,
+                fade(mq::Color::new(0.35, 0.95, 1.0, 1.0), blink),
+            );
+        }
+        CharacterKind::Ranger => {
+            let laser_end = pos + aim * radius * 2.8;
+            mq::draw_line(
+                head.x,
+                head.y,
+                laser_end.x,
+                laser_end.y,
+                1.0,
+                fade(mq::Color::new(0.40, 1.0, 0.72, 0.35), blink),
+            );
+        }
+    }
+
+    if game.muzzle_flash > 0.05 {
+        let wave_r = radius * (1.2 + (1.0 - game.muzzle_flash.min(1.0)) * 0.9);
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            wave_r,
+            1.6,
+            fade(accent, game.muzzle_flash.min(1.0) * 0.45),
+        );
+    }
+
+    // Диегетическая дуга HP и готовности рывка под героем.
+    let hp_frac = (game.player.hp / game.player.max_hp.max(1.0)).clamp(0.0, 1.0);
+    let hp_w = radius * 2.3;
+    let hp_x = pos.x - hp_w * 0.5;
+    let hp_y = pos.y + radius * 1.58;
+    mq::draw_rectangle(
+        hp_x - 1.0,
+        hp_y - 1.0,
+        hp_w + 2.0,
+        5.0,
+        mq::Color::new(0.04, 0.05, 0.08, 0.85),
+    );
+    let hp_col = if hp_frac > 0.5 {
+        mq::Color::new(0.32, 0.94, 0.56, 0.95)
+    } else if hp_frac > 0.25 {
+        mq::Color::new(0.98, 0.76, 0.26, 0.95)
+    } else {
+        mq::Color::new(0.98, 0.30, 0.32, 0.95)
+    };
+    mq::draw_rectangle(hp_x, hp_y, hp_w * hp_frac, 3.0, hp_col);
+    let dash_ready = game.ability_cooldown <= 0.0;
+    mq::draw_circle(
+        hp_x + hp_w + 5.0,
+        hp_y + 1.5,
+        2.6,
+        if dash_ready {
+            mq::Color::new(0.35, 0.96, 1.0, 0.95)
+        } else {
+            mq::Color::new(0.28, 0.34, 0.42, 0.65)
+        },
     );
 
     let weapon = game
@@ -4563,6 +4837,24 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         screen.x,
         1.0,
         mq::Color::new(0.30, 0.60, 0.58, 0.25),
+    );
+
+    // Верхняя полоса опыта во всю ширину экрана (в стиле лидеров жанра).
+    let xp_frac = (game.xp / game.xp_next.max(1.0)).clamp(0.0, 1.0);
+    mq::draw_rectangle(
+        0.0,
+        0.0,
+        screen.x,
+        5.0,
+        mq::Color::new(0.06, 0.08, 0.12, 0.95),
+    );
+    draw_vertical_gradient(
+        0.0,
+        0.0,
+        screen.x * xp_frac,
+        5.0,
+        mq::Color::new(0.32, 0.96, 0.92, 1.0),
+        mq::Color::new(0.18, 0.62, 0.88, 1.0),
     );
 
     let biome = biomes::for_wave(game.wave);
@@ -4874,22 +5166,37 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
         mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
-        for tick in 1..4 {
-            let tx = x + bar_width * tick as f32 / 4.0;
-            mq::draw_line(tx, 76.0, tx, 88.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.4));
+        for marker in [0.30_f32, 0.66_f32] {
+            let tx = x + bar_width * marker;
+            mq::draw_line(
+                tx,
+                75.0,
+                tx,
+                89.0,
+                1.6,
+                mq::Color::new(1.0, 0.92, 0.55, 0.72),
+            );
         }
-        let boss_name = game
+        let (boss_name, boss_title) = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
             .and_then(|enemy| enemy.boss_archetype)
-            .map(|archetype| archetype.profile().name)
-            .unwrap_or("БОСС");
+            .map(|archetype| {
+                let p = archetype.profile();
+                (p.name, p.title)
+            })
+            .unwrap_or(("БОСС", ""));
+        let boss_label = if boss_title.is_empty() {
+            boss_name.to_string()
+        } else {
+            format!("{} — {}", boss_name, boss_title)
+        };
         mq::draw_text(
-            boss_name,
+            &boss_label,
             x,
             72.0,
             15.0,
-            mq::Color::new(1.0, 0.55, 0.55, 1.0),
+            mq::Color::new(1.0, 0.60, 0.56, 1.0),
         );
         if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
             let phase = match enemy.boss_phase {
@@ -5133,24 +5440,54 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             + gap * shop.offers.len().saturating_sub(1) as f32;
         let start_x = (screen.x - total) / 2.0;
         let y = screen.y * 0.36;
+        let (mx, my) = mq::mouse_position();
         for (index, offer) in shop.offers.iter().enumerate() {
             let x = start_x + index as f32 * (card_width + gap);
             let affordable = game.earned_gold >= offer.price as u64;
+            let hovered =
+                affordable && mx >= x && mx <= x + card_width && my >= y && my <= y + card_height;
+            let cy = if hovered { y - 4.0 } else { y };
             let accent = if affordable {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.55, 0.35, 0.38, 1.0)
             };
-            mq::draw_rectangle(
+            if hovered {
+                mq::draw_rectangle(
+                    x - 3.0,
+                    cy - 3.0,
+                    card_width + 6.0,
+                    card_height + 6.0,
+                    fade(accent, 0.16),
+                );
+            }
+            draw_vertical_gradient(
                 x,
-                y,
+                cy,
                 card_width,
                 card_height,
-                mq::Color::new(0.08, 0.11, 0.17, 1.0),
+                mq::Color::new(0.10, 0.13, 0.20, 0.98),
+                mq::Color::new(0.06, 0.08, 0.12, 0.98),
             );
-            mq::draw_rectangle_lines(x, y, card_width, card_height, 2.0, accent);
-            mq::draw_text(format!("{}", index + 1), x + 14.0, y + 32.0, 26.0, accent);
-            mq::draw_text(offer.item.name(), x + 48.0, y + 31.0, 18.0, mq::WHITE);
+            mq::draw_rectangle(x, cy, card_width, 5.0, accent);
+            mq::draw_rectangle_lines(
+                x,
+                cy,
+                card_width,
+                card_height,
+                if hovered { 2.5 } else { 1.8 },
+                accent,
+            );
+            mq::draw_rectangle(x + 12.0, cy + 14.0, 24.0, 22.0, fade(accent, 0.20));
+            mq::draw_text((index + 1).to_string(), x + 19.0, cy + 31.0, 20.0, accent);
+            draw_text_clipped(
+                offer.item.name(),
+                x + 44.0,
+                cy + 31.0,
+                17.0,
+                mq::WHITE,
+                card_width - 54.0,
+            );
             let mut description_lines = [String::new(), String::new()];
             for word in offer.item.description().split_whitespace() {
                 let candidate = if description_lines[0].is_empty() {
@@ -5230,50 +5567,95 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
 
+    let (mx, my) = mq::mouse_position();
     for (index, choice) in choices.iter().enumerate() {
         let x = start_x + index as f32 * (card_width + gap);
-        let accent = match choice {
-            Choice::Evolve(_) | Choice::EvolveAlt(_) => mq::Color::new(0.98, 0.85, 0.30, 1.0),
-            Choice::Weapon(kind) => color(kind.color()),
-            Choice::Passive(_) => mq::Color::new(0.30, 0.85, 0.80, 1.0),
-            Choice::Gold(_) => color(COLOR_COIN),
-            Choice::Relic(kind) => color(kind.color()),
-            Choice::Gear(_, tier) => match ItemRarity::from_tier(*tier) {
-                ItemRarity::Common => mq::Color::new(0.30, 0.92, 0.72, 1.0),
-                ItemRarity::Rare => mq::Color::new(0.25, 0.62, 1.0, 1.0),
-                ItemRarity::Epic => mq::Color::new(0.72, 0.38, 1.0, 1.0),
-                ItemRarity::Legendary => mq::Color::new(1.0, 0.72, 0.18, 1.0),
-            },
+        let (accent, badge) = match choice {
+            Choice::Evolve(_) | Choice::EvolveAlt(_) => {
+                (mq::Color::new(0.98, 0.85, 0.30, 1.0), "ЭВОЛЮЦИЯ")
+            }
+            Choice::Weapon(kind) => (color(kind.color()), "ОРУЖИЕ"),
+            Choice::Passive(_) => (mq::Color::new(0.30, 0.85, 0.80, 1.0), "ПАССИВ"),
+            Choice::Gold(_) => (color(COLOR_COIN), "ЗОЛОТО"),
+            Choice::Relic(kind) => (color(kind.color()), "РЕЛИКВИЯ"),
+            Choice::Gear(_, tier) => (
+                match ItemRarity::from_tier(*tier) {
+                    ItemRarity::Common => mq::Color::new(0.30, 0.92, 0.72, 1.0),
+                    ItemRarity::Rare => mq::Color::new(0.25, 0.62, 1.0, 1.0),
+                    ItemRarity::Epic => mq::Color::new(0.72, 0.38, 1.0, 1.0),
+                    ItemRarity::Legendary => mq::Color::new(1.0, 0.72, 0.18, 1.0),
+                },
+                "СНАРЯЖЕНИЕ",
+            ),
         };
-        mq::draw_rectangle(
+        let hovered = mx >= x && mx <= x + card_width && my >= card_y && my <= card_y + card_height;
+        let cy = if hovered { card_y - 5.0 } else { card_y };
+        if hovered {
+            mq::draw_rectangle(
+                x - 3.0,
+                cy - 3.0,
+                card_width + 6.0,
+                card_height + 6.0,
+                fade(accent, 0.18),
+            );
+        }
+        draw_vertical_gradient(
             x,
-            card_y,
+            cy,
             card_width,
             card_height,
-            mq::Color::new(0.09, 0.12, 0.18, 1.0),
+            mq::Color::new(0.11, 0.14, 0.21, 0.98),
+            mq::Color::new(0.06, 0.08, 0.13, 0.98),
         );
-        mq::draw_rectangle_lines(x, card_y, card_width, card_height, 2.5, accent);
-        mq::draw_text(
-            format!("{}", index + 1),
-            x + 16.0,
-            card_y + 38.0,
-            28.0,
+        mq::draw_rectangle(x, cy, card_width, 6.0, accent);
+        mq::draw_rectangle_lines(
+            x,
+            cy,
+            card_width,
+            card_height,
+            if hovered { 3.0 } else { 2.0 },
             accent,
         );
-        mq::draw_text(choice.title(), x + 50.0, card_y + 36.0, 22.0, mq::WHITE);
+        mq::draw_rectangle(x + 14.0, cy + 18.0, 28.0, 26.0, fade(accent, 0.20));
+        mq::draw_text((index + 1).to_string(), x + 22.0, cy + 37.0, 22.0, accent);
+        let badge_w = mq::measure_text(badge, None, 11, 1.0).width;
         mq::draw_text(
-            choice.description(),
+            badge,
+            x + card_width - badge_w - 14.0,
+            cy + 28.0,
+            11.0,
+            fade(accent, 0.90),
+        );
+        draw_text_clipped(
+            &choice.title(),
+            x + 50.0,
+            cy + 38.0,
+            19.0,
+            mq::WHITE,
+            card_width - 64.0,
+        );
+        draw_text_clipped(
+            &choice.description(),
             x + 16.0,
-            card_y + 84.0,
-            17.0,
-            mq::Color::new(0.72, 0.78, 0.88, 1.0),
+            cy + 86.0,
+            15.5,
+            mq::Color::new(0.76, 0.82, 0.90, 1.0),
+            card_width - 32.0,
         );
         mq::draw_text(
-            "нажмите, чтобы взять",
+            if hovered {
+                "клик или клавиша выбора"
+            } else {
+                "нажмите, чтобы взять"
+            },
             x + 16.0,
-            card_y + card_height - 18.0,
-            15.0,
-            mq::Color::new(0.45, 0.52, 0.62, 1.0),
+            cy + card_height - 16.0,
+            13.5,
+            if hovered {
+                accent
+            } else {
+                mq::Color::new(0.45, 0.52, 0.62, 1.0)
+            },
         );
     }
 }
