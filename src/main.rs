@@ -405,11 +405,15 @@ async fn main() {
         last = now;
         let screen_size = mq::vec2(mq::screen_width(), mq::screen_height());
         if visual_quality.render_scale() < 0.999 {
-            let width = (screen_size.x * visual_quality.render_scale()).round().max(1.0) as u32;
-            let height = (screen_size.y * visual_quality.render_scale()).round().max(1.0) as u32;
-            let recreate = run_target
-                .as_ref()
-                .is_none_or(|(current_w, current_h, _)| *current_w != width || *current_h != height);
+            let width = (screen_size.x * visual_quality.render_scale())
+                .round()
+                .max(1.0) as u32;
+            let height = (screen_size.y * visual_quality.render_scale())
+                .round()
+                .max(1.0) as u32;
+            let recreate = run_target.as_ref().is_none_or(|(current_w, current_h, _)| {
+                *current_w != width || *current_h != height
+            });
             if recreate {
                 let target = mq::render_target(width, height);
                 target.texture.set_filter(mq::FilterMode::Linear);
@@ -3560,7 +3564,8 @@ fn draw_run(
     target: Option<&mq::RenderTarget>,
 ) {
     if let Some(target) = target {
-        let mut camera = mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, screen.x, screen.y));
+        let mut camera =
+            mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, screen.x, screen.y));
         camera.render_target = Some(target.clone());
         mq::set_camera(&camera);
         draw_run_scene(game, screen, muted, quality);
