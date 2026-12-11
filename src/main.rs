@@ -1232,9 +1232,13 @@ async fn main() {
                     difficulty,
                 } => draw_title(&meta, *selected, *difficulty, saved_mutator, screen_size),
                 Screen::MetaShop { message, .. } => draw_meta_shop(&meta, message, screen_size),
-                Screen::Loadout { selected, slot, page, gear_cursor, .. } => {
-                    draw_loadout(&meta, *selected, *slot, *page, *gear_cursor, screen_size)
-                }
+                Screen::Loadout {
+                    selected,
+                    slot,
+                    page,
+                    gear_cursor,
+                    ..
+                } => draw_loadout(&meta, *selected, *slot, *page, *gear_cursor, screen_size),
                 Screen::Profile { .. } => draw_profile(
                     &meta,
                     profile_tab,
@@ -1604,8 +1608,18 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [UiRect; 2] {
     let height = 52.0 * scale;
     let y = screen.y * 0.39;
     [
-        UiRect { x, y, w: width, h: height },
-        UiRect { x, y: y + height + 12.0 * scale, w: width, h: height },
+        UiRect {
+            x,
+            y,
+            w: width,
+            h: height,
+        },
+        UiRect {
+            x,
+            y: y + height + 12.0 * scale,
+            w: width,
+            h: height,
+        },
     ]
 }
 
@@ -2768,11 +2782,17 @@ fn draw_title(
             mq::Color::new(0.20, 0.24, 0.30, 1.0)
         };
         mq::draw_rectangle(
-            x, y, card_width, card_height,
+            x,
+            y,
+            card_width,
+            card_height,
             mq::Color::new(0.08, 0.10, 0.15, 1.0),
         );
         mq::draw_rectangle_lines(
-            x, y, card_width, card_height,
+            x,
+            y,
+            card_width,
+            card_height,
             if active { 3.0 * scale } else { 1.5 * scale },
             border,
         );
@@ -2799,7 +2819,13 @@ fn draw_title(
             26.0 * scale,
             mq::get_time() as f32 + index as f32,
         );
-        mq::draw_text(format!("{}", index + 1), x + 12.0 * scale, y + 26.0 * scale, 20.0 * scale, border);
+        mq::draw_text(
+            format!("{}", index + 1),
+            x + 12.0 * scale,
+            y + 26.0 * scale,
+            20.0 * scale,
+            border,
+        );
         mq::draw_text(
             character.name(),
             x + 42.0 * scale,
@@ -2828,7 +2854,9 @@ fn draw_title(
         mq::draw_text(
             format!(
                 "HP {:.0} | броня {:.0} | мощь {:.0}%",
-                stats.max_hp, stats.armor, stats.might * 100.0
+                stats.max_hp,
+                stats.armor,
+                stats.might * 100.0
             ),
             x + 12.0 * scale,
             y + 93.0 * scale,
@@ -2880,7 +2908,10 @@ fn draw_title(
     text_center(
         &format!(
             "сложность: {} (Q / E) - {} | режим (V): {} ({})",
-            difficulty.name(), difficulty.description(), mutator.name(), mutator.description()
+            difficulty.name(),
+            difficulty.description(),
+            mutator.name(),
+            mutator.description()
         ),
         diff_y,
         16.0 * scale,
@@ -2889,11 +2920,17 @@ fn draw_title(
     );
     let day = current_utc_day_key();
     let (daily_hero, daily_diff, _) = Game::daily_params(day);
-    let daily_status = if meta.last_daily_day == day { "награда получена" } else { "+150 зол. за победу" };
+    let daily_status = if meta.last_daily_day == day {
+        "награда получена"
+    } else {
+        "+150 зол. за победу"
+    };
     text_center(
         &format!(
             "D — ежедневный забег: {}, {}, {}",
-            daily_hero.name(), daily_diff.name(), daily_status
+            daily_hero.name(),
+            daily_diff.name(),
+            daily_status
         ),
         diff_y + 28.0 * scale,
         16.0 * scale,
@@ -2901,7 +2938,12 @@ fn draw_title(
         screen,
     );
     text_center(
-        &format!("золото: {} | достижения: {}/{}", meta.gold, meta.unlocked_count(), Achievement::ALL.len()),
+        &format!(
+            "золото: {} | достижения: {}/{}",
+            meta.gold,
+            meta.unlocked_count(),
+            Achievement::ALL.len()
+        ),
         diff_y + 52.0 * scale,
         16.0 * scale,
         color(COLOR_COIN),
@@ -2927,7 +2969,14 @@ fn draw_title(
         screen,
     );
     let actions = title_action_rects(screen);
-    let labels = ["ИГРАТЬ", "ЕЖЕДНЕВНО", "ПРОФИЛЬ", "МАСТЕРСКАЯ", "ЭКИПИРОВКА", "НАЗАД"];
+    let labels = [
+        "ИГРАТЬ",
+        "ЕЖЕДНЕВНО",
+        "ПРОФИЛЬ",
+        "МАСТЕРСКАЯ",
+        "ЭКИПИРОВКА",
+        "НАЗАД",
+    ];
     let tints = [
         mq::Color::new(0.35, 0.92, 0.82, 1.0),
         mq::Color::new(0.98, 0.62, 0.35, 1.0),
@@ -2958,7 +3007,13 @@ fn draw_loadout(
 ) {
     let scale = ui_scale(screen);
     draw_menu_background(screen, mq::get_time() as f32);
-    text_center("АРСЕНАЛ ГЕРОЕВ", screen.y * 0.075, 40.0 * scale, mq::WHITE, screen);
+    text_center(
+        "АРСЕНАЛ ГЕРОЕВ",
+        screen.y * 0.075,
+        40.0 * scale,
+        mq::WHITE,
+        screen,
+    );
     text_center(
         "Предбоевой комплект сохраняется отдельно для каждого героя",
         screen.y * 0.075 + 30.0 * scale,
@@ -2973,20 +3028,42 @@ fn draw_loadout(
         let unlocked = character.is_unlocked(meta);
         let accent = color(character.starting_weapon().color());
         mq::draw_rectangle(
-            rect.x, rect.y, rect.w, rect.h,
-            if active { mq::Color::new(0.10, 0.22, 0.24, 0.98) } else { mq::Color::new(0.05, 0.08, 0.13, 0.96) },
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if active {
+                mq::Color::new(0.10, 0.22, 0.24, 0.98)
+            } else {
+                mq::Color::new(0.05, 0.08, 0.13, 0.96)
+            },
         );
         mq::draw_rectangle_lines(
-            rect.x, rect.y, rect.w, rect.h,
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
             if active { 2.5 * scale } else { 1.0 * scale },
-            if unlocked { if active { accent } else { mq::Color::new(0.22,0.31,0.40,1.0) } } else { mq::Color::new(0.32,0.34,0.38,1.0) },
+            if unlocked {
+                if active {
+                    accent
+                } else {
+                    mq::Color::new(0.22, 0.31, 0.40, 1.0)
+                }
+            } else {
+                mq::Color::new(0.32, 0.34, 0.38, 1.0)
+            },
         );
         draw_text_clipped(
             character.name(),
             rect.x + 8.0 * scale,
             rect.y + rect.h * 0.62,
             15.0 * scale,
-            if unlocked { mq::WHITE } else { mq::Color::new(0.46,0.48,0.54,1.0) },
+            if unlocked {
+                mq::WHITE
+            } else {
+                mq::Color::new(0.46, 0.48, 0.54, 1.0)
+            },
             rect.w - 16.0 * scale,
         );
     }
@@ -2996,7 +3073,13 @@ fn draw_loadout(
     let panel_y = screen.y * 0.225;
     let panel_w = screen.x * 0.25;
     let panel_h = screen.y * 0.59;
-    panel(panel_x, panel_y, panel_w, panel_h, color(character.starting_weapon().color()));
+    panel(
+        panel_x,
+        panel_y,
+        panel_w,
+        panel_h,
+        color(character.starting_weapon().color()),
+    );
     draw_hero_icon(
         character,
         Vec2::new(panel_x + panel_w * 0.5, panel_y + 58.0 * scale),
@@ -3015,7 +3098,7 @@ fn draw_loadout(
         panel_x + 18.0 * scale,
         panel_y + 148.0 * scale,
         14.0 * scale,
-        mq::Color::new(0.58,0.72,0.84,1.0),
+        mq::Color::new(0.58, 0.72, 0.84, 1.0),
     );
     let slots = meta.loadout(character);
     let slot_rects = loadout_slot_rects(screen);
@@ -3023,13 +3106,27 @@ fn draw_loadout(
         let rect = slot_rects[index];
         let active = index == slot;
         mq::draw_rectangle(
-            rect.x, rect.y, rect.w, rect.h,
-            if active { mq::Color::new(0.10,0.22,0.24,0.98) } else { mq::Color::new(0.045,0.07,0.11,0.98) },
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if active {
+                mq::Color::new(0.10, 0.22, 0.24, 0.98)
+            } else {
+                mq::Color::new(0.045, 0.07, 0.11, 0.98)
+            },
         );
         mq::draw_rectangle_lines(
-            rect.x, rect.y, rect.w, rect.h,
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
             if active { 2.5 * scale } else { 1.0 * scale },
-            if active { mq::Color::new(0.35,0.92,0.82,1.0) } else { mq::Color::new(0.28,0.36,0.46,1.0) },
+            if active {
+                mq::Color::new(0.35, 0.92, 0.82, 1.0)
+            } else {
+                mq::Color::new(0.28, 0.36, 0.46, 1.0)
+            },
         );
         let label = slots[index].map(GearKind::name).unwrap_or("пусто");
         draw_text_clipped(
@@ -3056,10 +3153,20 @@ fn draw_loadout(
         ("Скорость", equipped.move_speed, preview.move_speed),
         ("Мощь", equipped.might * 100.0, preview.might * 100.0),
         ("Площадь", equipped.area * 100.0, preview.area * 100.0),
-        ("Крит. шанс", equipped.crit_chance * 100.0, preview.crit_chance * 100.0),
+        (
+            "Крит. шанс",
+            equipped.crit_chance * 100.0,
+            preview.crit_chance * 100.0,
+        ),
     ];
     let stats_y = panel_y + panel_h - 138.0 * scale;
-    mq::draw_text("СТАТЫ / СРАВНЕНИЕ", panel_x + 18.0 * scale, stats_y, 14.0 * scale, mq::Color::new(0.58,0.72,0.84,1.0));
+    mq::draw_text(
+        "СТАТЫ / СРАВНЕНИЕ",
+        panel_x + 18.0 * scale,
+        stats_y,
+        14.0 * scale,
+        mq::Color::new(0.58, 0.72, 0.84, 1.0),
+    );
     for (row, (label, current, next)) in stat_rows.iter().enumerate() {
         let delta = next - current;
         let sign = if delta > 0.01 { "+" } else { "" };
@@ -3073,17 +3180,27 @@ fn draw_loadout(
             panel_x + 18.0 * scale,
             stats_y + (22.0 + row as f32 * 17.0) * scale,
             12.0 * scale,
-            if delta > 0.01 { mq::Color::new(0.42,0.94,0.72,1.0) } else if delta < -0.01 { mq::Color::new(1.0,0.62,0.48,1.0) } else { mq::Color::new(0.74,0.80,0.88,1.0) },
+            if delta > 0.01 {
+                mq::Color::new(0.42, 0.94, 0.72, 1.0)
+            } else if delta < -0.01 {
+                mq::Color::new(1.0, 0.62, 0.48, 1.0)
+            } else {
+                mq::Color::new(0.74, 0.80, 0.88, 1.0)
+            },
         );
     }
 
     let grid = loadout_gear_rects(screen);
     mq::draw_text(
-        &format!("КАТАЛОГ СНАРЯЖЕНИЯ  |  СТРАНИЦА {}/2  |  ЯЧЕЙКА {}", page + 1, slot + 1),
+        &format!(
+            "КАТАЛОГ СНАРЯЖЕНИЯ  |  СТРАНИЦА {}/2  |  ЯЧЕЙКА {}",
+            page + 1,
+            slot + 1
+        ),
         screen.x * 0.31,
         screen.y * 0.205,
         16.0 * scale,
-        mq::Color::new(0.70,0.82,0.92,1.0),
+        mq::Color::new(0.70, 0.82, 0.92, 1.0),
     );
     for index in 0..20 {
         let gear_index = page * 20 + index;
@@ -3092,15 +3209,37 @@ fn draw_loadout(
         let active = index == gear_cursor;
         let is_equipped = slots.iter().any(|entry| *entry == Some(item));
         mq::draw_rectangle(
-            rect.x, rect.y, rect.w, rect.h,
-            if is_equipped { mq::Color::new(0.08,0.17,0.16,0.98) } else if active { mq::Color::new(0.10,0.19,0.25,0.98) } else { mq::Color::new(0.045,0.07,0.11,0.96) },
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if is_equipped {
+                mq::Color::new(0.08, 0.17, 0.16, 0.98)
+            } else if active {
+                mq::Color::new(0.10, 0.19, 0.25, 0.98)
+            } else {
+                mq::Color::new(0.045, 0.07, 0.11, 0.96)
+            },
         );
         mq::draw_rectangle_lines(
-            rect.x, rect.y, rect.w, rect.h,
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
             if active { 2.2 * scale } else { 1.0 * scale },
-            if is_equipped { mq::Color::new(0.34,0.86,0.68,1.0) } else if active { mq::Color::new(0.38,0.78,1.0,1.0) } else { mq::Color::new(0.22,0.31,0.42,1.0) },
+            if is_equipped {
+                mq::Color::new(0.34, 0.86, 0.68, 1.0)
+            } else if active {
+                mq::Color::new(0.38, 0.78, 1.0, 1.0)
+            } else {
+                mq::Color::new(0.22, 0.31, 0.42, 1.0)
+            },
         );
-        let name = if is_equipped { format!("НАДЕТО · {}", item.name()) } else { item.name().to_owned() };
+        let name = if is_equipped {
+            format!("НАДЕТО · {}", item.name())
+        } else {
+            item.name().to_owned()
+        };
         draw_text_clipped(
             &name,
             rect.x + 10.0 * scale,
@@ -3114,7 +3253,7 @@ fn draw_loadout(
             rect.x + 10.0 * scale,
             rect.y + 48.0 * scale,
             11.0 * scale,
-            mq::Color::new(0.58,0.68,0.80,1.0),
+            mq::Color::new(0.58, 0.68, 0.80, 1.0),
             rect.w - 20.0 * scale,
         );
     }
@@ -5220,11 +5359,8 @@ fn draw_player(game: &Game, screen: Vec2) {
         .first()
         .map(|weapon| weapon.kind)
         .unwrap_or(WeaponKind::Pistol);
-    let weapon_pose = arena::visual::weapon_motion(
-        weapon,
-        time,
-        game.shooting || game.muzzle_flash > 0.05,
-    );
+    let weapon_pose =
+        arena::visual::weapon_motion(weapon, time, game.shooting || game.muzzle_flash > 0.05);
     let kick = game.muzzle_flash.min(1.0) * radius * 0.28 + weapon_pose.recoil * radius * 0.35;
     let hand = pos + aim * radius * 0.25 + perp * radius * 0.66 - aim * kick;
     let muzzle = hand + aim * radius * 1.05;
@@ -5364,8 +5500,14 @@ fn draw_player(game: &Game, screen: Vec2) {
             let angle = time * 2.0 + ray as f32 * std::f32::consts::TAU / vfx.rays as f32;
             let direction = Vec2::from_angle(angle);
             let start = Vec2::new(muzzle.x, muzzle.y) + direction * radius * 0.2;
-            let end = Vec2::new(muzzle.x, muzzle.y) + direction * radius * (0.7 + vfx.intensity * 0.4);
-            glow_line(start, end, fade(accent, game.muzzle_flash * 0.32), 1.0 * scale);
+            let end =
+                Vec2::new(muzzle.x, muzzle.y) + direction * radius * (0.7 + vfx.intensity * 0.4);
+            glow_line(
+                start,
+                end,
+                fade(accent, game.muzzle_flash * 0.32),
+                1.0 * scale,
+            );
         }
         mq::draw_circle(
             muzzle.x,
