@@ -45,3 +45,33 @@ jobs:
 
       - name: Build release
         run: cargo build --release
+
+  validate-windows-scripts:
+    name: Validate Windows capture and profiling scripts
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/capture-screens.ps1",
+            "scripts/profile-performance.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file),
+              [ref]$tokens,
+              [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$file : $_" }
+              throw "PowerShell parse failed for $file"
+            }
+            Write-Host "PowerShell syntax OK: $file"
+          }
