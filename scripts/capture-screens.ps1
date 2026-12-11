@@ -9,8 +9,8 @@
 # виснет, ожидая закрытия pipe, потому что GUI-процесс живёт до Stop-Process.
 param(
     [string[]]$Demos = @(
-        "menu", "profile", "title", "run", "curse", "crystal", "storm", "weapons", "levelup", "bossfight",
-        "hazard", "pause", "victory", "endless", "gameover", "meta"
+        "menu", "profile", "title", "loadout", "run", "curse", "crystal", "storm", "weapons", "levelup", "bossfight",
+        "hazard", "pause", "victory", "endless", "gameover", "meta", "perf"
     ),
     [switch]$NoBuild,
     [ValidateSet("native", "4k", "1440p")]
@@ -42,6 +42,17 @@ if (Test-Path $release) {
 if (-not (Test-Path $exe)) { throw "arena.exe not found: build it first" }
 
 Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Windows.Forms
+if ($Resolution -ne "native") {
+    $expected = if ($Resolution -eq "4k") { @{ Width = 3840; Height = 2160 } } else { @{ Width = 2560; Height = 1440 } }
+    $display = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    if ($display.Width -ne $expected.Width -or $display.Height -ne $expected.Height) {
+        throw "Set Windows primary display to $($expected.Width)x$($expected.Height) before capturing. Current: $($display.Width)x$($display.Height)."
+    }
+    $env:ARENA_FULLSCREEN = "1"
+} else {
+    Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
+}
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
@@ -88,14 +99,11 @@ function Capture-Demo {
     # Другие окна (браузер, чат) могут перекрывать игру: поднимаем окно поверх всех
     # и отдаём ему фокус, иначе CopyFromScreen снимет чужой интерфейс.
     [CaptureWin32]::ShowWindow($process.MainWindowHandle, 9) | Out-Null
-    [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 60, 60, 0, 0, 0x0003) | Out-Null
+    if ($Resolution -eq "native") {
+        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 60, 60, 0, 0, 0x0003) | Out-Null
+    }
     [CaptureWin32]::BringWindowToTop($process.MainWindowHandle) | Out-Null
     [CaptureWin32]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
-    if ($Resolution -eq "4k") {
-        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 0, 0, 3840, 2160, 0x0004) | Out-Null
-    } elseif ($Resolution -eq "1440p") {
-        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 0, 0, 2560, 1440, 0x0004) | Out-Null
-    }
     Start-Sleep -Milliseconds 700
 
     $rect = New-Object CaptureWin32+RECT
@@ -109,11 +117,21 @@ function Capture-Demo {
         Stop-Process -Id $process.Id -Force
         return $false
     }
+    if ($Resolution -ne "native") {
+        $expectedWidth = if ($Resolution -eq "4k") { 3840 } else { 2560 }
+        $expectedHeight = if ($Resolution -eq "4k") { 2160 } else { 1440 }
+        if ($width -ne $expectedWidth -or $height -ne $expectedHeight) {
+            Write-Warning "actual client image for '$Demo' is $($width)x$($height), expected $($expectedWidth)x$($expectedHeight); capture rejected"
+            Stop-Process -Id $process.Id -Force
+            return $false
+        }
+    }
 
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.CopyFromScreen($origin.X, $origin.Y, 0, 0, (New-Object System.Drawing.Size $width, $height))
-    $file = Join-Path $root ("shot-{0}.png" -f $Demo)
+    $suffix = if ($Resolution -eq "native") { "" } else { "-$Resolution" }
+    $file = Join-Path $root ("shot-{0}{1}.png" -f $Demo, $suffix)
     $bitmap.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
     $graphics.Dispose()
     $bitmap.Dispose()
@@ -129,8 +147,10 @@ foreach ($demo in $Demos) {
     Start-Sleep -Milliseconds 400
 }
 
-$runShot = Join-Path $root "shot-run.png"
+$suffix = if ($Resolution -eq "native") { "" } else { "-$Resolution" }
+$runShot = Join-Path $root ("shot-run{0}.png" -f $suffix)
 if (Test-Path $runShot) { Copy-Item $runShot (Join-Path $root "screenshot.png") -Force }
+Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
 
 Remove-Item $tempOut, $tempErr -Force -ErrorAction SilentlyContinue
 Write-Host ""
