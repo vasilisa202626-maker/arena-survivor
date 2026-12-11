@@ -4167,12 +4167,8 @@ mod tests {
         )
         .unwrap();
 
-        let game = Game::new_with_difficulty(
-            CharacterKind::Ranger,
-            &meta,
-            Difficulty::Normal,
-            0x1234,
-        );
+        let game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 0x1234);
         assert_eq!(
             game.gear,
             vec![
@@ -4188,12 +4184,8 @@ mod tests {
     #[test]
     fn empty_legacy_loadout_does_not_change_base_stats() {
         let meta = MetaProgress::from_text("save_version=2\ngold=100\n");
-        let game = Game::new_with_difficulty(
-            CharacterKind::Ranger,
-            &meta,
-            Difficulty::Normal,
-            0x1234,
-        );
+        let game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 0x1234);
         let mut expected = Stats::default();
         meta.apply(&mut expected);
         CharacterKind::Ranger.apply(&mut expected);
