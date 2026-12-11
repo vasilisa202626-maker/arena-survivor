@@ -542,7 +542,11 @@ async fn main() {
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
-    let mut profiler_on = false;
+    let perf_mode = parse_demo().as_deref() == Some("perf");
+    let mut visual_quality = parse_quality();
+    let mut render_target_cache = RenderTargetCache::default();
+    let mut perf_recorder = perf_mode.then(PerfRecorder::new);
+    let mut profiler_on = perf_mode;
     let mut profile_tab: usize = 0;
     let mut tutorial = TutorialState::new(meta.tutorial_seen);
     let mut codex_tab = CodexTab::ALL[0];
@@ -604,6 +608,18 @@ async fn main() {
                 simulate(&mut game, &meta, "run");
                 run = Some(game);
                 run_banked = true;
+            }
+            "perf" => {
+                let mut game = Game::new_with_difficulty(
+                    CharacterKind::Ranger,
+                    &meta,
+                    Difficulty::Normal,
+                    0xF2_4B_4E_4E_43_48,
+                );
+                prepare_perf_scenario(&mut game);
+                run = Some(game);
+                run_banked = true;
+                frozen_demo = true;
             }
             "meta" => {
                 meta.gold = 480;
@@ -689,6 +705,10 @@ async fn main() {
         }
         if mq::is_key_pressed(mq::KeyCode::F3) {
             profiler_on = !profiler_on;
+        }
+        if mq::is_key_pressed(mq::KeyCode::F4) {
+            visual_quality = visual_quality.next();
+            toasts.push((format!("Качество графики: {}", visual_quality.label()), 1.8));
         }
         if mq::is_key_pressed(mq::KeyCode::N) {
             music_on = !music_on;
@@ -1366,7 +1386,13 @@ async fn main() {
         let draw_start = mq::get_time();
 
         if let Some(game) = run.as_ref() {
-            draw_run(game, screen_size, muted);
+            draw_run(
+                game,
+                screen_size,
+                muted,
+                visual_quality,
+                &mut render_target_cache,
+            );
             if matches!(game.state, State::Playing) && !tutorial.is_done() {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
@@ -1425,7 +1451,32 @@ async fn main() {
                 profiler_update_ms,
                 profiler_draw_ms,
                 run.as_ref(),
+                visual_quality,
             );
+        }
+        if let Some(recorder) = perf_recorder.as_mut() {
+            if recorder.record(
+                mq::get_time(),
+                frame_dt,
+                update_elapsed,
+                draw_elapsed,
+                run.as_ref(),
+                screen_size,
+            ) {
+                match recorder.finish(visual_quality) {
+                    Ok((csv_path, report_path)) => {
+                        eprintln!(
+                            "performance capture saved: {} and {}",
+                            csv_path.display(),
+                            report_path.display()
+                        );
+                    }
+                    Err(error) => {
+                        eprintln!("performance capture failed: {error}");
+                    }
+                }
+                break;
+            }
         }
 
         mq::next_frame().await;
