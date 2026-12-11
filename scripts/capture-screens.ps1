@@ -51,11 +51,11 @@ public static class ArenaDpiInfo {
 "@
 [ArenaDpiInfo]::SetProcessDPIAware() | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
+$dpiValue = [ArenaDpiInfo]::GetDpiForSystem()
+$dpiScale = [math]::Round(($dpiValue / 96.0) * 100.0)
 if ($Resolution -ne "native") {
     $expected = if ($Resolution -eq "4k") { @{ Width = 3840; Height = 2160 } } else { @{ Width = 2560; Height = 1440 } }
     $display = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $dpiValue = [ArenaDpiInfo]::GetDpiForSystem()
-    $dpiScale = [math]::Round(($dpiValue / 96.0) * 100.0)
     if ($display.Width -ne $expected.Width -or $display.Height -ne $expected.Height) {
         throw "Set Windows primary display to $($expected.Width)x$($expected.Height) before capturing. Current: $($display.Width)x$($display.Height)."
     }
