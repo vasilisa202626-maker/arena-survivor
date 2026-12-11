@@ -816,6 +816,65 @@ pub fn apply_gear_set(gear: &[GearKind], stats: &mut Stats) -> Option<&'static s
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GearSetPreview {
+    pub name: &'static str,
+    pub effects: String,
+}
+
+/// Returns the exact two-piece bonus for the currently equipped pair.
+/// This is a read-only preview: it never changes the run or any save file.
+pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
+    let mut preview = Stats::default();
+    let name = apply_gear_set(gear, &mut preview)?;
+    let base = Stats::default();
+    let mut effects = Vec::new();
+    let percent = |value: f32| format!("{:+.0}%", value * 100.0);
+    if (preview.might - base.might).abs() > f32::EPSILON {
+        effects.push(format!("{} мощи", percent(preview.might - base.might)));
+    }
+    if (preview.crit_chance - base.crit_chance).abs() > f32::EPSILON {
+        effects.push(format!(
+            "{} крит. шанса",
+            percent(preview.crit_chance - base.crit_chance)
+        ));
+    }
+    if (preview.armor - base.armor).abs() > f32::EPSILON {
+        effects.push(format!("{:+.1} брони", preview.armor - base.armor));
+    }
+    if (preview.max_hp - base.max_hp).abs() > f32::EPSILON {
+        effects.push(format!("{:+.0} макс. HP", preview.max_hp - base.max_hp));
+    }
+    if (preview.move_speed - base.move_speed).abs() > f32::EPSILON {
+        effects.push(format!("{:+.0} скорости", preview.move_speed - base.move_speed));
+    }
+    if (preview.cooldown - base.cooldown).abs() > f32::EPSILON {
+        effects.push(format!(
+            "{} перезарядки",
+            percent(base.cooldown - preview.cooldown)
+        ));
+    }
+    if (preview.greed - base.greed).abs() > f32::EPSILON {
+        effects.push(format!("{} золота", percent(preview.greed - base.greed)));
+    }
+    if (preview.area - base.area).abs() > f32::EPSILON {
+        effects.push(format!("{} площади", percent(preview.area - base.area)));
+    }
+    if (preview.regen - base.regen).abs() > f32::EPSILON {
+        effects.push(format!("{:+.1} HP/с", preview.regen - base.regen));
+    }
+    if (preview.magnet - base.magnet).abs() > f32::EPSILON {
+        effects.push(format!("{} магнита", percent(preview.magnet - base.magnet)));
+    }
+    if (preview.luck - base.luck).abs() > f32::EPSILON {
+        effects.push(format!("{} удачи", percent(preview.luck - base.luck)));
+    }
+    Some(GearSetPreview {
+        name,
+        effects: effects.join(" · "),
+    })
+}
+
 pub fn apply_gear_affinities(
     gear: &[GearKind],
     weapons: &[WeaponKind],
@@ -971,6 +1030,20 @@ mod tests {
         GearKind::WarDrum.apply(&mut legendary);
         GearKind::WarDrum.apply_quality(ItemRarity::Legendary, &mut legendary);
         assert!(legendary.might > common.might);
+    }
+
+    #[test]
+    fn gear_set_preview_reports_the_exact_active_bonus_without_mutating_input() {
+        assert!(gear_set_preview(&[GearKind::WarDrum]).is_none());
+        assert!(gear_set_preview(&[]).is_none());
+        let preview =
+            gear_set_preview(&[GearKind::WarDrum, GearKind::PrismLens]).unwrap();
+        assert_eq!(preview.name, "АРСЕНАЛЬНЫЙ КОМПЛЕКТ");
+        assert!(preview.effects.contains("+8% мощи"));
+        assert!(preview.effects.contains("+6% крит. шанса"));
+        let reverse =
+            gear_set_preview(&[GearKind::PrismLens, GearKind::WarDrum]).unwrap();
+        assert_eq!(reverse, preview);
     }
 
     #[test]

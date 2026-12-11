@@ -3204,6 +3204,36 @@ fn draw_loadout(
             mq::WHITE,
         );
     }
+    let equipped: Vec<GearKind> = loadout.slots.iter().flatten().copied().collect();
+    if let Some(preview) = arena::gear::gear_set_preview(&equipped) {
+        mq::draw_text(
+            &format!("КОМПЛЕКТ АКТИВЕН: {}", preview.name),
+            screen.x * 0.07,
+            screen.y * 0.235,
+            15.0 * scale,
+            mq::Color::new(0.42, 0.96, 0.76, 1.0),
+        );
+        mq::draw_text(
+            &preview.effects,
+            screen.x * 0.07,
+            screen.y * 0.255,
+            12.0 * scale,
+            mq::Color::new(0.72, 0.84, 0.82, 1.0),
+        );
+    } else {
+        let hint = if equipped.len() == 1 {
+            "КОМПЛЕКТ: надень второй предмет, чтобы открыть парный бонус"
+        } else {
+            "КОМПЛЕКТ: выбери два предмета — совместимые пары дают особый бонус"
+        };
+        mq::draw_text(
+            hint,
+            screen.x * 0.07,
+            screen.y * 0.245,
+            13.0 * scale,
+            mq::Color::new(0.72, 0.78, 0.88, 1.0),
+        );
+    }
     let available: Vec<GearKind> = GearKind::ALL
         .iter()
         .copied()
