@@ -846,7 +846,10 @@ pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
         effects.push(format!("{:+.0} макс. HP", preview.max_hp - base.max_hp));
     }
     if (preview.move_speed - base.move_speed).abs() > f32::EPSILON {
-        effects.push(format!("{:+.0} скорости", preview.move_speed - base.move_speed));
+        effects.push(format!(
+            "{:+.0} скорости",
+            preview.move_speed - base.move_speed
+        ));
     }
     if (preview.cooldown - base.cooldown).abs() > f32::EPSILON {
         effects.push(format!(
@@ -1036,13 +1039,11 @@ mod tests {
     fn gear_set_preview_reports_the_exact_active_bonus_without_mutating_input() {
         assert!(gear_set_preview(&[GearKind::WarDrum]).is_none());
         assert!(gear_set_preview(&[]).is_none());
-        let preview =
-            gear_set_preview(&[GearKind::WarDrum, GearKind::PrismLens]).unwrap();
+        let preview = gear_set_preview(&[GearKind::WarDrum, GearKind::PrismLens]).unwrap();
         assert_eq!(preview.name, "АРСЕНАЛЬНЫЙ КОМПЛЕКТ");
         assert!(preview.effects.contains("+8% мощи"));
         assert!(preview.effects.contains("+6% крит. шанса"));
-        let reverse =
-            gear_set_preview(&[GearKind::PrismLens, GearKind::WarDrum]).unwrap();
+        let reverse = gear_set_preview(&[GearKind::PrismLens, GearKind::WarDrum]).unwrap();
         assert_eq!(reverse, preview);
     }
 
