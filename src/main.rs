@@ -102,6 +102,259 @@ struct SoundCooldowns {
     coin: f32,
 }
 
+#[derive(Default)]
+struct RenderTargetCache {
+    target: Option<mq::RenderTarget>,
+    width: u32,
+    height: u32,
+}
+
+impl RenderTargetCache {
+    fn ensure(&mut self, width: u32, height: u32) -> &mq::RenderTarget {
+        let width = width.max(1);
+        let height = height.max(1);
+        let recreate = self.target.is_none() || self.width != width || self.height != height;
+        if recreate {
+            let target = mq::render_target(width, height);
+            target.texture.set_filter(mq::FilterMode::Linear);
+            self.target = Some(target);
+            self.width = width;
+            self.height = height;
+        }
+        self.target.as_ref().expect("render target was created")
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PerfSample {
+    elapsed: f64,
+    frame_ms: f64,
+    update_ms: f32,
+    draw_ms: f32,
+    enemies: usize,
+    projectiles: usize,
+    particles: usize,
+    hazards: usize,
+    boss: bool,
+}
+
+struct PerfRecorder {
+    started_at: f64,
+    warmup_seconds: f64,
+    duration_seconds: f64,
+    expected_size: Option<(u32, u32)>,
+    output_path: std::path::PathBuf,
+    samples: Vec<PerfSample>,
+    last_size: (u32, u32),
+}
+
+impl PerfRecorder {
+    fn new() -> Self {
+        let duration_seconds = command_line_value("--perf-seconds")
+            .and_then(|value| value.parse::<f64>().ok())
+            .unwrap_or(30.0)
+            .clamp(5.0, 180.0);
+        let expected_size = command_line_value("--width")
+            .and_then(|width| width.parse::<u32>().ok())
+            .zip(command_line_value("--height").and_then(|height| height.parse::<u32>().ok()));
+        let quality = parse_quality();
+        let fallback = format!(
+            "performance-{}x{}-{}.csv",
+            expected_size.map_or(0, |size| size.0),
+            expected_size.map_or(0, |size| size.1),
+            quality_slug(quality),
+        );
+        Self {
+            started_at: mq::get_time(),
+            warmup_seconds: 3.0,
+            duration_seconds,
+            expected_size,
+            output_path: command_line_value("--perf-output")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from(fallback)),
+            samples: Vec::new(),
+            last_size: (0, 0),
+        }
+    }
+
+    fn record(
+        &mut self,
+        now: f64,
+        frame_dt: f64,
+        update_ms: f32,
+        draw_ms: f32,
+        game: Option<&Game>,
+        screen: mq::Vec2,
+    ) -> bool {
+        let elapsed = now - self.started_at;
+        self.last_size = (screen.x.round() as u32, screen.y.round() as u32);
+        if elapsed < self.warmup_seconds {
+            return false;
+        }
+        if elapsed >= self.warmup_seconds + self.duration_seconds {
+            return true;
+        }
+        if frame_dt > 0.0 && frame_dt.is_finite() {
+            self.samples.push(PerfSample {
+                elapsed: elapsed - self.warmup_seconds,
+                frame_ms: frame_dt * 1000.0,
+                update_ms,
+                draw_ms,
+                enemies: game.map_or(0, |game| game.enemies.len()),
+                projectiles: game.map_or(0, |game| {
+                    game.bullets.len() + game.enemy_bullets.len()
+                }),
+                particles: game.map_or(0, |game| game.particles.len()),
+                hazards: game.map_or(0, |game| game.hazards.len()),
+                boss: game.is_some_and(|game| game.boss.is_some()),
+            });
+        }
+        false
+    }
+
+    fn finish(&self, quality: Quality) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
+        use std::io::{Error, ErrorKind};
+        if self.samples.is_empty() {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "performance capture produced no frame samples",
+            ));
+        }
+        if let Some(expected) = self.expected_size {
+            if expected != self.last_size {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    format!(
+                        "requested {}x{} but actual framebuffer is {}x{}",
+                        expected.0, expected.1, self.last_size.0, self.last_size.1
+                    ),
+                ));
+            }
+        }
+
+        let frame_ms: Vec<f64> = self.samples.iter().map(|sample| sample.frame_ms).collect();
+        let update_ms: Vec<f64> = self
+            .samples
+            .iter()
+            .map(|sample| sample.update_ms as f64)
+            .collect();
+        let draw_ms: Vec<f64> = self
+            .samples
+            .iter()
+            .map(|sample| sample.draw_ms as f64)
+            .collect();
+        let mean_frame_ms = frame_ms.iter().sum::<f64>() / frame_ms.len() as f64;
+        let p50 = percentile(&frame_ms, 0.50);
+        let p95 = percentile(&frame_ms, 0.95);
+        let p99 = percentile(&frame_ms, 0.99);
+        let average_fps = 1000.0 / mean_frame_ms.max(0.001);
+        let one_percent_low = 1000.0 / p99.max(0.001);
+        let max_enemies = self.samples.iter().map(|sample| sample.enemies).max().unwrap_or(0);
+        let max_projectiles = self
+            .samples
+            .iter()
+            .map(|sample| sample.projectiles)
+            .max()
+            .unwrap_or(0);
+        let max_particles = self
+            .samples
+            .iter()
+            .map(|sample| sample.particles)
+            .max()
+            .unwrap_or(0);
+        let max_hazards = self.samples.iter().map(|sample| sample.hazards).max().unwrap_or(0);
+        let boss_seen = self.samples.iter().any(|sample| sample.boss);
+        let (render_width, render_height) =
+            visual::render_dimensions(self.last_size.0, self.last_size.1, quality);
+
+        let mut csv = String::from(
+            "elapsed_seconds,frame_ms,update_ms,draw_ms,fps,enemies,projectiles,particles,hazards,boss\n",
+        );
+        for sample in &self.samples {
+            csv.push_str(&format!(
+                "{:.4},{:.4},{:.4},{:.4},{:.2},{},{},{},{},{}\n",
+                sample.elapsed,
+                sample.frame_ms,
+                sample.update_ms,
+                sample.draw_ms,
+                1000.0 / sample.frame_ms.max(0.001),
+                sample.enemies,
+                sample.projectiles,
+                sample.particles,
+                sample.hazards,
+                sample.boss,
+            ));
+        }
+
+        let csv_path = self.output_path.clone();
+        let report_path = csv_path.with_extension("md");
+        let report = format!(
+            concat!(
+                "# Runtime performance capture\n\n",
+                "- Resolution: {}x{} (actual framebuffer)\n",
+                "- Quality: {}\n",
+                "- Internal render target: {}x{}\n",
+                "- Warm-up: {:.1}s; measured interval: {:.1}s\n",
+                "- Samples: {}\n",
+                "- Average FPS: {:.2}\n",
+                "- 1% low FPS (1000 / p99 frame time): {:.2}\n",
+                "- Frame time p50/p95/p99: {:.3} / {:.3} / {:.3} ms\n",
+                "- Update p95: {:.3} ms; draw p95: {:.3} ms\n",
+                "- Max entities in sample: {} enemies, {} projectiles, {} particles, {} hazards\n",
+                "- Boss present during capture: {}\n",
+                "- Capture uses the real running game; no synthetic FPS values are inserted.\n"
+            ),
+            self.last_size.0,
+            self.last_size.1,
+            quality.label(),
+            render_width,
+            render_height,
+            self.warmup_seconds,
+            self.duration_seconds,
+            self.samples.len(),
+            average_fps,
+            one_percent_low,
+            p50,
+            p95,
+            p99,
+            percentile(&update_ms, 0.95),
+            percentile(&draw_ms, 0.95),
+            max_enemies,
+            max_projectiles,
+            max_particles,
+            max_hazards,
+            boss_seen,
+        );
+        if let Some(parent) = csv_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        std::fs::write(&csv_path, csv)?;
+        std::fs::write(&report_path, report)?;
+        Ok((csv_path, report_path))
+    }
+}
+
+fn percentile(values: &[f64], fraction: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let index = ((sorted.len() - 1) as f64 * fraction.clamp(0.0, 1.0)).round() as usize;
+    sorted[index]
+}
+
+fn quality_slug(quality: Quality) -> &'static str {
+    match quality {
+        Quality::Low => "low",
+        Quality::Medium => "medium",
+        Quality::High => "high",
+        Quality::Ultra => "ultra",
+    }
+}
+
 impl SoundBank {
     async fn load() -> SoundBank {
         SoundBank {
