@@ -1791,6 +1791,78 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
     })
 }
 
+fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
+    let index = kind.index();
+    let hue = index as f32;
+    let tint = mq::Color::new(
+        0.42 + (hue * 0.73).sin().abs() * 0.52,
+        0.38 + (hue * 1.17).sin().abs() * 0.55,
+        0.58 + (hue * 1.61).sin().abs() * 0.40,
+        1.0,
+    );
+    let pulse = (time * 2.4 + hue).sin() * 0.5 + 0.5;
+    glow(center, size * 1.8, fade(tint, 0.10 + pulse * 0.08), 2);
+    match index % 6 {
+        0 => {
+            mq::draw_poly(center.x, center.y, 5, size, time * 0.15, tint);
+            mq::draw_circle_lines(center.x, center.y, size * 0.62, 1.6, mq::WHITE);
+        }
+        1 => {
+            mq::draw_poly(center.x, center.y, 6, size, time * 0.08, tint);
+            mq::draw_poly_lines(center.x, center.y, 6, size * 1.22, time * 0.08, 1.5, fade(mq::WHITE, 0.9));
+        }
+        2 => {
+            mq::draw_rectangle(
+                center.x - size * 0.72,
+                center.y - size * 0.34,
+                size * 1.44,
+                size * 0.68,
+                tint,
+            );
+            mq::draw_line(
+                center.x - size * 0.5,
+                center.y + size * 0.48,
+                center.x + size * 0.5,
+                center.y + size * 0.48,
+                2.0,
+                mq::WHITE,
+            );
+        }
+        3 => {
+            mq::draw_circle_lines(center.x, center.y, size, 2.0, tint);
+            mq::draw_circle_lines(center.x, center.y, size * 0.56, 1.5, mq::WHITE);
+            mq::draw_circle(center.x, center.y, size * 0.15, tint);
+        }
+        4 => {
+            draw_triangle(
+                center + Vec2::new(0.0, -size),
+                center + Vec2::new(size * 0.82, size * 0.72),
+                center + Vec2::new(-size * 0.82, size * 0.72),
+                tint,
+            );
+            glow_line(
+                center + Vec2::new(0.0, -size * 0.55),
+                center + Vec2::new(0.0, size * 0.5),
+                mq::WHITE,
+                1.2,
+            );
+        }
+        _ => {
+            mq::draw_poly(center.x, center.y, 4, size * 0.88, time * 0.1, tint);
+            for spoke in 0..4 {
+                let angle = time * 0.12 + spoke as f32 * std::f32::consts::FRAC_PI_2;
+                let direction = Vec2::from_angle(angle);
+                glow_line(
+                    center + direction * size * 0.35,
+                    center + direction * size * 1.18,
+                    fade(mq::WHITE, 0.8),
+                    1.4,
+                );
+            }
+        }
+    }
+}
+
 fn loadout_hero_rects(screen: mq::Vec2) -> [UiRect; 7] {
     let scale = ui_scale(screen);
     let left = screen.x * 0.04;
@@ -3325,12 +3397,21 @@ fn draw_loadout(
         panel_h,
         color(character.starting_weapon().color()),
     );
-    draw_hero_icon(
-        character,
-        Vec2::new(panel_x + panel_w * 0.5, panel_y + 58.0 * scale),
-        50.0 * scale,
-        mq::get_time() as f32,
-    );
+    let slots = meta.loadout(character);
+    let preview_time = mq::get_time() as f32;
+    let hero_center = Vec2::new(panel_x + panel_w * 0.5, panel_y + 58.0 * scale);
+    draw_hero_icon(character, hero_center, 50.0 * scale, preview_time);
+    for (index, item) in slots.iter().enumerate() {
+        if let Some(item) = item {
+            let offset = if index == 0 { -44.0 } else { 44.0 };
+            draw_gear_preview(
+                *item,
+                hero_center + Vec2::new(offset * scale, -7.0 * scale),
+                13.0 * scale,
+                preview_time + index as f32 * 0.7,
+            );
+        }
+    }
     text_center(
         character.name(),
         panel_y + 112.0 * scale,
@@ -3345,7 +3426,6 @@ fn draw_loadout(
         14.0 * scale,
         mq::Color::new(0.58, 0.72, 0.84, 1.0),
     );
-    let slots = meta.loadout(character);
     let slot_rects = loadout_slot_rects(screen);
     for index in 0..2 {
         let rect = slot_rects[index];
