@@ -35,6 +35,26 @@ impl Quality {
         }
     }
 
+    /// Maximum amount of ambient biome weather rendered per frame.
+    /// This is a draw-only budget and never alters simulation particles or RNG.
+    pub fn weather_budget(self) -> usize {
+        match self {
+            Self::Low => 18,
+            Self::Medium => 36,
+            Self::High => 54,
+            Self::Ultra => 72,
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Low => Self::Medium,
+            Self::Medium => Self::High,
+            Self::High => Self::Ultra,
+            Self::Ultra => Self::Low,
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Self::Low => "Низкое",
@@ -195,6 +215,24 @@ impl Viewport {
     pub fn safe_margin(self) -> f32 {
         48.0_f32.max(32.0 / self.scale)
     }
+
+    /// Safe margin converted from logical design units to physical screen pixels.
+    pub fn safe_margin_pixels(self) -> f32 {
+        self.safe_margin() * self.scale
+    }
+}
+
+/// Internal render target dimensions for the selected quality preset.
+/// UI is rendered separately at the native display resolution.
+pub fn render_dimensions(width: u32, height: u32, quality: Quality) -> (u32, u32) {
+    let viewport = Viewport::fit(width as f32, height as f32);
+    let quality_scale = quality.render_scale().clamp(0.1, 1.0);
+    let physical_width = viewport.width * viewport.scale * quality_scale;
+    let physical_height = viewport.height * viewport.scale * quality_scale;
+    (
+        (physical_width.round() as u32).max(1),
+        (physical_height.round() as u32).max(1),
+    )
 }
 
 #[cfg(test)]
@@ -393,6 +431,43 @@ mod tests {
     #[test]
     fn high_quality_scale_preserves_headroom() {
         assert!(Quality::High.render_scale() < Quality::Ultra.render_scale());
+    }
+
+    #[test]
+    fn viewport_safe_area_is_scaled_to_physical_pixels() {
+        let hd = Viewport::fit(1920.0, 1080.0);
+        let qhd = Viewport::fit(2560.0, 1440.0);
+        let uhd = Viewport::fit(3840.0, 2160.0);
+        assert_eq!(hd.safe_margin_pixels(), 48.0);
+        assert_eq!(qhd.safe_margin_pixels(), 64.0);
+        assert_eq!(uhd.safe_margin_pixels(), 96.0);
+    }
+
+    #[test]
+    fn quality_render_dimensions_preserve_display_aspect_ratio() {
+        for (width, height) in [(1920, 1080), (2560, 1440), (3840, 2160)] {
+            let ultra = render_dimensions(width, height, Quality::Ultra);
+            assert_eq!(ultra, (width, height));
+            let low = render_dimensions(width, height, Quality::Low);
+            let medium = render_dimensions(width, height, Quality::Medium);
+            let high = render_dimensions(width, height, Quality::High);
+            assert!(low.0 < medium.0 && medium.0 < high.0 && high.0 < ultra.0);
+            let source_ratio = width as f32 / height as f32;
+            for (w, h) in [low, medium, high, ultra] {
+                let ratio = w as f32 / h as f32;
+                assert!((ratio - source_ratio).abs() < 0.002);
+            }
+        }
+    }
+
+    #[test]
+    fn quality_weather_budget_is_monotonic_and_bounded() {
+        let budgets: Vec<usize> = Quality::ALL
+            .into_iter()
+            .map(Quality::weather_budget)
+            .collect();
+        assert_eq!(budgets, vec![18, 36, 54, 72]);
+        assert!(budgets.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
     #[test]

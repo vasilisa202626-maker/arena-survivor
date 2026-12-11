@@ -4,23 +4,26 @@
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
 use arena::biomes;
+use arena::bosses::BossArchetype;
 use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::codex::{self, CodexTab};
 use arena::game::{
-    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, RunMutator,
-    State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
+    Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
+    RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
 use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
+use arena::particles::Burst;
 use arena::profile::{ProfileSummary, TROPHY_NAMES};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 use arena::tutorial::TutorialState;
+use arena::visual::{self, Quality};
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
@@ -28,14 +31,43 @@ use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
 
 const STEP: f32 = 1.0 / 60.0;
 
+fn command_line_value(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let index = args.iter().position(|arg| arg == name)?;
+    args.get(index + 1).cloned()
+}
+
+fn command_line_flag(name: &str) -> bool {
+    std::env::args().any(|arg| arg == name)
+}
+
+fn parse_quality() -> Quality {
+    match command_line_value("--quality").as_deref() {
+        Some("low") => Quality::Low,
+        Some("medium") => Quality::Medium,
+        Some("ultra") => Quality::Ultra,
+        Some("high") => Quality::High,
+        None => Quality::Ultra,
+        Some(_) => Quality::High,
+    }
+}
+
 fn window_conf() -> mq::Conf {
+    let width = command_line_value("--width")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1920)
+        .clamp(1280, 7680);
+    let height = command_line_value("--height")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1080)
+        .clamp(720, 4320);
     mq::Conf {
-        window_title: "Arena Survivor 8.0.0-alpha.1: V8 Foundation".to_owned(),
-        // Помещается на десктоп 1536x960 при масштабе Windows 125%.
-        window_width: 1920,
-        window_height: 1080,
+        window_title: "Arena Survivor 8.0.0".to_owned(),
+        window_width: width,
+        window_height: height,
         high_dpi: true,
         window_resizable: true,
+        fullscreen: command_line_flag("--fullscreen"),
         ..Default::default()
     }
 }
@@ -69,6 +101,270 @@ struct SoundCooldowns {
     kill: f32,
     pickup: f32,
     coin: f32,
+}
+
+#[derive(Default)]
+struct RenderTargetCache {
+    target: Option<mq::RenderTarget>,
+    width: u32,
+    height: u32,
+}
+
+impl RenderTargetCache {
+    fn ensure(&mut self, width: u32, height: u32) -> &mq::RenderTarget {
+        let width = width.max(1);
+        let height = height.max(1);
+        let recreate = self.target.is_none() || self.width != width || self.height != height;
+        if recreate {
+            let target = mq::render_target(width, height);
+            target.texture.set_filter(mq::FilterMode::Linear);
+            self.target = Some(target);
+            self.width = width;
+            self.height = height;
+        }
+        self.target.as_ref().expect("render target was created")
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PerfSample {
+    elapsed: f64,
+    frame_ms: f64,
+    update_ms: f32,
+    draw_ms: f32,
+    enemies: usize,
+    projectiles: usize,
+    particles: usize,
+    hazards: usize,
+    boss: bool,
+}
+
+struct PerfRecorder {
+    started_at: f64,
+    warmup_seconds: f64,
+    duration_seconds: f64,
+    expected_size: Option<(u32, u32)>,
+    output_path: std::path::PathBuf,
+    samples: Vec<PerfSample>,
+    last_size: (u32, u32),
+}
+
+impl PerfRecorder {
+    fn new() -> Self {
+        let duration_seconds = command_line_value("--perf-seconds")
+            .and_then(|value| value.parse::<f64>().ok())
+            .unwrap_or(30.0)
+            .clamp(5.0, 180.0);
+        let expected_size = command_line_value("--width")
+            .and_then(|width| width.parse::<u32>().ok())
+            .zip(command_line_value("--height").and_then(|height| height.parse::<u32>().ok()));
+        let quality = parse_quality();
+        let fallback = format!(
+            "performance-{}x{}-{}.csv",
+            expected_size.map_or(0, |size| size.0),
+            expected_size.map_or(0, |size| size.1),
+            quality_slug(quality),
+        );
+        Self {
+            started_at: mq::get_time(),
+            warmup_seconds: 3.0,
+            duration_seconds,
+            expected_size,
+            output_path: command_line_value("--perf-output")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from(fallback)),
+            samples: Vec::new(),
+            last_size: (0, 0),
+        }
+    }
+
+    fn record(
+        &mut self,
+        now: f64,
+        frame_dt: f64,
+        update_ms: f32,
+        draw_ms: f32,
+        game: Option<&Game>,
+        screen: mq::Vec2,
+    ) -> bool {
+        let elapsed = now - self.started_at;
+        self.last_size = (screen.x.round() as u32, screen.y.round() as u32);
+        if elapsed < self.warmup_seconds {
+            return false;
+        }
+        if elapsed >= self.warmup_seconds + self.duration_seconds {
+            return true;
+        }
+        if frame_dt > 0.0 && frame_dt.is_finite() {
+            self.samples.push(PerfSample {
+                elapsed: elapsed - self.warmup_seconds,
+                frame_ms: frame_dt * 1000.0,
+                update_ms,
+                draw_ms,
+                enemies: game.map_or(0, |game| game.enemies.len()),
+                projectiles: game.map_or(0, |game| game.bullets.len() + game.enemy_bullets.len()),
+                particles: game.map_or(0, |game| game.particles.len()),
+                hazards: game.map_or(0, |game| game.hazards.len()),
+                boss: game.is_some_and(|game| game.boss.is_some()),
+            });
+        }
+        false
+    }
+
+    fn finish(
+        &self,
+        quality: Quality,
+    ) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
+        use std::io::{Error, ErrorKind};
+        if self.samples.is_empty() {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "performance capture produced no frame samples",
+            ));
+        }
+        if let Some(expected) = self.expected_size {
+            if expected != self.last_size {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    format!(
+                        "requested {}x{} but actual framebuffer is {}x{}",
+                        expected.0, expected.1, self.last_size.0, self.last_size.1
+                    ),
+                ));
+            }
+        }
+
+        let frame_ms: Vec<f64> = self.samples.iter().map(|sample| sample.frame_ms).collect();
+        let update_ms: Vec<f64> = self
+            .samples
+            .iter()
+            .map(|sample| sample.update_ms as f64)
+            .collect();
+        let draw_ms: Vec<f64> = self
+            .samples
+            .iter()
+            .map(|sample| sample.draw_ms as f64)
+            .collect();
+        let mean_frame_ms = frame_ms.iter().sum::<f64>() / frame_ms.len() as f64;
+        let p50 = percentile(&frame_ms, 0.50);
+        let p95 = percentile(&frame_ms, 0.95);
+        let p99 = percentile(&frame_ms, 0.99);
+        let average_fps = 1000.0 / mean_frame_ms.max(0.001);
+        let one_percent_low = 1000.0 / p99.max(0.001);
+        let max_enemies = self
+            .samples
+            .iter()
+            .map(|sample| sample.enemies)
+            .max()
+            .unwrap_or(0);
+        let max_projectiles = self
+            .samples
+            .iter()
+            .map(|sample| sample.projectiles)
+            .max()
+            .unwrap_or(0);
+        let max_particles = self
+            .samples
+            .iter()
+            .map(|sample| sample.particles)
+            .max()
+            .unwrap_or(0);
+        let max_hazards = self
+            .samples
+            .iter()
+            .map(|sample| sample.hazards)
+            .max()
+            .unwrap_or(0);
+        let boss_seen = self.samples.iter().any(|sample| sample.boss);
+        let (render_width, render_height) =
+            visual::render_dimensions(self.last_size.0, self.last_size.1, quality);
+
+        let mut csv = String::from(
+            "elapsed_seconds,frame_ms,update_ms,draw_ms,fps,enemies,projectiles,particles,hazards,boss\n",
+        );
+        for sample in &self.samples {
+            csv.push_str(&format!(
+                "{:.4},{:.4},{:.4},{:.4},{:.2},{},{},{},{},{}\n",
+                sample.elapsed,
+                sample.frame_ms,
+                sample.update_ms,
+                sample.draw_ms,
+                1000.0 / sample.frame_ms.max(0.001),
+                sample.enemies,
+                sample.projectiles,
+                sample.particles,
+                sample.hazards,
+                sample.boss,
+            ));
+        }
+
+        let csv_path = self.output_path.clone();
+        let report_path = csv_path.with_extension("md");
+        let report = format!(
+            concat!(
+                "# Runtime performance capture\n\n",
+                "- Resolution: {}x{} (actual framebuffer)\n",
+                "- Quality: {}\n",
+                "- Internal render target: {}x{}\n",
+                "- Warm-up: {:.1}s; measured interval: {:.1}s\n",
+                "- Samples: {}\n",
+                "- Average FPS: {:.2}\n",
+                "- 1% low FPS (1000 / p99 frame time): {:.2}\n",
+                "- Frame time p50/p95/p99: {:.3} / {:.3} / {:.3} ms\n",
+                "- Update p95: {:.3} ms; draw p95: {:.3} ms\n",
+                "- Max entities in sample: {} enemies, {} projectiles, {} particles, {} hazards\n",
+                "- Boss present during capture: {}\n",
+                "- Capture uses the real running game; no synthetic FPS values are inserted.\n"
+            ),
+            self.last_size.0,
+            self.last_size.1,
+            quality.label(),
+            render_width,
+            render_height,
+            self.warmup_seconds,
+            self.duration_seconds,
+            self.samples.len(),
+            average_fps,
+            one_percent_low,
+            p50,
+            p95,
+            p99,
+            percentile(&update_ms, 0.95),
+            percentile(&draw_ms, 0.95),
+            max_enemies,
+            max_projectiles,
+            max_particles,
+            max_hazards,
+            boss_seen,
+        );
+        if let Some(parent) = csv_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        std::fs::write(&csv_path, csv)?;
+        std::fs::write(&report_path, report)?;
+        Ok((csv_path, report_path))
+    }
+}
+
+fn percentile(values: &[f64], fraction: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let index = ((sorted.len() - 1) as f64 * fraction.clamp(0.0, 1.0)).round() as usize;
+    sorted[index]
+}
+
+fn quality_slug(quality: Quality) -> &'static str {
+    match quality {
+        Quality::Low => "low",
+        Quality::Medium => "medium",
+        Quality::High => "high",
+        Quality::Ultra => "ultra",
+    }
 }
 
 impl SoundBank {
@@ -258,6 +554,10 @@ async fn main() {
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
+    let perf_mode = parse_demo().as_deref() == Some("perf");
+    let mut visual_quality = parse_quality();
+    let mut render_target_cache = RenderTargetCache::default();
+    let mut perf_recorder = perf_mode.then(PerfRecorder::new);
     let mut profiler_on = false;
     let mut profile_tab: usize = 0;
     let mut tutorial = TutorialState::new(meta.tutorial_seen);
@@ -320,6 +620,18 @@ async fn main() {
                 simulate(&mut game, &meta, "run");
                 run = Some(game);
                 run_banked = true;
+            }
+            "perf" => {
+                let mut game = Game::new_with_difficulty(
+                    CharacterKind::Ranger,
+                    &meta,
+                    Difficulty::Normal,
+                    0xF2_4B_4E_4E_43_48,
+                );
+                prepare_perf_scenario(&mut game);
+                run = Some(game);
+                run_banked = true;
+                frozen_demo = true;
             }
             "meta" => {
                 meta.gold = 480;
@@ -405,6 +717,10 @@ async fn main() {
         }
         if mq::is_key_pressed(mq::KeyCode::F3) {
             profiler_on = !profiler_on;
+        }
+        if mq::is_key_pressed(mq::KeyCode::F4) {
+            visual_quality = visual_quality.next();
+            toasts.push((format!("Качество графики: {}", visual_quality.label()), 1.8));
         }
         if mq::is_key_pressed(mq::KeyCode::N) {
             music_on = !music_on;
@@ -1082,7 +1398,13 @@ async fn main() {
         let draw_start = mq::get_time();
 
         if let Some(game) = run.as_ref() {
-            draw_run(game, screen_size, muted);
+            draw_run(
+                game,
+                screen_size,
+                muted,
+                visual_quality,
+                &mut render_target_cache,
+            );
             if matches!(game.state, State::Playing) && !tutorial.is_done() {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
@@ -1141,7 +1463,32 @@ async fn main() {
                 profiler_update_ms,
                 profiler_draw_ms,
                 run.as_ref(),
+                visual_quality,
             );
+        }
+        if let Some(recorder) = perf_recorder.as_mut() {
+            if recorder.record(
+                mq::get_time(),
+                frame_dt,
+                update_elapsed,
+                draw_elapsed,
+                run.as_ref(),
+                screen_size,
+            ) {
+                match recorder.finish(visual_quality) {
+                    Ok((csv_path, report_path)) => {
+                        eprintln!(
+                            "performance capture saved: {} and {}",
+                            csv_path.display(),
+                            report_path.display()
+                        );
+                    }
+                    Err(error) => {
+                        eprintln!("performance capture failed: {error}");
+                    }
+                }
+                break;
+            }
         }
 
         mq::next_frame().await;
@@ -1188,6 +1535,71 @@ fn parse_demo() -> Option<String> {
     let args: Vec<String> = std::env::args().collect();
     let index = args.iter().position(|arg| arg == "--demo")?;
     args.get(index + 1).cloned()
+}
+
+/// Static, deterministic draw-load fixture: 112 enemies, one real boss, and
+/// a full visual particle burst. It uses a separate presentation RNG and
+/// leaves the gameplay RNG and saved profile untouched.
+fn prepare_perf_scenario(game: &mut Game) {
+    game.wave = 30;
+    game.enemies.clear();
+    game.boss = None;
+    game.bullets.clear();
+    game.enemy_bullets.clear();
+    game.hazards.clear();
+    game.mines.clear();
+    game.boss_beams.clear();
+    game.particles.clear();
+
+    let enemy_kinds = [
+        EnemyKind::Chaser,
+        EnemyKind::Runner,
+        EnemyKind::Tank,
+        EnemyKind::Elite,
+        EnemyKind::EmberHound,
+        EnemyKind::BriarGuard,
+        EnemyKind::FrostWisp,
+        EnemyKind::RiftStalker,
+        EnemyKind::ArchiveSentinel,
+        EnemyKind::CrimsonDuelist,
+    ];
+    for index in 0..112 {
+        let angle = index as f32 * 2.399_963_1;
+        let ring = 220.0 + (index % 7) as f32 * 52.0;
+        let pos = Vec2::new(angle.cos() * ring, angle.sin() * ring * 0.72);
+        let kind = enemy_kinds[index % enemy_kinds.len()];
+        let enemy = Enemy::new(kind, pos, 8.0, 0.0, 0.0);
+        game.enemies.insert(enemy);
+    }
+
+    let archetype = BossArchetype::encounter(game.wave);
+    let mut boss = Enemy::new(
+        EnemyKind::Boss,
+        Vec2::new(0.0, -180.0),
+        18.0 * archetype.profile().hp,
+        0.0,
+        0.0,
+    );
+    boss.boss_archetype = Some(archetype);
+    boss.boss_phase = 3;
+    boss.enraged = true;
+    boss.hazard_timer = 0.0;
+    boss.volley_timer = 0.0;
+    let boss_entity = game.enemies.insert(boss);
+    game.boss = Some(boss_entity);
+
+    let particle_colors = [
+        Rgba::rgb(72, 226, 218),
+        Rgba::rgb(95, 160, 255),
+        Rgba::rgb(190, 110, 255),
+        Rgba::rgb(255, 190, 76),
+    ];
+    let mut visual_rng = Rng::new(0xF2_5649_534C_4F41);
+    game.particles.spawn_burst(
+        Vec2::ZERO,
+        Burst::new(900, 260.0, 4.0, 3.0, &particle_colors),
+        &mut visual_rng,
+    );
 }
 
 /// Гоняем симуляцию синтетическим вводом до нужной ситуации.
@@ -1411,10 +1823,13 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
 }
 
 fn ui_scale(screen: mq::Vec2) -> f32 {
-    if screen.x <= 0.0 || screen.y <= 0.0 {
-        return 1.0;
-    }
-    (screen.x / 1920.0).min(screen.y / 1080.0).clamp(0.75, 2.0)
+    visual::Viewport::fit(screen.x.max(1.0), screen.y.max(1.0))
+        .scale
+        .clamp(0.75, 2.0)
+}
+
+fn ui_safe_area_pixels(screen: mq::Vec2) -> f32 {
+    visual::Viewport::fit(screen.x.max(1.0), screen.y.max(1.0)).safe_margin_pixels()
 }
 
 fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
@@ -2963,12 +3378,12 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 // ------------------------------------------------------------------- забег
 
-fn draw_weather(game: &Game, screen: Vec2, time: f32) {
+fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: Quality) {
     let biome = biomes::for_wave(game.wave);
     let width = screen.x;
     let height = screen.y;
     let base_y = screen.y * 0.18;
-    for index in 0..72 {
+    for index in 0..quality.weather_budget() {
         let seed = index as f32;
         let depth = 0.35 + (seed % 4.0) * 0.16;
         match biome.kind {
@@ -3086,14 +3501,15 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
     let _ = base_y;
 }
 
-fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
+fn draw_run_scene(game: &Game, screen: mq::Vec2, quality: Quality) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
-    draw_run_backdrop(screen_size, mq::get_time() as f32);
+    let time = mq::get_time() as f32;
+    draw_run_backdrop(screen_size, time);
     draw_arena(game, screen_size);
     draw_aura(game, screen_size);
     draw_pickups(game, screen_size);
-    draw_particles(game, screen_size);
+    draw_particles(game, screen_size, quality);
     draw_bullets(game, screen_size);
     draw_enemies(game, screen_size);
     draw_enemy_bullets(game, screen_size);
@@ -3103,9 +3519,11 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
-    draw_weather(game, screen_size, mq::get_time() as f32);
+    draw_weather(game, screen_size, time, quality);
     draw_vignette(screen_size);
+}
 
+fn draw_run_overlay(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_hud(game, screen);
     draw_ability(game, screen);
     draw_minimap(game, screen);
@@ -3125,9 +3543,9 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
         let size = mq::measure_text(text, None, 15, 1.0);
         mq::draw_text(
             text,
-            screen.x - size.width - 22.0,
-            screen.y - 64.0,
-            15.0,
+            screen.x - size.width - ui_safe_area_pixels(screen),
+            screen.y - 64.0 * ui_scale(screen),
+            15.0 * ui_scale(screen),
             mq::Color::new(0.55, 0.55, 0.62, 1.0),
         );
     }
@@ -3141,6 +3559,45 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
         State::Playing => {}
     }
     draw_crosshair();
+}
+
+fn draw_run(
+    game: &Game,
+    screen: mq::Vec2,
+    muted: bool,
+    quality: Quality,
+    render_target_cache: &mut RenderTargetCache,
+) {
+    if quality.render_scale() < 1.0 {
+        let (target_width, target_height) =
+            visual::render_dimensions(screen.x.round() as u32, screen.y.round() as u32, quality);
+        let target = render_target_cache.ensure(target_width, target_height);
+        let base_camera =
+            mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, screen.x, screen.y));
+        let camera = mq::Camera2D {
+            render_target: Some(target.clone()),
+            ..base_camera
+        };
+        mq::set_camera(&camera);
+        draw_run_scene(game, screen, quality);
+        mq::set_default_camera();
+        mq::draw_texture_ex(
+            &target.texture,
+            0.0,
+            0.0,
+            mq::WHITE,
+            mq::DrawTextureParams {
+                dest_size: Some(mq::Vec2::new(screen.x, screen.y)),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+    } else {
+        draw_run_scene(game, screen, quality);
+    }
+
+    // HUD and menus always render at native framebuffer resolution.
+    draw_run_overlay(game, screen, muted);
 }
 
 /// Красная рамка при низком HP.
@@ -4334,9 +4791,14 @@ fn draw_minimap(game: &Game, screen: mq::Vec2) {
     );
 }
 
-fn draw_particles(game: &Game, screen: Vec2) {
+fn draw_particles(game: &Game, screen: Vec2, quality: Quality) {
     let scale = game.camera.scale(screen);
-    for particle in &game.particles.list {
+    let first_visible = game
+        .particles
+        .list
+        .len()
+        .saturating_sub(quality.particle_budget());
+    for particle in game.particles.list.iter().skip(first_visible) {
         let pos = screen_pos(&game.camera, particle.pos, screen);
         let life = (particle.life / particle.max_life).clamp(0.0, 1.0);
         mq::draw_circle(
@@ -5099,16 +5561,19 @@ fn draw_profiler(
     update_ms: f32,
     draw_ms: f32,
     game: Option<&Game>,
+    quality: Quality,
 ) {
     let fps = if frame_dt > 0.0 {
         (1.0 / frame_dt) as f32
     } else {
         0.0
     };
-    let width = 300.0;
-    let height = 110.0;
-    let x = screen.x - width - 22.0;
-    let y = screen.y - height - 120.0;
+    let scale = ui_scale(screen);
+    let width = 340.0 * scale;
+    let height = 150.0 * scale;
+    let safe = ui_safe_area_pixels(screen);
+    let x = screen.x - width - safe;
+    let y = screen.y - height - safe;
     mq::draw_rectangle(x, y, width, height, mq::Color::new(0.02, 0.03, 0.06, 0.88));
     mq::draw_rectangle_lines(
         x,
@@ -5119,41 +5584,60 @@ fn draw_profiler(
         mq::Color::new(0.35, 0.55, 0.65, 0.9),
     );
     let white = mq::Color::new(0.85, 0.92, 0.98, 1.0);
-    mq::draw_text(format!("FPS {:.0}", fps), x + 10.0, y + 24.0, 17.0, white);
+    mq::draw_text(
+        format!("FPS {:.0}", fps),
+        x + 12.0 * scale,
+        y + 27.0 * scale,
+        18.0 * scale,
+        white,
+    );
     mq::draw_text(
         format!("update {:.2} ms", update_ms),
-        x + 10.0,
-        y + 46.0,
-        15.0,
+        x + 12.0 * scale,
+        y + 52.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.62, 0.86, 0.95, 1.0),
     );
     mq::draw_text(
         format!("draw   {:.2} ms", draw_ms),
-        x + 10.0,
-        y + 66.0,
-        15.0,
+        x + 12.0 * scale,
+        y + 77.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.86, 0.70, 1.0),
+    );
+    mq::draw_text(
+        format!(
+            "{} · render {:.0}%",
+            quality.label(),
+            quality.render_scale() * 100.0
+        ),
+        x + 12.0 * scale,
+        y + 127.0 * scale,
+        12.0 * scale,
+        mq::Color::new(0.75, 0.84, 0.96, 1.0),
     );
     if let Some(game) = game {
         mq::draw_text(
             format!(
-                "врагов {} | пуль {} | зон {}",
+                "врагов {} | пуль {} | зон {} | частицы {}",
                 game.enemies.len(),
                 game.bullets.len() + game.enemy_bullets.len(),
-                game.hazards.len()
+                game.hazards.len(),
+                game.particles.len()
             ),
-            x + 10.0,
-            y + 88.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 102.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.60, 0.66, 0.76, 1.0),
         );
     }
 }
 
 fn draw_ability(game: &Game, screen: mq::Vec2) {
-    let x = 22.0;
-    let y = screen.y - 214.0;
-    let size = 56.0;
+    let scale = ui_scale(screen);
+    let x = ui_safe_area_pixels(screen);
+    let y = screen.y - 214.0 * scale;
+    let size = 56.0 * scale;
     let ready = game.ability_ready();
     let accent = if ready {
         mq::Color::new(0.35, 0.95, 0.80, 1.0)
@@ -5189,6 +5673,8 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
 }
 
 fn draw_hud(game: &Game, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
+    let safe = ui_safe_area_pixels(screen);
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
     // Панели HUD: мягкие градиенты сверху и снизу.
@@ -5242,33 +5728,39 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     let biome = biomes::for_wave(game.wave);
-    mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    mq::draw_text(
+        biome.name,
+        safe,
+        84.0 * scale,
+        16.0 * scale,
+        color(biome.accent),
+    );
     let (biome_eff, _) = biome.effect_info();
     mq::draw_text(
         format!("ЭФФЕКТ: {}", biome_eff),
-        22.0,
-        102.0,
-        13.0,
+        safe,
+        102.0 * scale,
+        13.0 * scale,
         fade(color(biome.accent), 0.88),
     );
-    let mut hud_y = 122.0;
+    let mut hud_y = 122.0 * scale;
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
         format!("СОБЫТИЕ: {}", arena_event.name),
-        22.0,
+        safe,
         hud_y,
-        14.0,
+        14.0 * scale,
         color(biome.accent),
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
     mq::draw_text(
         arena_event.description,
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         mq::Color::new(0.72, 0.78, 0.88, 1.0),
     );
-    hud_y += 19.0;
+    hud_y += 19.0 * scale;
     let contract = &game.contract;
     let contract_line = if contract.completed {
         format!(
@@ -5286,16 +5778,16 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     };
     mq::draw_text(
         &contract_line,
-        22.0,
+        safe,
         hud_y,
-        13.0,
+        13.0 * scale,
         if contract.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.65, 0.73, 0.84, 1.0)
         },
     );
-    hud_y += 18.0;
+    hud_y += 18.0 * scale;
 
     if !game.relics.is_empty() {
         let relic_names = game
@@ -5306,12 +5798,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("РЕЛИКВИИ: {}", relic_names),
-            22.0,
+            safe,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.78, 0.68, 1.0, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         let resonances = game.active_relic_resonances();
         if !resonances.is_empty() {
             let label = resonances
@@ -5321,12 +5813,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 .join(" / ");
             mq::draw_text(
                 format!("РЕЗОНАНС: {}", label),
-                22.0,
+                safe,
                 hud_y,
-                13.0,
+                13.0 * scale,
                 mq::Color::new(0.48, 0.90, 0.82, 1.0),
             );
-            hud_y += 18.0;
+            hud_y += 18.0 * scale;
         }
     }
 
@@ -5346,21 +5838,21 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("ЭКИПИРОВКА: {}", gear_names),
-            22.0,
+            safe,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.42, 0.92, 0.72, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         if let Some(set_name) = game.active_gear_set_name() {
             mq::draw_text(
                 set_name,
-                22.0,
+                safe,
                 hud_y,
-                12.0,
+                12.0 * scale,
                 mq::Color::new(1.0, 0.78, 0.30, 1.0),
             );
-            hud_y += 17.0;
+            hud_y += 17.0 * scale;
         }
     }
 
@@ -5373,12 +5865,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("СЛИЯНИЕ: {}", names),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.80, 0.58, 1.0, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let room = &game.secret_room;
@@ -5401,16 +5893,16 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 )
             }
         ),
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         if room.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.72, 0.82, 0.94, 1.0)
         },
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
 
     if game.mutator != RunMutator::Standard {
         mq::draw_text(
@@ -5419,12 +5911,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.mutator.name(),
                 game.mutator.description()
             ),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.95, 0.78, 0.38, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     if game.curse_stacks > 0 {
@@ -5435,12 +5927,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.curse_stacks as u32 * 20,
                 game.curse_stacks as u32 * 15
             ),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.96, 0.48, 0.56, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let trial = &game.realm_trial;
@@ -5456,9 +5948,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 ""
             }
         ),
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         if trial.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
@@ -5467,41 +5959,54 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     // Здоровье.
-    let hp_width = 250.0;
+    let hp_width = 250.0 * scale;
     mq::draw_rectangle(
-        22.0,
-        20.0,
+        safe,
+        20.0 * scale,
         hp_width,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.08, 0.08, 0.12, 1.0),
     );
     let hp_fill = hp_width * game.hp_fraction();
     draw_vertical_gradient(
-        22.0,
-        20.0,
+        safe,
+        20.0 * scale,
         hp_fill,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.98, 0.42, 0.38, 1.0),
         mq::Color::new(0.72, 0.14, 0.20, 1.0),
     );
-    mq::draw_rectangle(22.0, 20.0, hp_fill, 4.0, fade(mq::WHITE, 0.22));
+    mq::draw_rectangle(
+        safe,
+        20.0 * scale,
+        hp_fill,
+        4.0 * scale,
+        fade(mq::WHITE, 0.22),
+    );
     if hp_fill > 0.0 {
         mq::draw_circle(
-            22.0 + hp_fill,
-            28.0,
-            3.0,
+            safe + hp_fill,
+            28.0 * scale,
+            3.0 * scale,
             fade(mq::Color::new(1.0, 0.75, 0.60, 1.0), 0.8),
         );
     }
     for tick in 1..5 {
-        let tx = 22.0 + hp_width * tick as f32 / 5.0;
-        mq::draw_line(tx, 20.0, tx, 36.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+        let tx = safe + hp_width * tick as f32 / 5.0;
+        mq::draw_line(
+            tx,
+            20.0 * scale,
+            tx,
+            36.0 * scale,
+            1.0 * scale,
+            mq::Color::new(0.0, 0.0, 0.0, 0.35),
+        );
     }
     mq::draw_text(
         format!("HP {:.0}/{:.0}", game.player.hp.ceil(), game.player.max_hp),
-        22.0,
-        58.0,
-        20.0,
+        safe,
+        58.0 * scale,
+        20.0 * scale,
         white,
     );
 
@@ -5511,12 +6016,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     } else {
         format!("ВОЛНА {} / {}", game.wave, WAVES_TO_WIN)
     };
-    let wave_size = mq::measure_text(&wave_text, None, 22, 1.0);
+    let wave_size = mq::measure_text(&wave_text, None, (22.0 * scale) as u16, 1.0);
     mq::draw_text(
         &wave_text,
         (screen.x - wave_size.width) / 2.0,
-        36.0,
-        22.0,
+        36.0 * scale,
+        22.0 * scale,
         white,
     );
     let shown_time = if game.endless {
@@ -5529,35 +6034,41 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         (shown_time / 60.0) as u32,
         (shown_time % 60.0) as u32
     );
-    let timer_size = mq::measure_text(&timer_text, None, 20, 1.0);
+    let timer_size = mq::measure_text(&timer_text, None, (20.0 * scale) as u16, 1.0);
     mq::draw_text(
         &timer_text,
         (screen.x - timer_size.width) / 2.0,
-        62.0,
-        20.0,
+        62.0 * scale,
+        20.0 * scale,
         dim,
     );
 
     // Полоса босса.
     if let Some(fraction) = game.boss_hp_fraction() {
-        let bar_width = screen.x * 0.5;
+        let bar_width = screen.x * 0.5 - safe * 2.0;
         let x = (screen.x - bar_width) / 2.0;
         mq::draw_rectangle(
             x,
-            76.0,
+            76.0 * scale,
             bar_width,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.10, 0.05, 0.08, 1.0),
         );
         draw_vertical_gradient(
             x,
-            76.0,
+            76.0 * scale,
             bar_width * fraction,
-            12.0,
+            12.0 * scale,
             mq::Color::new(1.0, 0.35, 0.35, 1.0),
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
-        mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
+        mq::draw_rectangle(
+            x,
+            76.0 * scale,
+            bar_width * fraction,
+            3.0 * scale,
+            fade(mq::WHITE, 0.25),
+        );
         let boss_profile = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
@@ -5570,10 +6081,10 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             let tx = x + bar_width * marker;
             mq::draw_line(
                 tx,
-                75.0,
+                75.0 * scale,
                 tx,
-                89.0,
-                1.6,
+                89.0 * scale,
+                1.6 * scale,
                 mq::Color::new(1.0, 0.92, 0.55, 0.72),
             );
         }
@@ -5584,8 +6095,8 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::draw_text(
             &boss_label,
             x,
-            72.0,
-            15.0,
+            72.0 * scale,
+            15.0 * scale,
             mq::Color::new(1.0, 0.60, 0.56, 1.0),
         );
         if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
@@ -5601,12 +6112,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.75, 0.78, 0.86, 1.0)
             };
-            let phase_size = mq::measure_text(phase, None, 12, 1.0);
+            let phase_size = mq::measure_text(phase, None, (12.0 * scale) as u16, 1.0);
             mq::draw_text(
                 phase,
                 x + bar_width - phase_size.width,
-                72.0,
-                12.0,
+                72.0 * scale,
+                12.0 * scale,
                 phase_color,
             );
         }
@@ -5619,26 +6130,32 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         game.gold_earned(),
         game.level
     );
-    let counters_size = mq::measure_text(&counters, None, 18, 1.0);
+    let counters_size = mq::measure_text(&counters, None, (18.0 * scale) as u16, 1.0);
     mq::draw_text(
         &counters,
-        screen.x - counters_size.width - 22.0,
-        34.0,
-        18.0,
+        screen.x - counters_size.width - safe,
+        34.0 * scale,
+        18.0 * scale,
         white,
     );
     let fps = format!("{} fps", mq::get_fps());
-    let fps_size = mq::measure_text(&fps, None, 15, 1.0);
-    mq::draw_text(&fps, screen.x - fps_size.width - 22.0, 56.0, 15.0, dim);
+    let fps_size = mq::measure_text(&fps, None, (15.0 * scale) as u16, 1.0);
+    mq::draw_text(
+        &fps,
+        screen.x - fps_size.width - safe,
+        56.0 * scale,
+        15.0 * scale,
+        dim,
+    );
 
     // Оружие и пассивки: две строки чипов.
-    let mut wx = 22.0;
-    let weapons_y = screen.y - 92.0;
+    let mut wx = safe;
+    let weapons_y = screen.y - 92.0 * scale;
     for weapon in &game.weapons {
         let text = format!("{} {}", weapon.display_name(), weapon.level);
-        let size = mq::measure_text(&text, None, 15, 1.0);
-        let chip_width = size.width + 18.0;
-        if wx + chip_width > screen.x - 20.0 {
+        let size = mq::measure_text(&text, None, (15.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 18.0 * scale;
+        if wx + chip_width > screen.x - safe {
             break;
         }
         let border = if weapon.evolved {
@@ -5650,46 +6167,52 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             wx,
             weapons_y,
             chip_width,
-            24.0,
+            24.0 * scale,
             mq::Color::new(0.08, 0.10, 0.14, 0.9),
         );
-        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0, 1.5, border);
-        mq::draw_text(&text, wx + 9.0, weapons_y + 17.0, 15.0, mq::WHITE);
-        wx += chip_width + 7.0;
+        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0 * scale, 1.5 * scale, border);
+        mq::draw_text(
+            &text,
+            wx + 9.0 * scale,
+            weapons_y + 17.0 * scale,
+            15.0 * scale,
+            mq::WHITE,
+        );
+        wx += chip_width + 7.0 * scale;
     }
 
-    let mut px = 22.0;
-    let passives_y = screen.y - 64.0;
+    let mut px = safe;
+    let passives_y = screen.y - 64.0 * scale;
     for passive in game.passives.iter() {
         let text = format!("{} {}", passive.kind.name(), passive.level);
-        let size = mq::measure_text(&text, None, 14, 1.0);
-        let chip_width = size.width + 14.0;
-        if px + chip_width > screen.x - 20.0 {
+        let size = mq::measure_text(&text, None, (14.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 14.0 * scale;
+        if px + chip_width > screen.x - safe {
             break;
         }
         mq::draw_rectangle(
             px,
             passives_y,
             chip_width,
-            22.0,
+            22.0 * scale,
             mq::Color::new(0.07, 0.09, 0.12, 0.9),
         );
         mq::draw_rectangle_lines(
             px,
             passives_y,
             chip_width,
-            22.0,
-            1.0,
+            22.0 * scale,
+            1.0 * scale,
             mq::Color::new(0.35, 0.40, 0.50, 0.9),
         );
         mq::draw_text(
             &text,
-            px + 7.0,
-            passives_y + 16.0,
-            14.0,
+            px + 7.0 * scale,
+            passives_y + 16.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.70, 0.78, 0.88, 1.0),
         );
-        px += chip_width + 7.0;
+        px += chip_width + 7.0 * scale;
     }
 
     let synergies = game.active_synergies();
@@ -6257,6 +6780,38 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn performance_percentiles_use_ordered_frame_samples() {
+        let samples = [50.0, 10.0, 30.0, 20.0, 40.0];
+        assert_eq!(percentile(&samples, 0.50), 30.0);
+        assert_eq!(percentile(&samples, 0.95), 50.0);
+        assert_eq!(percentile(&[], 0.95), 0.0);
+    }
+
+    #[test]
+    fn performance_fixture_contains_one_hundred_twelve_enemies_boss_and_particles() {
+        let meta = MetaProgress::default();
+        let mut game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 42);
+        prepare_perf_scenario(&mut game);
+
+        assert_eq!(game.enemies.len(), 113);
+        assert!(game.boss.is_some());
+        assert_eq!(game.particles.len(), 900);
+        let boss = game
+            .boss
+            .and_then(|entity| game.enemies.get(entity))
+            .expect("benchmark boss must remain in the enemy slab");
+        assert!(boss.boss_archetype.is_some());
+        assert_eq!(boss.boss_phase, 3);
+    }
+
+    #[test]
+    fn ui_safe_area_uses_physical_pixel_scale() {
+        assert_eq!(ui_safe_area_pixels(mq::Vec2::new(1920.0, 1080.0)), 48.0);
+        assert_eq!(ui_safe_area_pixels(mq::Vec2::new(3840.0, 2160.0)), 96.0);
+    }
 
     #[test]
     fn merge_edges_accumulates_single_frame_presses() {
