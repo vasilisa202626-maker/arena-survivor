@@ -987,10 +987,11 @@ async fn main() {
                     if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
                         *selected_item = selected_item.saturating_sub(1);
                     }
-                    if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) {
-                        if !available.is_empty() {
-                            *selected_item = (*selected_item + 1).min(available.len() - 1);
-                        }
+                    if (mq::is_key_pressed(mq::KeyCode::Down)
+                        || mq::is_key_pressed(mq::KeyCode::S))
+                        && !available.is_empty()
+                    {
+                        *selected_item = (*selected_item + 1).min(available.len() - 1);
                     }
                     if *selected_item < *scroll {
                         *scroll = *selected_item;
@@ -3173,7 +3174,7 @@ fn draw_loadout(
             },
         );
         mq::draw_text(
-            &format!("СЛОТ {}: {}", index + 1, label),
+            format!("СЛОТ {}: {}", index + 1, label),
             rect.x + 14.0 * scale,
             rect.y + 33.0 * scale,
             18.0 * scale,
@@ -3224,7 +3225,7 @@ fn draw_loadout(
             },
         );
         mq::draw_text(
-            &format!("{:02}. {}", index + 1, item.name()),
+            format!("{:02}. {}", index + 1, item.name()),
             rect.x + 12.0 * scale,
             rect.y + 19.0 * scale,
             14.0 * scale,
