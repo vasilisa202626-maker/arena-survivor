@@ -1,0 +1,22 @@
+# Arena Survivor v5.30.0 — v5.49.0 (20 патчей)
+
+- **v5.30.0 — Реликвии Пустоты и Грома**: Добавлены `VoidHeart` («Сердце пустоты») и `ThunderEmblem` («Эмблема грома») в `src/relics.rs`.
+- **v5.31.0 — Кристалл и Обсидиан**: Добавлены `FrostCrystal` («Ледяной кристалл») и `ObsidianShard` («Обсидиановый осколок») в `src/relics.rs` (всего 24 реликвии).
+- **v5.32.0 — Снаряжение Грозовой Пустоты**: Добавлены `VoidRing` и `ThunderGauntlet` в `src/gear.rs` + комплект «КОМПЛЕКТ ГРОЗОВОЙ ПУСТОТЫ».
+- **v5.33.0 — Снаряжение Обсидианового Льда**: Добавлены `FrostMantle` и `ObsidianGreaves` в `src/gear.rs` + комплект «КОМПЛЕКТ ОБСИДИАНОВОГО ЛЬДА» (всего 14 предметов).
+- **v5.34.0 — Слияния: Баллистика и Сеть**: Добавлены слияния `BallisticStorm` (`Pistol + Shotgun`) и `TacticalGrid` (`Pistol + Mine`) в `src/fusion.rs`.
+- **v5.35.0 — Слияния: Бастион и Клинок**: Добавлены слияния `ShockwaveBastion` (`Shotgun + Aura`) и `ArcBlade` (`Knife + Lightning`) в `src/fusion.rs`.
+- **v5.36.0 — Слияния: Циклон и Рикошет**: Добавлены слияния `CycloneSanctuary` (`Boomerang + Aura`) и `RicochetBarrage` (`Mine + Boomerang`) (всего 18 слияний).
+- **v5.37.0 — Синергии: Баллистика и Страж**: Добавлены синергии билда `BuildSynergy::Ballistics` и `BuildSynergy::FrostGuard` в `src/synergy.rs`.
+- **v5.38.0 — Синергии: Буря и Минное поле**: Добавлены синергии билда `BuildSynergy::StormDancer` и `BuildSynergy::Minefield` в `src/synergy.rs` (всего 17 синергий).
+- **v5.39.0 — Резонансы: Пустота и Обсидиан**: Добавлены резонансы `RelicResonance::VoidStorm` и `RelicResonance::ObsidianFrost` в `src/synergy.rs`.
+- **v5.40.0 — Резонансы: Призма и Ядро**: Добавлены резонансы `RelicResonance::AbyssalPrism` и `RelicResonance::TempestCore` в `src/synergy.rs` (всего 14 резонансов).
+- **v5.41.0 — События арены**: Добавлены события `ObsidianEruption` и `AstralAlignment` в 12-волновой цикл `src/arena_events.rs`.
+- **v5.42.0 — Новые контракты**: Добавлены контракты `ApexSlayer` и `GrandHoarder` в `src/contracts.rs` и `src/run_save.rs` (всего 10 контрактов).
+- **v5.43.0 — Новые товары магазина**: Добавлены `ShopItem::ArmorPlating` и `ShopItem::GreedCharm` в `src/shop.rs` (27 позиций) с сохранением в `run.sav`.
+- **v5.44.0 — Новые мутаторы забега**: Добавлены `RunMutator::Swarm` и `RunMutator::ChronoShift` в `src/game.rs` (всего 8 мутаторов).
+- **v5.45.0 — Новые элитные аффиксы**: Добавлены `EliteAffix::Arcane` и `EliteAffix::Juggernaut` с 10/11-угольными ореолами в `src/game.rs` и `src/main.rs`.
+- **v5.46.0 — Новые биомы**: Добавлены биомы `SolarBastion` («Солнечный бастион») и `AbyssalRift` («Разлом бездны») в 12-биомный цикл `src/biomes.rs`.
+- **v5.47.0 — Новые боссы**: Добавлены боссы `SolarSeraph` («Солнечный серафим») и `AbyssalLeviathan` («Левиафан бездны») в `src/bosses.rs` (всего 15 боссов).
+- **v5.48.0 — Достижения эндшпиля**: Добавлены достижения `Wave20` и `RelicCollector` в `src/meta.rs` (всего 20 достижений) с компактной сеткой в профиле.
+- **v5.49.0 — Финальная сборка серии 5.30–5.49**: Синхронизация версий (`Cargo.toml` = `5.49.0`), обновление тестов и выпуск единого пакета.

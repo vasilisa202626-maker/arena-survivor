@@ -13,6 +13,18 @@ pub enum ShopItem {
     RerollToken,
     Passive(PassiveKind),
     CursePact,
+    ChronoCell,
+    CritLens,
+    ArmorPlating,
+    GreedCharm,
+    AreaAmplifier,
+    HasteInjector,
+    RegenModule,
+    LuckCharm,
+    BigMedkit,
+    GrandGoldCache,
+    DoubleReroll,
+    OverchargeCore,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -22,7 +34,7 @@ pub struct ShopOffer {
 }
 
 impl ShopItem {
-    pub const CATALOG: [ShopItem; 23] = [
+    pub const CATALOG: [ShopItem; 35] = [
         Self::Weapon(WeaponKind::Pistol),
         Self::Weapon(WeaponKind::Shotgun),
         Self::Weapon(WeaponKind::Orbit),
@@ -46,6 +58,18 @@ impl ShopItem {
         Self::Passive(PassiveKind::Magnet),
         Self::Passive(PassiveKind::Luck),
         Self::CursePact,
+        Self::ChronoCell,
+        Self::CritLens,
+        Self::ArmorPlating,
+        Self::GreedCharm,
+        Self::AreaAmplifier,
+        Self::HasteInjector,
+        Self::RegenModule,
+        Self::LuckCharm,
+        Self::BigMedkit,
+        Self::GrandGoldCache,
+        Self::DoubleReroll,
+        Self::OverchargeCore,
     ];
 
     pub fn name(self) -> &'static str {
@@ -59,6 +83,18 @@ impl ShopItem {
             Self::RerollToken => "Жетон переброса",
             Self::Passive(kind) => kind.name(),
             Self::CursePact => "Печать проклятия",
+            Self::ChronoCell => "Хроно-модуль",
+            Self::CritLens => "Оптический прицел",
+            Self::ArmorPlating => "Бронепластина",
+            Self::GreedCharm => "Талисман наживы",
+            Self::AreaAmplifier => "Усилитель области",
+            Self::HasteInjector => "Ускоритель шага",
+            Self::RegenModule => "Модуль регенерации",
+            Self::LuckCharm => "Талисман удачи",
+            Self::BigMedkit => "Полевой госпиталь",
+            Self::GrandGoldCache => "Большой тайник",
+            Self::DoubleReroll => "Двойной переброс",
+            Self::OverchargeCore => "Ядро перегрузки",
         }
     }
 
@@ -73,6 +109,18 @@ impl ShopItem {
             Self::RerollToken => "+1 реролл карточек улучшения",
             Self::Passive(kind) => kind.description(),
             Self::CursePact => "+1 проклятие (+20% зол., +15% опыта, враги сильнее)",
+            Self::ChronoCell => "-4% перезарядки до конца забега",
+            Self::CritLens => "+5% шанса крита до конца забега",
+            Self::ArmorPlating => "+1 броня до конца забега",
+            Self::GreedCharm => "+15% жадности до конца забега",
+            Self::AreaAmplifier => "+10% площади до конца забега",
+            Self::HasteInjector => "+15 скорости до конца забега",
+            Self::RegenModule => "+0,4 HP/с до конца забега",
+            Self::LuckCharm => "+12% удачи до конца забега",
+            Self::BigMedkit => "восстановить 75% максимального HP",
+            Self::GrandGoldCache => "получить 60 золота текущего забега",
+            Self::DoubleReroll => "+2 реролла карточек улучшения",
+            Self::OverchargeCore => "+12% мощи и +4% крита до конца забега",
         }
     }
 
@@ -94,6 +142,18 @@ impl ShopItem {
             Self::Passive(PassiveKind::Magnet) => 36,
             Self::Passive(PassiveKind::Luck) => 46,
             Self::CursePact => 12,
+            Self::ChronoCell => 50,
+            Self::CritLens => 44,
+            Self::ArmorPlating => 48,
+            Self::GreedCharm => 42,
+            Self::AreaAmplifier => 46,
+            Self::HasteInjector => 40,
+            Self::RegenModule => 48,
+            Self::LuckCharm => 42,
+            Self::BigMedkit => 44,
+            Self::GrandGoldCache => 38,
+            Self::DoubleReroll => 52,
+            Self::OverchargeCore => 64,
         }
     }
 }
@@ -209,6 +269,24 @@ impl IntermissionShop {
                 }
                 game.curse_stacks += 1;
             }
+            ShopItem::ChronoCell => game.shop_cooldown_bonus += 0.04,
+            ShopItem::CritLens => game.shop_crit_bonus += 0.05,
+            ShopItem::ArmorPlating => game.shop_armor_bonus += 1.0,
+            ShopItem::GreedCharm => game.shop_greed_bonus += 0.15,
+            ShopItem::AreaAmplifier => game.shop_area_bonus += 0.10,
+            ShopItem::HasteInjector => game.shop_speed_bonus += 15.0,
+            ShopItem::RegenModule => game.shop_regen_bonus += 0.4,
+            ShopItem::LuckCharm => game.shop_luck_bonus += 0.12,
+            ShopItem::BigMedkit => {
+                game.player.hp =
+                    (game.player.hp + game.player.max_hp * 0.75).min(game.player.max_hp)
+            }
+            ShopItem::GrandGoldCache => game.earned_gold += 60,
+            ShopItem::DoubleReroll => game.rerolls = game.rerolls.saturating_add(2),
+            ShopItem::OverchargeCore => {
+                game.shop_might_bonus += 0.12;
+                game.shop_crit_bonus += 0.04;
+            }
         }
         self.offers.remove(index);
         game.gold_spent += offer.price as u64;
@@ -239,7 +317,7 @@ mod tests {
     fn passive_upgrades_are_part_of_the_catalog_without_shifting_legacy_items() {
         assert_eq!(ShopItem::CATALOG[0], ShopItem::Weapon(WeaponKind::Pistol));
         assert_eq!(ShopItem::CATALOG[13], ShopItem::RerollToken);
-        assert_eq!(ShopItem::CATALOG.len(), 23);
+        assert_eq!(ShopItem::CATALOG.len(), 35);
         assert!(ShopItem::CATALOG[14..22]
             .iter()
             .all(|item| matches!(item, ShopItem::Passive(_))));

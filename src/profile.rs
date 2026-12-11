@@ -28,6 +28,9 @@ pub struct ProfileSummary {
     pub heroes_total: u32,
     pub weapon_levels: u32,
     pub weapon_total: u32,
+    pub best_daily_wave: u32,
+    pub daily_streak: u32,
+    pub biomes_reached: u32,
 }
 
 impl ProfileSummary {
@@ -64,6 +67,9 @@ impl ProfileSummary {
             heroes_total: CharacterKind::ALL.len() as u32,
             weapon_levels,
             weapon_total,
+            best_daily_wave: meta.best_daily_wave,
+            daily_streak: meta.daily_streak,
+            biomes_reached: ((meta.records.best_wave.saturating_sub(1) / 4) + 1).min(22),
         }
     }
 
@@ -152,7 +158,7 @@ mod tests {
         assert_eq!(summary.runs, 7);
         assert_eq!(summary.best_wave, 12);
         assert_eq!(summary.achievements, 2);
-        assert_eq!(summary.achievement_percent(), 14);
+        assert_eq!(summary.achievement_percent(), 8);
         assert_eq!(summary.upgrades, 5);
         assert_eq!(summary.trophies, 2);
         assert_eq!(summary.weapon_levels, 2);

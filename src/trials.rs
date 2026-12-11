@@ -23,6 +23,22 @@ impl RealmTrial {
             BiomeKind::CrimsonCitadel => ("Кровавый поход", "Наберите 32 очка охоты", 32, 100),
             BiomeKind::CrystalAbyss => ("Эхо бездны", "Наберите 29 очков охоты", 29, 95),
             BiomeKind::StormSpire => ("Гроза шпиля", "Наберите 33 очка охоты", 33, 105),
+            BiomeKind::ObsidianForge => ("Обсидиановая ковка", "Наберите 34 очка охоты", 34, 110),
+            BiomeKind::AstralVault => ("Звёздный дозор", "Наберите 35 очков охоты", 35, 115),
+            BiomeKind::SolarBastion => ("Солнечный рубеж", "Наберите 36 очков охоты", 36, 120),
+            BiomeKind::AbyssalRift => ("Разлом бездны", "Наберите 37 очков охоты", 37, 125),
+            BiomeKind::AetherSpire => ("Шпиль эфира", "Наберите 38 очков охоты", 38, 130),
+            BiomeKind::CrimsonMarsh => ("Багровая топь", "Наберите 39 очков охоты", 39, 135),
+            BiomeKind::RunicSanctuary => {
+                ("Руническое святилище", "Наберите 40 очков охоты", 40, 140)
+            }
+            BiomeKind::StarlightGlade => ("Звёздная поляна", "Наберите 41 очко охоты", 41, 150),
+            BiomeKind::ShadowCatacomb => ("Катакомбы теней", "Наберите 42 очка охоты", 42, 160),
+            BiomeKind::VenomHollow => ("Ядовитая низина", "Наберите 43 очка охоты", 43, 170),
+            BiomeKind::IronCitadel => ("Железная цитадель", "Наберите 44 очка охоты", 44, 180),
+            BiomeKind::FrostPeak => ("Морозный пик", "Наберите 45 очков охоты", 45, 190),
+            BiomeKind::ThunderPlateau => ("Громовое плато", "Наберите 46 очков охоты", 46, 200),
+            BiomeKind::AstralNexus => ("Астральный нексус", "Наберите 47 очков охоты", 47, 210),
         };
         Self {
             name,
@@ -110,5 +126,24 @@ mod tests {
         assert_eq!(completions, 1);
         assert_eq!(trial.progress, target);
         assert!(!trial.register_kill(EnemyKind::Boss));
+    }
+
+    #[test]
+    fn every_biome_has_a_distinct_trial() {
+        use crate::biomes::{for_wave, BiomeKind};
+        let mut names = Vec::new();
+        let mut kinds = Vec::new();
+        for index in 0..22u32 {
+            let biome = for_wave(1 + index * 4);
+            let trial = RealmTrial::for_biome(biome.kind);
+            assert!(trial.target >= 20, "цель испытания не меньше 20");
+            assert!(trial.reward >= 60, "награда должна быть ощутимой");
+            names.push(trial.name);
+            kinds.push(biome.kind);
+        }
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 22, "у всех биомов своё имя испытания");
+        assert!(kinds.contains(&BiomeKind::AstralNexus));
     }
 }

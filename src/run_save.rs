@@ -45,6 +45,7 @@ pub struct RunCheckpoint {
     pub weapon_damage: [f64; 8],
     pub curse_stacks: u8,
     pub daily_day: Option<u32>,
+    pub mutator: crate::game::RunMutator,
     pub damage_taken: f64,
     pub xp_collected: f64,
     pub rerolls: u32,
@@ -59,6 +60,14 @@ pub struct RunCheckpoint {
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
     pub shop_max_hp_bonus: f32,
+    pub shop_cooldown_bonus: f32,
+    pub shop_crit_bonus: f32,
+    pub shop_armor_bonus: f32,
+    pub shop_greed_bonus: f32,
+    pub shop_area_bonus: f32,
+    pub shop_speed_bonus: f32,
+    pub shop_regen_bonus: f32,
+    pub shop_luck_bonus: f32,
     pub contract_kind: ContractKind,
     pub contract_progress: f32,
     pub contract_target: f32,
@@ -104,6 +113,7 @@ impl RunCheckpoint {
             weapon_damage: game.weapon_damage,
             curse_stacks: game.curse_stacks,
             daily_day: game.daily_day,
+            mutator: game.mutator,
             damage_taken: game.damage_taken,
             xp_collected: game.xp_collected,
             rerolls: game.rerolls,
@@ -127,6 +137,14 @@ impl RunCheckpoint {
             shop_might_bonus: game.shop_might_bonus,
             shop_magnet_bonus: game.shop_magnet_bonus,
             shop_max_hp_bonus: game.shop_max_hp_bonus,
+            shop_cooldown_bonus: game.shop_cooldown_bonus,
+            shop_crit_bonus: game.shop_crit_bonus,
+            shop_armor_bonus: game.shop_armor_bonus,
+            shop_greed_bonus: game.shop_greed_bonus,
+            shop_area_bonus: game.shop_area_bonus,
+            shop_speed_bonus: game.shop_speed_bonus,
+            shop_regen_bonus: game.shop_regen_bonus,
+            shop_luck_bonus: game.shop_luck_bonus,
             contract_kind: game.contract.kind,
             contract_progress: game.contract.progress,
             contract_target: game.contract.target,
@@ -241,6 +259,14 @@ impl RunCheckpoint {
         game.shop_might_bonus = self.shop_might_bonus;
         game.shop_magnet_bonus = self.shop_magnet_bonus;
         game.shop_max_hp_bonus = self.shop_max_hp_bonus;
+        game.shop_cooldown_bonus = self.shop_cooldown_bonus;
+        game.shop_crit_bonus = self.shop_crit_bonus;
+        game.shop_armor_bonus = self.shop_armor_bonus;
+        game.shop_greed_bonus = self.shop_greed_bonus;
+        game.shop_area_bonus = self.shop_area_bonus;
+        game.shop_speed_bonus = self.shop_speed_bonus;
+        game.shop_regen_bonus = self.shop_regen_bonus;
+        game.shop_luck_bonus = self.shop_luck_bonus;
         game.recompute_stats(meta);
         game.wave = self.wave.max(1);
         game.wave_timer = self.wave_timer.max(1.0);
@@ -263,6 +289,7 @@ impl RunCheckpoint {
         game.weapon_damage = self.weapon_damage;
         game.curse_stacks = self.curse_stacks;
         game.daily_day = self.daily_day;
+        game.mutator = self.mutator;
         game.damage_taken = self.damage_taken;
         game.xp_collected = self.xp_collected;
         game.rerolls = self.rerolls;
@@ -326,6 +353,9 @@ impl RunCheckpoint {
         if let Some(day) = self.daily_day {
             out.push_str(&format!("daily_day={day}\n"));
         }
+        if self.mutator != crate::game::RunMutator::Standard {
+            out.push_str(&format!("mutator={}\n", self.mutator.index()));
+        }
         for (index, dmg) in self.weapon_damage.iter().enumerate() {
             if *dmg > 0.0 {
                 out.push_str(&format!("weapon_dmg_{index}={dmg}\n"));
@@ -350,6 +380,33 @@ impl RunCheckpoint {
         }
         for (kind, level) in &self.passives {
             out.push_str(&format!("passive={},{}\n", passive_index(*kind), level));
+        }
+        if self.shop_cooldown_bonus > 0.0 {
+            out.push_str(&format!(
+                "shop_cooldown_bonus={}\n",
+                self.shop_cooldown_bonus
+            ));
+        }
+        if self.shop_crit_bonus > 0.0 {
+            out.push_str(&format!("shop_crit_bonus={}\n", self.shop_crit_bonus));
+        }
+        if self.shop_armor_bonus > 0.0 {
+            out.push_str(&format!("shop_armor_bonus={}\n", self.shop_armor_bonus));
+        }
+        if self.shop_greed_bonus > 0.0 {
+            out.push_str(&format!("shop_greed_bonus={}\n", self.shop_greed_bonus));
+        }
+        if self.shop_area_bonus > 0.0 {
+            out.push_str(&format!("shop_area_bonus={}\n", self.shop_area_bonus));
+        }
+        if self.shop_speed_bonus > 0.0 {
+            out.push_str(&format!("shop_speed_bonus={}\n", self.shop_speed_bonus));
+        }
+        if self.shop_regen_bonus > 0.0 {
+            out.push_str(&format!("shop_regen_bonus={}\n", self.shop_regen_bonus));
+        }
+        if self.shop_luck_bonus > 0.0 {
+            out.push_str(&format!("shop_luck_bonus={}\n", self.shop_luck_bonus));
         }
         out.push_str(&format!("shop_rerolls={}\n", self.shop_rerolls));
         for (index, price) in &self.shop_offers {
@@ -541,6 +598,12 @@ impl RunCheckpoint {
             daily_day: fields
                 .get("daily_day")
                 .and_then(|value| value.parse::<u32>().ok()),
+            mutator: crate::game::RunMutator::from_index(
+                fields
+                    .get("mutator")
+                    .and_then(|value| value.parse::<usize>().ok())
+                    .unwrap_or(0),
+            ),
             weapon_damage: std::array::from_fn(|index| {
                 let key = format!("weapon_dmg_{index}");
                 fields
@@ -563,6 +626,14 @@ impl RunCheckpoint {
             shop_might_bonus: number("shop_might_bonus")?,
             shop_magnet_bonus: number("shop_magnet_bonus")?,
             shop_max_hp_bonus: number("shop_max_hp_bonus")?,
+            shop_cooldown_bonus: optional_number("shop_cooldown_bonus").max(0.0),
+            shop_crit_bonus: optional_number("shop_crit_bonus").max(0.0),
+            shop_armor_bonus: optional_number("shop_armor_bonus").max(0.0),
+            shop_greed_bonus: optional_number("shop_greed_bonus").max(0.0),
+            shop_area_bonus: optional_number("shop_area_bonus").max(0.0),
+            shop_speed_bonus: optional_number("shop_speed_bonus").max(0.0),
+            shop_regen_bonus: optional_number("shop_regen_bonus").max(0.0),
+            shop_luck_bonus: optional_number("shop_luck_bonus").max(0.0),
             contract_kind: contract_from_index(int("contract_kind")? as usize)?,
             contract_progress: number("contract_progress")?,
             contract_target: number("contract_target")?,
@@ -619,6 +690,18 @@ fn contract_index(kind: ContractKind) -> usize {
         ContractKind::Quartermaster => 3,
         ContractKind::Evolutionist => 4,
         ContractKind::Endurance => 5,
+        ContractKind::GoldHoarder => 6,
+        ContractKind::WeaponCollector => 7,
+        ContractKind::ApexSlayer => 8,
+        ContractKind::GrandHoarder => 9,
+        ContractKind::Slayer250 => 10,
+        ContractKind::BossDominator => 11,
+        ContractKind::XpHarvest => 12,
+        ContractKind::LongRun => 13,
+        ContractKind::FullArsenal => 14,
+        ContractKind::EliteBane => 15,
+        ContractKind::GoldBaron => 16,
+        ContractKind::Slayer500 => 17,
     }
 }
 fn contract_from_index(index: usize) -> Result<ContractKind, String> {
@@ -629,6 +712,18 @@ fn contract_from_index(index: usize) -> Result<ContractKind, String> {
         3 => Ok(ContractKind::Quartermaster),
         4 => Ok(ContractKind::Evolutionist),
         5 => Ok(ContractKind::Endurance),
+        6 => Ok(ContractKind::GoldHoarder),
+        7 => Ok(ContractKind::WeaponCollector),
+        8 => Ok(ContractKind::ApexSlayer),
+        9 => Ok(ContractKind::GrandHoarder),
+        10 => Ok(ContractKind::Slayer250),
+        11 => Ok(ContractKind::BossDominator),
+        12 => Ok(ContractKind::XpHarvest),
+        13 => Ok(ContractKind::LongRun),
+        14 => Ok(ContractKind::FullArsenal),
+        15 => Ok(ContractKind::EliteBane),
+        16 => Ok(ContractKind::GoldBaron),
+        17 => Ok(ContractKind::Slayer500),
         _ => Err("Неизвестный контракт".to_string()),
     }
 }
@@ -704,6 +799,7 @@ mod tests {
             weapon_damage: [0.0; 8],
             curse_stacks: 0,
             daily_day: None,
+            mutator: crate::game::RunMutator::Standard,
             damage_taken: 80.0,
             xp_collected: 330.0,
             rerolls: 2,
@@ -718,6 +814,14 @@ mod tests {
             shop_might_bonus: 0.08,
             shop_magnet_bonus: 0.0,
             shop_max_hp_bonus: 12.0,
+            shop_cooldown_bonus: 0.04,
+            shop_crit_bonus: 0.05,
+            shop_armor_bonus: 1.0,
+            shop_greed_bonus: 0.15,
+            shop_area_bonus: 0.10,
+            shop_speed_bonus: 15.0,
+            shop_regen_bonus: 0.4,
+            shop_luck_bonus: 0.12,
             contract_kind: ContractKind::BossBreaker,
             contract_progress: 1.0,
             contract_target: 2.0,

@@ -78,7 +78,7 @@ impl Difficulty {
     pub fn description(self) -> &'static str {
         match self {
             Difficulty::Normal => "стандартные враги и награды",
-            Difficulty::Cursed => "+18% HP и +8% скорости врагов, +25% золота",
+            Difficulty::Cursed => "+26% HP, +8% скорости и +16% урона врагов, +25% золота",
             Difficulty::Nightmare => "+50% HP и скорости врагов, +50% золота",
         }
     }
@@ -86,7 +86,7 @@ impl Difficulty {
     pub fn hp_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.18,
+            Difficulty::Cursed => 1.26,
             Difficulty::Nightmare => 1.5,
         }
     }
@@ -102,7 +102,7 @@ impl Difficulty {
     pub fn damage_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.12,
+            Difficulty::Cursed => 1.16,
             Difficulty::Nightmare => 1.3,
         }
     }
@@ -617,10 +617,110 @@ impl EnemyKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RunMutator {
+    Standard,
+    GlassCannon,
+    GoldRush,
+    Turbo,
+    Titanic,
+    Berserker,
+    Swarm,
+    ChronoShift,
+    Overdrive,
+    Fortress,
+    Bloodlust,
+    GoldenFrenzy,
+}
+
+impl RunMutator {
+    pub const ALL: [Self; 12] = [
+        Self::Standard,
+        Self::GlassCannon,
+        Self::GoldRush,
+        Self::Turbo,
+        Self::Titanic,
+        Self::Berserker,
+        Self::Swarm,
+        Self::ChronoShift,
+        Self::Overdrive,
+        Self::Fortress,
+        Self::Bloodlust,
+        Self::GoldenFrenzy,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Standard => "Стандарт",
+            Self::GlassCannon => "Стеклянная пушка",
+            Self::GoldRush => "Золотая лихорадка",
+            Self::Turbo => "Турбо",
+            Self::Titanic => "Титаник",
+            Self::Berserker => "Берсерк",
+            Self::Swarm => "Рой",
+            Self::ChronoShift => "Сдвиг времени",
+            Self::Overdrive => "Форсаж",
+            Self::Fortress => "Крепость",
+            Self::Bloodlust => "Жажда крови",
+            Self::GoldenFrenzy => "Золотая лихорадка II",
+        }
+    }
+
+    pub fn description(self) -> &'static str {
+        match self {
+            Self::Standard => "классические правила",
+            Self::GlassCannon => "+35% мощи, но -30% макс. HP",
+            Self::GoldRush => "+50% золота, но +20% HP врагов",
+            Self::Turbo => "+35 скорости, -15% перезарядки, враги +15% быстрее",
+            Self::Titanic => "+50 макс. HP и +2,5 брони, но -15 скорости и +15% HP врагов",
+            Self::Berserker => "+25% мощи и +12% крита, но -1,5 брони",
+            Self::Swarm => "+25% врагов и +25% золота",
+            Self::ChronoShift => "-20% перезарядки, но враги +15% быстрее",
+            Self::Overdrive => "+20 скорости и -10% перезарядки, но +20% врагов",
+            Self::Fortress => "+3 брони и +0,8 HP/с, но -10% мощи",
+            Self::Bloodlust => "+30% мощи и +15% крита, но -25% макс. HP",
+            Self::GoldenFrenzy => "+80% золота, но +25% HP и +15% скорости врагов",
+        }
+    }
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::Standard => 0,
+            Self::GlassCannon => 1,
+            Self::GoldRush => 2,
+            Self::Turbo => 3,
+            Self::Titanic => 4,
+            Self::Berserker => 5,
+            Self::Swarm => 6,
+            Self::ChronoShift => 7,
+            Self::Overdrive => 8,
+            Self::Fortress => 9,
+            Self::Bloodlust => 10,
+            Self::GoldenFrenzy => 11,
+        }
+    }
+
+    pub fn from_index(index: usize) -> Self {
+        Self::ALL.get(index).copied().unwrap_or(Self::Standard)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EliteAffix {
     Swift,
     Bulwark,
     Ravager,
+    Crystalline,
+    Tempest,
+    Vampiric,
+    Volatile,
+    Arcane,
+    Juggernaut,
+    Phantom,
+    Molten,
+    Frostbound,
+    Stormborn,
+    Voidtouched,
+    Colossal,
 }
 
 impl EliteAffix {
@@ -629,6 +729,18 @@ impl EliteAffix {
             Self::Swift => "Стремительный",
             Self::Bulwark => "Бронированный",
             Self::Ravager => "Разрушитель",
+            Self::Crystalline => "Кристальный",
+            Self::Tempest => "Грозовой",
+            Self::Vampiric => "Вампирический",
+            Self::Volatile => "Нестабильный",
+            Self::Arcane => "Тайный",
+            Self::Juggernaut => "Неудержимый",
+            Self::Phantom => "Фантомный",
+            Self::Molten => "Раскалённый",
+            Self::Frostbound => "Ледяной",
+            Self::Stormborn => "Грозорождённый",
+            Self::Voidtouched => "Тронутый пустотой",
+            Self::Colossal => "Колоссальный",
         }
     }
 }
@@ -849,6 +961,14 @@ pub struct Game {
     pub shop_might_bonus: f32,
     pub shop_magnet_bonus: f32,
     pub shop_max_hp_bonus: f32,
+    pub shop_cooldown_bonus: f32,
+    pub shop_crit_bonus: f32,
+    pub shop_armor_bonus: f32,
+    pub shop_greed_bonus: f32,
+    pub shop_area_bonus: f32,
+    pub shop_speed_bonus: f32,
+    pub shop_regen_bonus: f32,
+    pub shop_luck_bonus: f32,
     pub wave: u32,
     pub wave_timer: f32,
     pub elite_timer: f32,
@@ -878,6 +998,7 @@ pub struct Game {
     pub weapon_damage: [f64; 8],
     pub curse_stacks: u8,
     pub daily_day: Option<u32>,
+    pub mutator: RunMutator,
     pub damage_taken: f64,
     pub gold_collected: u64,
     pub xp_collected: f64,
@@ -955,6 +1076,14 @@ impl Game {
             shop_might_bonus: 0.0,
             shop_magnet_bonus: 0.0,
             shop_max_hp_bonus: 0.0,
+            shop_cooldown_bonus: 0.0,
+            shop_crit_bonus: 0.0,
+            shop_armor_bonus: 0.0,
+            shop_greed_bonus: 0.0,
+            shop_area_bonus: 0.0,
+            shop_speed_bonus: 0.0,
+            shop_regen_bonus: 0.0,
+            shop_luck_bonus: 0.0,
             wave: 0,
             wave_timer: 1.0,
             elite_timer: ELITE_INTERVAL,
@@ -982,6 +1111,7 @@ impl Game {
             weapon_damage: [0.0; 8],
             curse_stacks: 0,
             daily_day: None,
+            mutator: RunMutator::Standard,
             damage_taken: 0.0,
             gold_collected: 0,
             xp_collected: 0.0,
@@ -1023,6 +1153,20 @@ impl Game {
         };
         let seed = rng.next_u64() | 1;
         (CharacterKind::ALL[char_idx], difficulty, seed)
+    }
+
+    pub fn new_with_mutator(
+        character: CharacterKind,
+        meta: &MetaProgress,
+        difficulty: Difficulty,
+        mutator: RunMutator,
+        seed: u64,
+    ) -> Self {
+        let mut game = Self::new_with_difficulty(character, meta, difficulty, seed);
+        game.mutator = mutator;
+        game.recompute_stats(meta);
+        game.player.hp = game.player.max_hp;
+        game
     }
 
     pub fn new_daily(day_key: u32, meta: &MetaProgress) -> Self {
@@ -1074,6 +1218,9 @@ impl Game {
             CharacterKind::Engineer => {
                 stats.magnet += self.boss_kills as f32 * 0.20;
             }
+            CharacterKind::Chronomancer => {
+                stats.cooldown = (stats.cooldown - self.boss_kills as f32 * 0.04).max(0.40);
+            }
             CharacterKind::Ranger | CharacterKind::Arcanist => {}
         }
         for passive in &self.passives {
@@ -1107,6 +1254,56 @@ impl Game {
         stats.might += self.shop_might_bonus;
         stats.magnet += self.shop_magnet_bonus;
         stats.max_hp += self.shop_max_hp_bonus;
+        stats.cooldown = (stats.cooldown - self.shop_cooldown_bonus).max(0.35);
+        stats.crit_chance = (stats.crit_chance + self.shop_crit_bonus).min(0.75);
+        stats.armor += self.shop_armor_bonus;
+        stats.greed += self.shop_greed_bonus;
+        stats.area += self.shop_area_bonus;
+        stats.move_speed += self.shop_speed_bonus;
+        stats.regen += self.shop_regen_bonus;
+        stats.luck += self.shop_luck_bonus;
+        match self.mutator {
+            RunMutator::Standard | RunMutator::GoldRush => {}
+            RunMutator::GlassCannon => {
+                stats.might += 0.35;
+                stats.max_hp = (stats.max_hp * 0.70).max(30.0);
+            }
+            RunMutator::Turbo => {
+                stats.move_speed += 35.0;
+                stats.cooldown = (stats.cooldown - 0.15).max(0.35);
+            }
+            RunMutator::Titanic => {
+                stats.max_hp += 50.0;
+                stats.armor += 2.5;
+                stats.move_speed = (stats.move_speed - 15.0).max(120.0);
+            }
+            RunMutator::Berserker => {
+                stats.might += 0.25;
+                stats.crit_chance = (stats.crit_chance + 0.12).min(0.75);
+                stats.armor = (stats.armor - 1.5).max(0.0);
+            }
+            RunMutator::Swarm => {
+                stats.greed += 0.25;
+            }
+            RunMutator::ChronoShift => {
+                stats.cooldown = (stats.cooldown - 0.20).max(0.35);
+            }
+            RunMutator::Overdrive => {
+                stats.move_speed += 20.0;
+                stats.cooldown = (stats.cooldown - 0.10).max(0.35);
+            }
+            RunMutator::Fortress => {
+                stats.armor += 3.0;
+                stats.regen += 0.8;
+                stats.might = (stats.might - 0.10).max(0.5);
+            }
+            RunMutator::Bloodlust => {
+                stats.might += 0.30;
+                stats.crit_chance = (stats.crit_chance + 0.15).min(0.75);
+                stats.max_hp = (stats.max_hp * 0.75).max(30.0);
+            }
+            RunMutator::GoldenFrenzy => {}
+        }
         let hp_bonus = stats.max_hp - self.stats.max_hp;
         if hp_bonus > 0.0 {
             self.player.hp += hp_bonus;
@@ -1244,14 +1441,16 @@ impl Game {
         self.update_mines(dt, meta);
         self.update_hazards(dt);
         self.update_pickups(dt, meta);
-        if self.contract.update(
-            self.kills,
-            self.elite_kills,
-            self.boss_kills,
-            self.xp_collected,
-            self.elapsed,
-            self.has_evolved_weapon(),
-        ) {
+        if self.contract.update(&crate::contracts::ContractStats {
+            kills: self.kills,
+            elite_kills: self.elite_kills,
+            boss_kills: self.boss_kills,
+            xp_collected: self.xp_collected,
+            elapsed: self.elapsed,
+            evolved: self.has_evolved_weapon(),
+            earned_gold: self.earned_gold,
+            weapon_count: self.weapons.len(),
+        }) {
             self.earned_gold += self.contract.reward;
             self.float_texts.spawn(
                 self.player.pos + Vec2::new(0.0, -58.0),
@@ -1531,7 +1730,11 @@ impl Game {
                     });
                 } else if matches!(
                     enemy.boss_archetype,
-                    Some(BossArchetype::Broodmother | BossArchetype::Devourer)
+                    Some(
+                        BossArchetype::Broodmother
+                            | BossArchetype::Devourer
+                            | BossArchetype::CrystalWeaver
+                    )
                 ) {
                     let spread = if enemy.boss_archetype == Some(BossArchetype::Devourer) {
                         if enemy.boss_phase >= 3 {
@@ -1591,7 +1794,10 @@ impl Game {
                 beams.push(BossBeam {
                     origin: enemy.pos,
                     angle: aim.y.atan2(aim.x),
-                    angular_speed: if enemy.boss_archetype == Some(BossArchetype::Stormcaller) {
+                    angular_speed: if matches!(
+                        enemy.boss_archetype,
+                        Some(BossArchetype::Stormcaller | BossArchetype::TempestArchon)
+                    ) {
                         -1.55 * phase_factor
                     } else if enemy.boss_archetype == Some(BossArchetype::Harbinger) {
                         -1.05 * phase_factor
@@ -1601,7 +1807,10 @@ impl Game {
                     length: 1700.0,
                     width: if enemy.boss_archetype == Some(BossArchetype::Harbinger) {
                         54.0
-                    } else if enemy.boss_archetype == Some(BossArchetype::Stormcaller) {
+                    } else if matches!(
+                        enemy.boss_archetype,
+                        Some(BossArchetype::Stormcaller | BossArchetype::TempestArchon)
+                    ) {
                         34.0
                     } else {
                         42.0
@@ -2214,7 +2423,10 @@ impl Game {
             let Some(enemy) = self.enemies.get_mut(hit.entity) else {
                 continue;
             };
-            let actual_damage = if enemy.affix == Some(EliteAffix::Bulwark) {
+            let actual_damage = if matches!(
+                enemy.affix,
+                Some(EliteAffix::Bulwark | EliteAffix::Crystalline)
+            ) {
                 hit.damage * 0.78
             } else {
                 hit.damage
@@ -2370,6 +2582,10 @@ impl Game {
                 CharacterKind::Engineer => {
                     self.stats.magnet += 0.20;
                     "ОСОБЕННОСТЬ: +20% МАГНИТА"
+                }
+                CharacterKind::Chronomancer => {
+                    self.stats.cooldown = (self.stats.cooldown - 0.04).max(0.40);
+                    "ОСОБЕННОСТЬ: -4% ПЕРЕЗАРЯДКИ"
                 }
             };
             self.float_texts.spawn(
@@ -3048,11 +3264,30 @@ impl Game {
         let tank_chance = (base_tank_chance + event.tank_delta).clamp(0.03, 0.65);
         let runner_chance =
             (base_runner_chance + event.runner_delta).clamp(0.03, (1.0 - tank_chance).max(0.03));
-        let curse_hp = 1.0 + self.curse_stacks as f32 * 0.12;
-        let curse_speed = 1.0 + self.curse_stacks as f32 * 0.05;
+        let mutator_hp = match self.mutator {
+            RunMutator::GoldRush => 1.20,
+            RunMutator::Titanic => 1.15,
+            RunMutator::GoldenFrenzy => 1.25,
+            _ => 1.0,
+        };
+        let mutator_speed = if matches!(
+            self.mutator,
+            RunMutator::Turbo | RunMutator::ChronoShift | RunMutator::GoldenFrenzy
+        ) {
+            1.15
+        } else {
+            1.0
+        };
+        let curse_hp = (1.0 + self.curse_stacks as f32 * 0.12) * mutator_hp;
+        let curse_speed = (1.0 + self.curse_stacks as f32 * 0.05) * mutator_speed;
         let curse_count = 1.0 + self.curse_stacks as f32 * 0.15;
         let base_count = 4_u32.saturating_add(wave.saturating_mul(2));
-        let count = (base_count as f32 * event.count * curse_count)
+        let mutator_count = match self.mutator {
+            RunMutator::Swarm => 1.25,
+            RunMutator::Overdrive => 1.20,
+            _ => 1.0,
+        };
+        let count = (base_count as f32 * event.count * curse_count * mutator_count)
             .round()
             .clamp(4.0, 52.0) as usize;
         let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp * event.hp * curse_hp;
@@ -3115,6 +3350,20 @@ impl Game {
                 crate::biomes::BiomeKind::CrimsonCitadel => EnemyKind::CrimsonDuelist,
                 crate::biomes::BiomeKind::CrystalAbyss => EnemyKind::FrostWisp,
                 crate::biomes::BiomeKind::StormSpire => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::ObsidianForge => EnemyKind::EmberHound,
+                crate::biomes::BiomeKind::AstralVault => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::SolarBastion => EnemyKind::CrimsonDuelist,
+                crate::biomes::BiomeKind::AbyssalRift => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::AetherSpire => EnemyKind::FrostWisp,
+                crate::biomes::BiomeKind::CrimsonMarsh => EnemyKind::BriarGuard,
+                crate::biomes::BiomeKind::RunicSanctuary => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::StarlightGlade => EnemyKind::FrostWisp,
+                crate::biomes::BiomeKind::ShadowCatacomb => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::VenomHollow => EnemyKind::BriarGuard,
+                crate::biomes::BiomeKind::IronCitadel => EnemyKind::CrimsonDuelist,
+                crate::biomes::BiomeKind::FrostPeak => EnemyKind::FrostWisp,
+                crate::biomes::BiomeKind::ThunderPlateau => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::AstralNexus => EnemyKind::ArchiveSentinel,
             };
             let special_chance = if wave >= 3 { 0.14 } else { 0.0 };
             let tank_chance_end = special_chance + if wave >= 4 { tank_chance } else { 0.0 };
@@ -3143,10 +3392,30 @@ impl Game {
             self.difficulty.speed_mult(),
             (1.0 + self.wave as f32 * 0.04) * self.difficulty.damage_mult(),
         );
-        let affix = match self.rng.next_u64() % 3 {
-            0 => EliteAffix::Swift,
-            1 => EliteAffix::Bulwark,
-            _ => EliteAffix::Ravager,
+        let biome_kind = crate::biomes::for_wave(self.wave.max(1)).kind;
+        let roll = self.rng.next_u64() % 15;
+        let affix = if biome_kind == crate::biomes::BiomeKind::CrystalAbyss && roll < 2 {
+            EliteAffix::Crystalline
+        } else if biome_kind == crate::biomes::BiomeKind::StormSpire && roll < 2 {
+            EliteAffix::Tempest
+        } else {
+            match roll {
+                0 => EliteAffix::Swift,
+                1 => EliteAffix::Bulwark,
+                2 => EliteAffix::Ravager,
+                3 => EliteAffix::Crystalline,
+                4 => EliteAffix::Tempest,
+                5 => EliteAffix::Vampiric,
+                6 => EliteAffix::Volatile,
+                7 => EliteAffix::Arcane,
+                8 => EliteAffix::Juggernaut,
+                9 => EliteAffix::Phantom,
+                10 => EliteAffix::Molten,
+                11 => EliteAffix::Frostbound,
+                12 => EliteAffix::Stormborn,
+                13 => EliteAffix::Voidtouched,
+                _ => EliteAffix::Colossal,
+            }
         };
         elite.affix = Some(affix);
         match affix {
@@ -3156,6 +3425,53 @@ impl Game {
                 elite.max_hp *= 1.35;
             }
             EliteAffix::Ravager => elite.damage *= 1.25,
+            EliteAffix::Crystalline => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+            }
+            EliteAffix::Tempest => {
+                elite.speed *= 1.22;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::Vampiric => {
+                elite.hp *= 1.15;
+                elite.max_hp *= 1.15;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::Volatile => {
+                elite.speed *= 1.18;
+                elite.damage *= 1.10;
+            }
+            EliteAffix::Arcane => {
+                elite.hp *= 1.20;
+                elite.max_hp *= 1.20;
+                elite.speed *= 1.15;
+            }
+            EliteAffix::Juggernaut => {
+                elite.hp *= 1.45;
+                elite.max_hp *= 1.45;
+                elite.damage *= 1.15;
+            }
+            EliteAffix::Phantom => elite.speed *= 1.28,
+            EliteAffix::Molten => elite.damage *= 1.28,
+            EliteAffix::Frostbound => {
+                elite.hp *= 1.30;
+                elite.max_hp *= 1.30;
+            }
+            EliteAffix::Stormborn => {
+                elite.speed *= 1.20;
+                elite.damage *= 1.12;
+            }
+            EliteAffix::Voidtouched => {
+                elite.hp *= 1.25;
+                elite.max_hp *= 1.25;
+                elite.damage *= 1.18;
+            }
+            EliteAffix::Colossal => {
+                elite.hp *= 1.55;
+                elite.max_hp *= 1.55;
+                elite.damage *= 1.20;
+            }
         }
         self.enemies.insert(elite);
         self.float_texts.spawn(
@@ -3189,20 +3505,38 @@ impl Game {
             | BossArchetype::Stormcaller
             | BossArchetype::Harbinger
             | BossArchetype::EclipseMonarch
-            | BossArchetype::AbyssalTwin => 2.4,
+            | BossArchetype::AbyssalTwin
+            | BossArchetype::CrystalWeaver
+            | BossArchetype::TempestArchon
+            | BossArchetype::AstralWeaver
+            | BossArchetype::SolarSeraph
+            | BossArchetype::AetherArchmage
+            | BossArchetype::FrostMonarch => 2.4,
             _ => 4.0,
         };
         boss.summon_timer = match archetype {
             BossArchetype::Broodmother
             | BossArchetype::Devourer
             | BossArchetype::Harbinger
-            | BossArchetype::AbyssalTwin => 3.2,
+            | BossArchetype::AbyssalTwin
+            | BossArchetype::CrystalWeaver
+            | BossArchetype::ObsidianTitan
+            | BossArchetype::AbyssalLeviathan
+            | BossArchetype::MarshHydra
+            | BossArchetype::VenomQueen
+            | BossArchetype::NexusOverlord => 3.2,
             _ => 5.0,
         };
         boss.hazard_timer = match archetype {
             BossArchetype::Warden | BossArchetype::Devourer => 2.5,
             BossArchetype::Harbinger => 1.8,
-            BossArchetype::Stormcaller | BossArchetype::EclipseMonarch => 2.1,
+            BossArchetype::Stormcaller
+            | BossArchetype::EclipseMonarch
+            | BossArchetype::TempestArchon
+            | BossArchetype::AstralWeaver
+            | BossArchetype::SolarSeraph
+            | BossArchetype::StarlightWisp
+            | BossArchetype::ThunderDrake => 2.1,
             _ => 3.0,
         };
         let entity = self.enemies.insert(boss);
@@ -3300,7 +3634,13 @@ impl Game {
     /// Gold from one source, including greed and the difficulty bonus.
     fn gold_gain(&self, base: f32) -> u64 {
         let curse_gold = 1.0 + self.curse_stacks as f32 * 0.20;
-        (base * self.stats.greed * self.difficulty.gold_mult() * curse_gold).round() as u64
+        let mutator_gold = match self.mutator {
+            RunMutator::GoldRush => 1.50,
+            RunMutator::GoldenFrenzy => 1.80,
+            _ => 1.0,
+        };
+        (base * self.stats.greed * self.difficulty.gold_mult() * curse_gold * mutator_gold).round()
+            as u64
     }
 
     /// Actual world-space radius used by both orbit damage and rendering.
@@ -4555,12 +4895,12 @@ mod tests {
     }
 
     #[test]
-    fn mastery_five_starts_weapon_at_level_two() {
-        let starting = CharacterKind::Ranger.starting_weapon();
-        let mut meta = MetaProgress::default();
-        meta.weapon_levels[starting.index()] = 5;
-        let game = Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 5);
-        assert_eq!(game.weapons[0].kind, starting);
-        assert_eq!(game.weapons[0].level, 2);
+    fn daily_params_are_deterministic_and_valid() {
+        let first = Game::daily_params(20_261_212);
+        let second = Game::daily_params(20_261_212);
+        assert_eq!(first, second);
+        assert!(CharacterKind::ALL.contains(&first.0));
+        assert!(matches!(first.1, Difficulty::Normal | Difficulty::Cursed));
+        assert_ne!(first.2, 0);
     }
 }

@@ -105,6 +105,20 @@ impl HeroTrait {
                 crit_chance: 0.0,
                 luck: 0.0,
             },
+            CharacterKind::Chronomancer => Self {
+                name: "Петля времени",
+                description: "-5% перезарядки и +4% крит. шанса",
+                boss_reward: "-4% перезарядки за босса",
+                might: 0.0,
+                armor: 0.0,
+                regen: 0.0,
+                move_speed: 0.0,
+                area: 0.0,
+                cooldown: -0.05,
+                magnet: 0.0,
+                crit_chance: 0.04,
+                luck: 0.0,
+            },
         }
     }
 

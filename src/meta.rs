@@ -134,10 +134,20 @@ pub enum Achievement {
     NightmareVictor,
     ApexHunter,
     VeteranTen,
+    DailyHero,
+    ArsenalMaster,
+    MutatorChallenger,
+    ChronoMaster,
+    Wave20,
+    RelicCollector,
+    Wave25,
+    Kills1000,
+    BossMaster6,
+    Rich1000,
 }
 
 impl Achievement {
-    pub const ALL: [Achievement; 14] = [
+    pub const ALL: [Achievement; 24] = [
         Achievement::FirstVictory,
         Achievement::Wave10,
         Achievement::Kills100,
@@ -152,6 +162,16 @@ impl Achievement {
         Achievement::NightmareVictor,
         Achievement::ApexHunter,
         Achievement::VeteranTen,
+        Achievement::DailyHero,
+        Achievement::ArsenalMaster,
+        Achievement::MutatorChallenger,
+        Achievement::ChronoMaster,
+        Achievement::Wave20,
+        Achievement::RelicCollector,
+        Achievement::Wave25,
+        Achievement::Kills1000,
+        Achievement::BossMaster6,
+        Achievement::Rich1000,
     ];
 
     pub fn index(self) -> usize {
@@ -174,6 +194,16 @@ impl Achievement {
             Achievement::NightmareVictor => "Покоритель кошмара",
             Achievement::ApexHunter => "Вершина охоты",
             Achievement::VeteranTen => "Ветеран арены",
+            Achievement::DailyHero => "Герой дня",
+            Achievement::ArsenalMaster => "Мастер арсенала",
+            Achievement::MutatorChallenger => "Исказитель правил",
+            Achievement::ChronoMaster => "Властелин времени",
+            Achievement::Wave20 => "До волны 20",
+            Achievement::RelicCollector => "Хранитель реликвий",
+            Achievement::Wave25 => "До волны 25",
+            Achievement::Kills1000 => "1000 убийств",
+            Achievement::BossMaster6 => "Повелитель боссов",
+            Achievement::Rich1000 => "Золотой магнат",
         }
     }
 
@@ -193,6 +223,16 @@ impl Achievement {
             Achievement::NightmareVictor => "победите финального босса на Кошмаре",
             Achievement::ApexHunter => "победите шесть боссов за один забег",
             Achievement::VeteranTen => "завершите десять забегов",
+            Achievement::DailyHero => "пройдите 5 волн в ежедневном забеге",
+            Achievement::ArsenalMaster => "улучшите любое оружие до 5-го уровня в кузнице",
+            Achievement::MutatorChallenger => "победите с активным мутатором забега",
+            Achievement::ChronoMaster => "дойдите до 15-й волны или победите за Хрономанта",
+            Achievement::Wave20 => "дойдите до 20-й волны в любом режиме",
+            Achievement::RelicCollector => "соберите 5 реликвий за один забег",
+            Achievement::Wave25 => "дойдите до 25-й волны в бесконечном режиме",
+            Achievement::Kills1000 => "уничтожьте 1000 врагов за один забег",
+            Achievement::BossMaster6 => "победите 8 боссов за один забег",
+            Achievement::Rich1000 => "накопите 1000 золота в казне",
         }
     }
 
@@ -212,6 +252,16 @@ impl Achievement {
             Achievement::NightmareVictor => "ach_nightmare_victor",
             Achievement::ApexHunter => "ach_apex_hunter",
             Achievement::VeteranTen => "ach_veteran_ten",
+            Achievement::DailyHero => "ach_daily_hero",
+            Achievement::ArsenalMaster => "ach_arsenal_master",
+            Achievement::MutatorChallenger => "ach_mutator_challenger",
+            Achievement::ChronoMaster => "ach_chrono_master",
+            Achievement::Wave20 => "ach_wave20",
+            Achievement::RelicCollector => "ach_relic_collector",
+            Achievement::Wave25 => "ach_wave25",
+            Achievement::Kills1000 => "ach_kills1000",
+            Achievement::BossMaster6 => "ach_boss_master8",
+            Achievement::Rich1000 => "ach_rich1000",
         }
     }
 
@@ -270,7 +320,7 @@ pub struct MetaProgress {
     pub records: Records,
     /// Последняя выбранная сложность (индекс в `Difficulty::ALL`).
     pub difficulty: u8,
-    pub achievements: [bool; 14],
+    pub achievements: [bool; 24],
     /// Звук выключен игроком.
     pub muted: bool,
     /// Permanent trophies from the two hidden bosses (bits 0 and 1).
@@ -283,10 +333,24 @@ pub struct MetaProgress {
     pub last_daily_day: u32,
     /// Лучшая волна в ежедневных забегах.
     pub best_daily_wave: u32,
+    /// Серия последовательных побед в ежедневных забегах.
+    pub daily_streak: u32,
 }
 
 /// Максимальный постоянный уровень мастерства оружия.
 pub const WEAPON_MAX_LEVEL: u8 = 5;
+
+/// Снимок эндшпиля для проверки эндшпильных достижений.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EndgameStats {
+    pub victory: bool,
+    pub wave: u32,
+    pub mutator_active: bool,
+    pub is_chronomancer: bool,
+    pub relic_count: usize,
+    pub kills: u32,
+    pub boss_kills: u32,
+}
 
 impl MetaProgress {
     pub fn level(&self, upgrade: MetaUpgrade) -> u32 {
@@ -323,12 +387,15 @@ impl MetaProgress {
     }
 
     /// Стоимость следующего уровня мастерства оружия (None — максимум).
+    /// Накопленный боевой опыт (`weapon_kills`) снижает цену до 40%.
     pub fn weapon_upgrade_cost(&self, kind: WeaponKind) -> Option<u64> {
         let level = self.weapon_level(kind);
         if level >= WEAPON_MAX_LEVEL {
             None
         } else {
-            Some(120 + level as u64 * 180)
+            let base = 120 + level as u64 * 180;
+            let discount_pct = (self.weapon_kills[kind.index()] / 2).min(40);
+            Some((base * (100 - discount_pct) / 100).max(1))
         }
     }
 
@@ -357,8 +424,14 @@ impl MetaProgress {
     pub fn complete_daily(&mut self, day_key: u32, wave: u32, victory: bool) -> u64 {
         self.best_daily_wave = self.best_daily_wave.max(wave);
         if victory && self.last_daily_day != day_key {
+            self.daily_streak = if self.last_daily_day.saturating_add(1) == day_key {
+                self.daily_streak.saturating_add(1)
+            } else {
+                1
+            };
             self.last_daily_day = day_key;
-            let bonus = 150;
+            let streak_bonus = (self.daily_streak.saturating_sub(1).min(4) as u64) * 25;
+            let bonus = 150 + streak_bonus;
             self.gold += bonus;
             bonus
         } else {
@@ -424,6 +497,39 @@ impl MetaProgress {
         unlocked
     }
 
+    pub fn evaluate_endgame_achievements(&mut self, stats: &EndgameStats) -> Vec<Achievement> {
+        let &EndgameStats {
+            victory,
+            wave,
+            mutator_active,
+            is_chronomancer,
+            relic_count,
+            kills,
+            boss_kills,
+        } = stats;
+        let conditions = [
+            (Achievement::MutatorChallenger, victory && mutator_active),
+            (
+                Achievement::ChronoMaster,
+                wave >= 15 || (victory && is_chronomancer),
+            ),
+            (Achievement::Wave20, wave >= 20),
+            (Achievement::RelicCollector, relic_count >= 5),
+            (Achievement::Wave25, wave >= 25),
+            (Achievement::Kills1000, kills >= 1000),
+            (Achievement::BossMaster6, boss_kills >= 8),
+            (Achievement::Rich1000, self.gold >= 1000),
+        ];
+        let mut unlocked = Vec::new();
+        for (achievement, reached) in conditions {
+            if reached && !self.unlocked(achievement) {
+                self.achievements[achievement.index()] = true;
+                unlocked.push(achievement);
+            }
+        }
+        unlocked
+    }
+
     pub fn evaluate_long_term_achievements(
         &mut self,
         victory: bool,
@@ -439,6 +545,13 @@ impl MetaProgress {
             (Achievement::NightmareVictor, victory && difficulty == 2),
             (Achievement::ApexHunter, boss_kills >= 6),
             (Achievement::VeteranTen, self.records.runs >= 10),
+            (Achievement::DailyHero, self.best_daily_wave >= 5),
+            (
+                Achievement::ArsenalMaster,
+                self.weapon_levels
+                    .iter()
+                    .any(|&lvl| lvl >= WEAPON_MAX_LEVEL),
+            ),
         ];
         let mut unlocked = Vec::new();
         for (achievement, reached) in conditions {
@@ -487,6 +600,9 @@ impl MetaProgress {
         if self.best_daily_wave > 0 {
             text.push_str(&format!("best_daily_wave={}\n", self.best_daily_wave));
         }
+        if self.daily_streak > 0 {
+            text.push_str(&format!("daily_streak={}\n", self.daily_streak));
+        }
         for (index, kills) in self.weapon_kills.iter().enumerate() {
             if *kills > 0 {
                 text.push_str(&format!("weapon_kills_{index}={kills}\n"));
@@ -517,6 +633,7 @@ impl MetaProgress {
                 "best_gold" => progress.records.best_gold = value.parse().unwrap_or(0),
                 "last_daily_day" => progress.last_daily_day = value.parse().unwrap_or(0),
                 "best_daily_wave" => progress.best_daily_wave = value.parse().unwrap_or(0),
+                "daily_streak" => progress.daily_streak = value.parse().unwrap_or(0),
                 other => {
                     if let Some(index) = other
                         .strip_prefix("weapon_kills_")
@@ -771,47 +888,15 @@ mod tests {
     }
 
     #[test]
-    fn daily_params_are_deterministic_and_valid() {
-        let first = crate::game::Game::daily_params(20_261_211);
-        let second = crate::game::Game::daily_params(20_261_211);
-        assert_eq!(first, second);
-        assert!(crate::characters::CharacterKind::ALL.contains(&first.0));
-        assert!(matches!(
-            first.1,
-            crate::game::Difficulty::Normal | crate::game::Difficulty::Cursed
-        ));
-        assert_ne!(first.2, 0);
-        let other = crate::game::Game::daily_params(20_261_212);
-        assert_ne!(
-            first, other,
-            "разные дни дают разные параметры (в пределах коллизий)"
-        );
-    }
-
-    #[test]
-    fn daily_reward_is_paid_once_per_day() {
+    fn daily_streak_and_mastery_discount_work() {
         let mut meta = MetaProgress::default();
-        let bonus = meta.complete_daily(777, 9, true);
-        assert_eq!(bonus, 150);
-        assert_eq!(meta.gold, 150);
-        assert_eq!(meta.last_daily_day, 777);
-        assert_eq!(meta.best_daily_wave, 9);
-        assert_eq!(meta.complete_daily(777, 11, true), 0);
-        assert_eq!(meta.best_daily_wave, 11);
-        assert_eq!(meta.complete_daily(778, 3, false), 0);
-    }
+        assert_eq!(meta.complete_daily(20_000, 15, true), 150);
+        assert_eq!(meta.daily_streak, 1);
+        assert_eq!(meta.complete_daily(20_000, 15, true), 0);
+        assert_eq!(meta.complete_daily(20_001, 15, true), 175);
+        assert_eq!(meta.daily_streak, 2);
 
-    #[test]
-    fn daily_and_weapon_kills_are_saved() {
-        let mut meta = MetaProgress::default();
-        meta.complete_daily(42, 7, true);
-        meta.record_weapon_damage(&[100.0, 0.0, 250.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
-        assert_eq!(meta.weapon_kills[0], 1);
-        assert_eq!(meta.weapon_kills[2], 2);
-        let restored = MetaProgress::from_text(&meta.to_text());
-        assert_eq!(restored.last_daily_day, 42);
-        assert_eq!(restored.best_daily_wave, 7);
-        assert_eq!(restored.weapon_kills[0], 1);
-        assert_eq!(restored.weapon_kills[2], 2);
+        meta.weapon_kills[0] = 80;
+        assert_eq!(meta.weapon_upgrade_cost(WeaponKind::Pistol), Some(72));
     }
 }

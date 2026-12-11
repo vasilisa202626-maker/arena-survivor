@@ -229,6 +229,7 @@ pub fn character_key(character: CharacterKind) -> &'static str {
         CharacterKind::Arcanist => "arcanist",
         CharacterKind::Vanguard => "vanguard",
         CharacterKind::Engineer => "engineer",
+        CharacterKind::Chronomancer => "chronomancer",
     }
 }
 

@@ -26,6 +26,20 @@ impl SecretRoom {
             BiomeKind::CrimsonCitadel => ("Зал алой короны", "Победите охрану цитадели", 15, 140),
             BiomeKind::CrystalAbyss => ("Кристальный грот", "Разбейте стражей-кристаллов", 13, 125),
             BiomeKind::StormSpire => ("Зал громов", "Выдержите натиск бури", 14, 130),
+            BiomeKind::ObsidianForge => ("Кузня обсидиана", "Закалите стражей кузни", 16, 150),
+            BiomeKind::AstralVault => ("Хранилище звёзд", "Соберите звёздные печати", 17, 160),
+            BiomeKind::SolarBastion => ("Солнечный бастион", "Пробейте солнечную стражу", 18, 165),
+            BiomeKind::AbyssalRift => ("Глубинный разлом", "Закройте разлом бездны", 19, 175),
+            BiomeKind::AetherSpire => ("Эфирный шпиль", "Соберите эфирные печати", 20, 185),
+            BiomeKind::CrimsonMarsh => ("Топь багровой луны", "Очистите топь", 21, 195),
+            BiomeKind::RunicSanctuary => ("Рунический круг", "Активируйте руны", 22, 205),
+            BiomeKind::StarlightGlade => ("Звёздная роща", "Зажгите звёзды", 23, 215),
+            BiomeKind::ShadowCatacomb => ("Склеп теней", "Победите тени", 24, 225),
+            BiomeKind::VenomHollow => ("Ядовитый грот", "Очистите яд", 25, 235),
+            BiomeKind::IronCitadel => ("Железный зал", "Сокрушите стражу", 26, 245),
+            BiomeKind::FrostPeak => ("Ледяная вершина", "Покорите пик", 27, 255),
+            BiomeKind::ThunderPlateau => ("Громовой алтарь", "Выдержите грозу", 28, 265),
+            BiomeKind::AstralNexus => ("Астральный узел", "Стабилизируйте нексус", 29, 280),
         };
         Self {
             name,
@@ -106,5 +120,21 @@ mod tests {
         assert_eq!(completions, 1);
         assert_eq!(room.progress, target);
         assert!(!room.register_kill(EnemyKind::Boss));
+    }
+
+    #[test]
+    fn every_biome_has_a_distinct_secret_room() {
+        use crate::biomes::for_wave;
+        let mut names = Vec::new();
+        for index in 0..22u32 {
+            let biome = for_wave(1 + index * 4);
+            let room = SecretRoom::for_biome(biome.kind);
+            assert!(room.target >= 9);
+            assert!(room.reward >= 90);
+            names.push(room.name);
+        }
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), 22, "у всех биомов своя тайная комната");
     }
 }

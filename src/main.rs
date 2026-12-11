@@ -7,9 +7,9 @@ use arena::biomes;
 use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::game::{
-    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, State,
-    Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER, PLAYER_RADIUS,
-    WAVES_TO_WIN,
+    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, RunMutator,
+    State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
+    PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.19: Cursed Frontier".to_owned(),
+        window_title: "Arena Survivor 5.100: Century Edition".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -244,6 +244,7 @@ async fn main() {
         .map(|path| MetaProgress::load(path))
         .unwrap_or_default();
     let mut saved_difficulty = Difficulty::from_index(meta.difficulty as usize);
+    let mut saved_mutator = RunMutator::Standard;
 
     let mut screen = Screen::MainMenu { selected: 0 };
     let mut run: Option<Game> = None;
@@ -519,6 +520,11 @@ async fn main() {
                         meta.difficulty = difficulty.index() as u8;
                         save_meta(&meta, save_path.as_deref());
                     }
+                    if mq::is_key_pressed(mq::KeyCode::V) {
+                        saved_mutator = RunMutator::from_index(
+                            (saved_mutator.index() + 1) % RunMutator::ALL.len(),
+                        );
+                    }
                     if mq::is_key_pressed(mq::KeyCode::D) && run.is_none() {
                         run = Some(Game::new_daily(current_utc_day_key(), &meta));
                         run_banked = false;
@@ -553,10 +559,11 @@ async fn main() {
                     match clicked_action {
                         Some(0) if run.is_none() => {
                             let character = CharacterKind::ALL[*selected];
-                            run = Some(Game::new_with_difficulty(
+                            run = Some(Game::new_with_mutator(
                                 character,
                                 &meta,
                                 *difficulty,
+                                saved_mutator,
                                 next_seed(),
                             ));
                             run_banked = false;
@@ -566,18 +573,27 @@ async fn main() {
                                 RunCheckpoint::clear(path);
                             }
                         }
-                        Some(1) => {
+                        Some(1) if run.is_none() => {
+                            run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                            run_banked = false;
+                            checkpoint = None;
+                            checkpoint_saved_wave = None;
+                            if let Some(path) = run_save_path.as_ref() {
+                                RunCheckpoint::clear(path);
+                            }
+                        }
+                        Some(2) => {
                             next_screen = Some(Screen::Profile {
                                 origin: MenuOrigin::Title,
                             });
                         }
-                        Some(2) => {
+                        Some(3) => {
                             next_screen = Some(Screen::MetaShop {
                                 message: String::new(),
                                 origin: MenuOrigin::Title,
                             });
                         }
-                        Some(3) => {
+                        Some(4) => {
                             next_screen = Some(Screen::MainMenu { selected: 0 });
                         }
                         _ => {}
@@ -593,10 +609,11 @@ async fn main() {
                         };
                     } else if pressed_enter() && run.is_none() && next_screen.is_none() {
                         let character = CharacterKind::ALL[*selected];
-                        run = Some(Game::new_with_difficulty(
+                        run = Some(Game::new_with_mutator(
                             character,
                             &meta,
                             *difficulty,
+                            saved_mutator,
                             next_seed(),
                         ));
                         run_banked = false;
@@ -880,6 +897,18 @@ async fn main() {
                 for achievement in long_term {
                     toasts.push((format!("ДОЛГОСРОЧНАЯ ЦЕЛЬ: {}", achievement.name()), 4.5));
                 }
+                let endgame = meta.evaluate_endgame_achievements(&arena::meta::EndgameStats {
+                    victory,
+                    wave: game.wave,
+                    mutator_active: game.mutator != RunMutator::Standard,
+                    is_chronomancer: game.character == CharacterKind::Chronomancer,
+                    relic_count: game.relics.len(),
+                    kills: game.kills,
+                    boss_kills: game.boss_kills,
+                });
+                for achievement in endgame {
+                    toasts.push((format!("ЭНДШПИЛЬ: {}", achievement.name()), 4.5));
+                }
                 save_meta(&meta, save_path.as_deref());
                 run_banked = true;
             }
@@ -948,7 +977,7 @@ async fn main() {
                 Screen::Title {
                     selected,
                     difficulty,
-                } => draw_title(&meta, *selected, *difficulty, screen_size),
+                } => draw_title(&meta, *selected, *difficulty, saved_mutator, screen_size),
                 Screen::MetaShop { message, .. } => draw_meta_shop(&meta, message, screen_size),
                 Screen::Profile { .. } => draw_profile(&meta, screen_size),
             }
@@ -1247,17 +1276,18 @@ fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
 }
 
 fn hero_card_size() -> (f32, f32, f32) {
-    (232.0, 168.0, 14.0)
+    (205.0, 168.0, 12.0)
 }
 
-fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 6] {
+fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
     let (card_width, card_height, gap) = hero_card_size();
-    let total = card_width * 3.0 + gap * 2.0;
-    let start_x = (screen.x - total) / 2.0;
     let start_y = screen.y * 0.17;
     std::array::from_fn(|index| {
-        let col = index % 3;
-        let row = index / 3;
+        let col = index % 4;
+        let row = index / 4;
+        let row_count = if row == 0 { 4.0 } else { 3.0 };
+        let total = card_width * row_count + gap * (row_count - 1.0);
+        let start_x = (screen.x - total) / 2.0;
         UiRect {
             x: start_x + col as f32 * (card_width + gap),
             y: start_y + row as f32 * (card_height + 10.0),
@@ -1267,11 +1297,11 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 6] {
     })
 }
 
-fn title_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
-    let width = 138.0;
+fn title_action_rects(screen: mq::Vec2) -> [UiRect; 5] {
+    let width = 122.0;
     let height = 26.0;
-    let gap = 12.0;
-    let total = width * 4.0 + gap * 3.0;
+    let gap = 10.0;
+    let total = width * 5.0 + gap * 4.0;
     let x = (screen.x - total) / 2.0;
     let y = screen.y - 46.0;
     std::array::from_fn(|index| UiRect {
@@ -1801,6 +1831,26 @@ fn draw_hero_icon(character: CharacterKind, center: Vec2, size: f32, time: f32) 
                 shade(body, 0.8, 1.0),
             );
         }
+        CharacterKind::Chronomancer => {
+            // Циферблат и стрелки времени.
+            mq::draw_circle_lines(center.x, center.y, size * 0.46, 1.8, accent);
+            mq::draw_line(
+                center.x,
+                center.y,
+                center.x,
+                center.y - size * 0.34,
+                2.2,
+                accent,
+            );
+            mq::draw_line(
+                center.x,
+                center.y,
+                center.x + size * 0.26,
+                center.y + size * 0.14,
+                2.0,
+                shade(body, 1.2, 1.0),
+            );
+        }
     }
 }
 
@@ -1877,9 +1927,25 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
                 summary.achievement_percent()
             ),
         ),
+        ("биомы открыто", format!("{}/22", summary.biomes_reached)),
+        (
+            "ежедневный рекорд",
+            if summary.best_daily_wave > 0 {
+                if summary.daily_streak > 0 {
+                    format!(
+                        "волна {} (серия {})",
+                        summary.best_daily_wave, summary.daily_streak
+                    )
+                } else {
+                    format!("волна {}", summary.best_daily_wave)
+                }
+            } else {
+                "—".to_string()
+            },
+        ),
     ];
     for (index, (label, value)) in rows.iter().enumerate() {
-        let y = top + 44.0 + index as f32 * 22.0;
+        let y = top + 44.0 + index as f32 * 20.0;
         mq::draw_text(
             *label,
             left_x + 18.0,
@@ -1995,7 +2061,14 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
             11.5,
             mq::Color::new(0.80, 0.84, 0.90, 1.0),
         );
-        let level_text = format!("{level}/{}", WEAPON_MAX_LEVEL);
+        let perk_tag = if level >= 5 {
+            " [П+С]"
+        } else if level >= 3 {
+            " [П]"
+        } else {
+            ""
+        };
+        let level_text = format!("{level}/{}{perk_tag}", WEAPON_MAX_LEVEL);
         let level_size = mq::measure_text(&level_text, None, 12, 1.0);
         mq::draw_text(
             &level_text,
@@ -2065,7 +2138,7 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         let col = index % 2;
         let row = index / 2;
         let x = right_x + 18.0 + col as f32 * (right_w / 2.0 - 10.0);
-        let y = top + 58.0 + row as f32 * 29.0;
+        let y = top + 54.0 + row as f32 * 20.0;
         let unlocked = meta.unlocked(*achievement);
         let tint = if unlocked {
             mq::Color::new(0.72, 0.95, 0.84, 1.0)
@@ -2152,7 +2225,13 @@ fn current_utc_day_key() -> u32 {
     (secs / 86_400) as u32
 }
 
-fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, screen: mq::Vec2) {
+fn draw_title(
+    meta: &MetaProgress,
+    selected: usize,
+    difficulty: Difficulty,
+    mutator: RunMutator,
+    screen: mq::Vec2,
+) {
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
     text_center(
@@ -2283,6 +2362,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
                 CharacterKind::Arcanist => "открытие: волна 10",
                 CharacterKind::Vanguard => "открытие: победа",
                 CharacterKind::Engineer => "открытие: 3 реликвии",
+                CharacterKind::Chronomancer => "открытие: 3 босса",
                 _ => "",
             };
             draw_text_clipped(
@@ -2304,12 +2384,14 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
     };
     text_center(
         &format!(
-            "сложность: {} (Q / E) - {}",
+            "сложность: {} (Q / E) - {} | режим (V): {} ({})",
             difficulty.name(),
-            difficulty.description()
+            difficulty.description(),
+            mutator.name(),
+            mutator.description()
         ),
         diff_y,
-        18.0,
+        16.0,
         diff_color,
         screen,
     );
@@ -2334,9 +2416,10 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
     );
     text_center(
         &format!(
-            "золото: {} | достижения: {}/14",
+            "золото: {} | достижения: {}/{}",
             meta.gold,
-            meta.unlocked_count()
+            meta.unlocked_count(),
+            Achievement::ALL.len()
         ),
         diff_y + 58.0,
         17.0,
@@ -2363,9 +2446,10 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         screen,
     );
     let actions = title_action_rects(screen);
-    let labels = ["ИГРАТЬ", "ПРОФИЛЬ", "МАСТЕРСКАЯ", "НАЗАД"];
+    let labels = ["ИГРАТЬ", "ЕЖЕДНЕВНО", "ПРОФИЛЬ", "МАСТЕРСКАЯ", "НАЗАД"];
     let tints = [
         mq::Color::new(0.35, 0.92, 0.82, 1.0),
+        mq::Color::new(0.98, 0.62, 0.35, 1.0),
         mq::Color::new(0.55, 0.80, 1.0, 1.0),
         mq::Color::new(0.95, 0.78, 0.40, 1.0),
         mq::Color::new(0.70, 0.72, 0.80, 1.0),
@@ -2374,7 +2458,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         draw_action_button(actions[index], label, tints[index], false);
     }
     text_center(
-        "1-6 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
+        "1-7 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
         screen.y - 10.0,
         11.0,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),
@@ -2595,6 +2679,31 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                         mq::Color::new(0.65, 0.90, 1.0, 0.12 + shimmer * 0.20),
                     );
                 }
+            }
+            biomes::BiomeKind::ObsidianForge
+            | biomes::BiomeKind::AstralVault
+            | biomes::BiomeKind::SolarBastion
+            | biomes::BiomeKind::AbyssalRift
+            | biomes::BiomeKind::AetherSpire
+            | biomes::BiomeKind::CrimsonMarsh
+            | biomes::BiomeKind::RunicSanctuary
+            | biomes::BiomeKind::StarlightGlade
+            | biomes::BiomeKind::ShadowCatacomb
+            | biomes::BiomeKind::VenomHollow
+            | biomes::BiomeKind::IronCitadel
+            | biomes::BiomeKind::FrostPeak
+            | biomes::BiomeKind::ThunderPlateau
+            | biomes::BiomeKind::AstralNexus => {
+                let x = (seed * 163.0 + (time * 9.0 + seed).sin() * 20.0) % width;
+                let y = height - ((seed * 57.0 + time * (20.0 + depth * 20.0)) % height);
+                let accent = color(biome.accent);
+                let twinkle = (time * 2.5 + seed).sin() * 0.5 + 0.5;
+                mq::draw_circle(
+                    x,
+                    y,
+                    1.2 + depth * 1.6,
+                    fade(accent, 0.10 + twinkle * (0.14 + depth * 0.10)),
+                );
             }
         }
     }
@@ -3924,6 +4033,18 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::Swift) => mq::Color::new(0.30, 0.85, 1.0, 0.9),
                 Some(EliteAffix::Bulwark) => mq::Color::new(0.75, 0.78, 0.88, 0.95),
                 Some(EliteAffix::Ravager) => mq::Color::new(1.0, 0.28, 0.22, 0.95),
+                Some(EliteAffix::Crystalline) => mq::Color::new(0.58, 0.92, 1.0, 0.95),
+                Some(EliteAffix::Tempest) => mq::Color::new(1.0, 0.90, 0.30, 0.95),
+                Some(EliteAffix::Vampiric) => mq::Color::new(0.92, 0.15, 0.45, 0.95),
+                Some(EliteAffix::Volatile) => mq::Color::new(1.0, 0.48, 0.12, 0.95),
+                Some(EliteAffix::Arcane) => mq::Color::new(0.72, 0.35, 1.0, 0.95),
+                Some(EliteAffix::Juggernaut) => mq::Color::new(0.78, 0.84, 0.92, 0.95),
+                Some(EliteAffix::Phantom) => mq::Color::new(0.50, 0.88, 0.95, 0.95),
+                Some(EliteAffix::Molten) => mq::Color::new(1.0, 0.40, 0.10, 0.95),
+                Some(EliteAffix::Frostbound) => mq::Color::new(0.60, 0.90, 1.0, 0.95),
+                Some(EliteAffix::Stormborn) => mq::Color::new(0.95, 0.92, 0.35, 0.95),
+                Some(EliteAffix::Voidtouched) => mq::Color::new(0.68, 0.25, 0.95, 0.95),
+                Some(EliteAffix::Colossal) => mq::Color::new(0.92, 0.72, 0.40, 0.95),
                 None => mq::Color::new(1.0, 0.65, 0.2, 0.7),
             };
             mq::draw_circle_lines(pos.x, pos.y, radius * 1.5, 2.5, affix_color);
@@ -3931,6 +4052,18 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::Swift) => 3,
                 Some(EliteAffix::Bulwark) => 4,
                 Some(EliteAffix::Ravager) => 5,
+                Some(EliteAffix::Crystalline) => 6,
+                Some(EliteAffix::Tempest) => 7,
+                Some(EliteAffix::Vampiric) => 8,
+                Some(EliteAffix::Volatile) => 9,
+                Some(EliteAffix::Arcane) => 10,
+                Some(EliteAffix::Juggernaut) => 11,
+                Some(EliteAffix::Phantom) => 12,
+                Some(EliteAffix::Molten) => 13,
+                Some(EliteAffix::Frostbound) => 14,
+                Some(EliteAffix::Stormborn) => 15,
+                Some(EliteAffix::Voidtouched) => 16,
+                Some(EliteAffix::Colossal) => 17,
                 None => 2,
             };
             mq::draw_poly(
@@ -4595,6 +4728,21 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
     hud_y += 17.0;
 
+    if game.mutator != RunMutator::Standard {
+        mq::draw_text(
+            format!(
+                "РЕЖИМ: {} ({})",
+                game.mutator.name(),
+                game.mutator.description()
+            ),
+            22.0,
+            hud_y,
+            12.0,
+            mq::Color::new(0.95, 0.78, 0.38, 1.0),
+        );
+        hud_y += 17.0;
+    }
+
     if game.curse_stacks > 0 {
         mq::draw_text(
             format!(
@@ -5197,8 +5345,10 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         .collect();
     top_weapons.sort_by(|a, b| b.1.total_cmp(&a.1));
     if !top_weapons.is_empty() && game.damage_dealt > 0.5 {
+        let weapon_sum: f64 = game.weapon_damage.iter().sum();
+        let other_dmg = (game.damage_dealt - weapon_sum).max(0.0);
         let summary = top_weapons
-            .into_iter()
+            .iter()
             .take(3)
             .map(|(kind, dmg)| {
                 let pct = (dmg / game.damage_dealt * 100.0).min(100.0);
@@ -5206,13 +5356,45 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             })
             .collect::<Vec<_>>()
             .join(" | ");
+        let summary = if other_dmg > 1.0 {
+            let other_pct = (other_dmg / game.damage_dealt * 100.0).min(100.0);
+            format!("{summary} | Эффекты: {:.0}%", other_pct)
+        } else {
+            summary
+        };
         text_center(
             &format!("ТОП ОРУЖИЯ: {}", summary),
-            screen.y * 0.38 + 162.0,
-            15.0,
+            screen.y * 0.38 + 158.0,
+            14.5,
             mq::Color::new(0.84, 0.88, 0.96, 1.0),
             screen,
         );
+        let bar_w = 340.0;
+        let bar_x = (screen.x - bar_w) / 2.0;
+        let mut cursor_x = bar_x;
+        let bar_y = screen.y * 0.38 + 174.0;
+        mq::draw_rectangle(
+            bar_x,
+            bar_y,
+            bar_w,
+            8.0,
+            mq::Color::new(0.10, 0.13, 0.19, 1.0),
+        );
+        for (kind, dmg) in top_weapons.iter().take(3) {
+            let seg_w = ((dmg / game.damage_dealt) as f32).clamp(0.0, 1.0) * bar_w;
+            mq::draw_rectangle(cursor_x, bar_y, seg_w, 8.0, color(kind.color()));
+            cursor_x += seg_w;
+        }
+        if other_dmg > 1.0 {
+            let rem_w = ((bar_x + bar_w) - cursor_x).max(0.0);
+            mq::draw_rectangle(
+                cursor_x,
+                bar_y,
+                rem_w,
+                8.0,
+                mq::Color::new(0.45, 0.52, 0.65, 1.0),
+            );
+        }
     }
     let (menu, profile, again) = end_action_rects(screen);
     let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);

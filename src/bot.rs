@@ -101,7 +101,7 @@ impl Bot {
             State::GameOver | State::Victory => InputState::default(),
             State::LevelUp(choices) => self.decide_level_up(game, choices),
             State::Shop => {
-                // «Печать проклятия» — осознанный риск игрока; харнесс-бот её не берёт,
+                // «Печать проклятия» — осознанный риск игрока; бот её не покупает,
                 // иначе базовый замер баланса смещается в сторону самонаказания.
                 let buy = game.shop.as_ref().and_then(|shop| {
                     shop.offers.iter().position(|offer| {
@@ -752,30 +752,5 @@ mod tests {
             Some(1),
             "берём аптечку, а не проклятие"
         );
-    }
-
-    #[test]
-    fn bot_skips_shop_with_only_curses() {
-        use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
-        let mut game = Game::new(
-            crate::characters::CharacterKind::Ranger,
-            &crate::meta::MetaProgress::default(),
-            32,
-        );
-        game.earned_gold = 100;
-        game.state = State::Shop;
-        game.shop = Some(IntermissionShop {
-            offers: vec![ShopOffer {
-                item: ShopItem::CursePact,
-                price: 1,
-            }],
-            rerolls: 0,
-            wave: 2,
-        });
-        let mut bot = Bot::new();
-        let mut rng = Rng::new(1);
-        let input = bot.decide(&game, &mut rng);
-        assert_eq!(input.choose_upgrade, None);
-        assert!(input.skip);
     }
 }

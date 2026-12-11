@@ -11,16 +11,18 @@ pub enum CharacterKind {
     Arcanist,
     Vanguard,
     Engineer,
+    Chronomancer,
 }
 
 impl CharacterKind {
-    pub const ALL: [CharacterKind; 6] = [
+    pub const ALL: [CharacterKind; 7] = [
         CharacterKind::Ranger,
         CharacterKind::Juggernaut,
         CharacterKind::Oracle,
         CharacterKind::Arcanist,
         CharacterKind::Vanguard,
         CharacterKind::Engineer,
+        CharacterKind::Chronomancer,
     ];
 
     pub fn name(self) -> &'static str {
@@ -31,6 +33,7 @@ impl CharacterKind {
             CharacterKind::Arcanist => "Арканист",
             CharacterKind::Vanguard => "Авангард",
             CharacterKind::Engineer => "Инженер",
+            CharacterKind::Chronomancer => "Хрономант",
         }
     }
 
@@ -42,6 +45,7 @@ impl CharacterKind {
             CharacterKind::Arcanist => "молнии, удача и контроль",
             CharacterKind::Vanguard => "непробиваемая линия обороны",
             CharacterKind::Engineer => "мины, площадь и сбор ресурсов",
+            CharacterKind::Chronomancer => "контроль времени и бумеранг",
         }
     }
 
@@ -53,6 +57,7 @@ impl CharacterKind {
             CharacterKind::Arcanist => WeaponKind::Lightning,
             CharacterKind::Vanguard => WeaponKind::Aura,
             CharacterKind::Engineer => WeaponKind::Mine,
+            CharacterKind::Chronomancer => WeaponKind::Boomerang,
         }
     }
 
@@ -94,6 +99,11 @@ impl CharacterKind {
                 stats.regen += 0.2;
                 stats.move_speed -= 5.0;
             }
+            CharacterKind::Chronomancer => {
+                stats.cooldown -= 0.12;
+                stats.move_speed += 12.0;
+                stats.max_hp -= 6.0;
+            }
         }
     }
 
@@ -104,6 +114,7 @@ impl CharacterKind {
             Self::Arcanist => meta.unlocked(Achievement::Wave10),
             Self::Vanguard => meta.unlocked(Achievement::FirstVictory),
             Self::Engineer => meta.unlocked(Achievement::RelicMaster),
+            Self::Chronomancer => meta.unlocked(Achievement::BossSlayer),
         }
     }
 
@@ -115,6 +126,7 @@ impl CharacterKind {
             CharacterKind::Arcanist => 3,
             CharacterKind::Vanguard => 4,
             CharacterKind::Engineer => 5,
+            CharacterKind::Chronomancer => 6,
         }
     }
 }
