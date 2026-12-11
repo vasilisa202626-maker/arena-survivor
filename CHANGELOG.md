@@ -12,6 +12,12 @@
 - 5.6.0 — Riftstorm
 - 5.5.0 — Dominion Reforged
 
+## 7.2.5 — Mutator Cleanup
+
+- RunMutator 60 → 24 (20 базовых + 4 Trial), ALL: [Self; 24].
+- Миграция run_save v9 → v10 (V9_MUTATOR_MIGRATION[60]); тест старых индексов.
+- Патч собрался с первого раза; 203 теста.
+
 ## 7.2.4 — Contract Cleanup
 
 - ContractKind 114 → 36 (34 базовых + 2 волновых), `for_seed seed % 36`.

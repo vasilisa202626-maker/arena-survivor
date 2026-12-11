@@ -1,4 +1,13 @@
-# HANDOFF — Arena Survivor 7.2.4 (Contract Cleanup)
+# HANDOFF — Arena Survivor 7.2.5 (Mutator Cleanup)
+
+## Состояние проверки (Windows, 2026-12-11)
+
+- Версия 7.2.5, тег `v7.2.5`; **203 теста**, fmt/clippy/release — зелёные.
+- P0.2.5: RunMutator 60 → 24, `ALL: [Self; 24]`; миграция `run_version 9 → 10`,
+  `V9_MUTATOR_MIGRATION[60]`; тест индексов 0/23/24/59.
+- Патч пришёл LF/без артефактов и собрался с первого раза.
+- Следующее: P0.2.6 элитные аффиксы 61 → 24, затем события арены.
+
 
 ## Состояние проверки (Windows, 2026-12-11)
 

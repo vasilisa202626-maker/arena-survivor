@@ -1,6 +1,19 @@
-# Arena Survivor 7.2.4 — Contract Cleanup
+# Arena Survivor 7.2.5 — Mutator Cleanup
 
 Репозиторий: <https://github.com/vasilisa202626-maker/arena-survivor>
+
+## Что нового в 7.2.5 — Mutator Cleanup (P0.2.5)
+
+- Мутаторы: **RunMutator 60 → 24** (20 уникальных + 4 шаблонных TrialM1..M4);
+  удалены 36 повторяющихся клонов TrialM5..M40, `ALL: [Self; 24]`.
+- Миграция старых сейвов `run_version=9`: таблица `V9_MUTATOR_MIGRATION[60]`
+  переводит старый индекс в новый (0..23), версия чекпоинта поднята до **10**.
+- Тест миграции: индексы 0/23/24/59 → базовый/TrialM4/TrialM1/TrialM4.
+- Отдельный `mod p0_2_5_mutator_migration_tests`.
+
+Проверка: полная release-сборка → **203 теста** (201 lib + 2 bin), fmt/clippy/release
+зелёные; таблица миграции 60 значений, все в 0..23, 24 цели.
+Следующий шаг P0.2.6 — элитные аффиксы 61 → 24.
 
 ## Что нового в 7.2.4 — Contract Cleanup (P0.2.4)
 
@@ -12,7 +25,7 @@
   `WaveV2_3`/`WaveV2_7`.
 - Отдельный `mod p0_2_4_contract_migration_tests`.
 
-Проверка: полная release-сборка → **202 теста** (200 lib + 2 bin), fmt/clippy/release
+Проверка: полная release-сборка → **203 теста** (200 lib + 2 bin), fmt/clippy/release
 зелёные; таблица миграции 114 значений, все в 0..35, 36 целей.
 Следующий шаг P0.2.5 — мутаторы 60 → 24.
 
@@ -25,7 +38,7 @@
 - Тест миграции: индексы 0/38/51/130 → Medkit/ChronoCell/OverchargeCore/StormKit.
 - Отдельный `mod p0_2_3_shop_migration_tests` — тест не зависит от хвоста основного модуля.
 
-Проверка: полная release-сборка → **202 теста** (199 lib + 2 bin), fmt/clippy/release
+Проверка: полная release-сборка → **203 теста** (199 lib + 2 bin), fmt/clippy/release
 зелёные; таблица миграции 131 значение, все в 0..39, 40 целей; CATALOG 40 уникальных слотов.
 Следующий шаг P0.2.4 — контракты (114 → 36).
 
@@ -38,7 +51,7 @@
   читаются.
 - Тест миграции: индексы 0/27/56/355 → WarDrum/RunicShield/DawnBlade/GreedEngine.
 
-Проверка: полная release-сборка → **202 теста** (198 lib + 2 bin), fmt/clippy/release
+Проверка: полная release-сборка → **203 теста** (198 lib + 2 bin), fmt/clippy/release
 зелёные; таблица миграции 356 значений, все в 0..39, 40 уникальных целей.
 Следующий шаг P0.2.3 — товары магазина.
 
@@ -54,7 +67,7 @@
 - Тест миграции: v5-сейв с индексами 0/24/66/365 восстанавливается в EmberCore,
   PrismaticShard, VenomVial, SolarCrown.
 
-Проверка: полная release-сборка → **202 теста** (197 lib + 2 bin), fmt/clippy/release
+Проверка: полная release-сборка → **203 теста** (197 lib + 2 bin), fmt/clippy/release
 зелёные; таблица миграции 366 значений, все в диапазоне 0..47, 48 уникальных целей.
 Следующий шаг P0.2.2 — снаряжение 356 → 40.
 
@@ -76,7 +89,7 @@
 
 ### Проверка 7.2.0 (Windows, 2026-12-11)
 
-- **202 теста** (196 lib + 2 bin), fmt/clippy/release — зелёные.
+- **203 теста** (196 lib + 2 bin), fmt/clippy/release — зелёные.
 - Матрица 48 батчей (6 героев × 3 сложности × 2 набора + melee):
   Обычная **23.7%** (цель 20–35 ✓), Проклятие **12.3%** (цель 5–12, чуть выше),
   Кошмар **0.7%** (0–2 ✓).
@@ -176,7 +189,7 @@
 - **Профайлер** (`F3`): FPS, время update/draw, число врагов, снарядов и зон.
 - **Инфраструктура**: `docs/ARCHITECTURE.md`, `docs/determinism-audit.md`,
   `CONTRIBUTING.md`, шаблоны Issue/PR, GitHub Release workflow для Windows,
-  golden-тест детерминизма, 202 теста.
+  golden-тест детерминизма, 203 теста.
 
 ## Что нового в 5.13.0 — Boss Dominion
 
@@ -393,7 +406,7 @@ Halls of Torment и последователи):
 
 ```powershell
 cargo build --release
-cargo test            # 202 теста: движок, звук, мета, геймплей, бот, харнесс
+cargo test            # 203 теста: движок, звук, мета, геймплей, бот, харнесс
 .\target\release\arena.exe
 ```
 

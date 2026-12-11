@@ -642,46 +642,10 @@ pub enum RunMutator {
     VoidbornTrialM2,
     ChronoTrialM3,
     StormTrialM4,
-    FrostTrialM5,
-    EmberTrialM6,
-    VerdantTrialM7,
-    ObsidianTrialM8,
-    AstralTrialM9,
-    AetherTrialM10,
-    AbyssalTrialM11,
-    RadiantTrialM12,
-    RunicTrialM13,
-    PrimalTrialM14,
-    ApexTrialM15,
-    CrimsonTrialM16,
-    LunarTrialM17,
-    SpectralTrialM18,
-    TitanTrialM19,
-    NexusTrialM20,
-    SolarisTrialM21,
-    VoidbornTrialM22,
-    ChronoTrialM23,
-    StormTrialM24,
-    FrostTrialM25,
-    EmberTrialM26,
-    VerdantTrialM27,
-    ObsidianTrialM28,
-    AstralTrialM29,
-    AetherTrialM30,
-    AbyssalTrialM31,
-    RadiantTrialM32,
-    RunicTrialM33,
-    PrimalTrialM34,
-    ApexTrialM35,
-    CrimsonTrialM36,
-    LunarTrialM37,
-    SpectralTrialM38,
-    TitanTrialM39,
-    NexusTrialM40,
 }
 
 impl RunMutator {
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 24] = [
         Self::Standard,
         Self::GlassCannon,
         Self::GoldRush,
@@ -706,42 +670,6 @@ impl RunMutator {
         Self::VoidbornTrialM2,
         Self::ChronoTrialM3,
         Self::StormTrialM4,
-        Self::FrostTrialM5,
-        Self::EmberTrialM6,
-        Self::VerdantTrialM7,
-        Self::ObsidianTrialM8,
-        Self::AstralTrialM9,
-        Self::AetherTrialM10,
-        Self::AbyssalTrialM11,
-        Self::RadiantTrialM12,
-        Self::RunicTrialM13,
-        Self::PrimalTrialM14,
-        Self::ApexTrialM15,
-        Self::CrimsonTrialM16,
-        Self::LunarTrialM17,
-        Self::SpectralTrialM18,
-        Self::TitanTrialM19,
-        Self::NexusTrialM20,
-        Self::SolarisTrialM21,
-        Self::VoidbornTrialM22,
-        Self::ChronoTrialM23,
-        Self::StormTrialM24,
-        Self::FrostTrialM25,
-        Self::EmberTrialM26,
-        Self::VerdantTrialM27,
-        Self::ObsidianTrialM28,
-        Self::AstralTrialM29,
-        Self::AetherTrialM30,
-        Self::AbyssalTrialM31,
-        Self::RadiantTrialM32,
-        Self::RunicTrialM33,
-        Self::PrimalTrialM34,
-        Self::ApexTrialM35,
-        Self::CrimsonTrialM36,
-        Self::LunarTrialM37,
-        Self::SpectralTrialM38,
-        Self::TitanTrialM39,
-        Self::NexusTrialM40,
     ];
 
     pub fn name(self) -> &'static str {
@@ -770,42 +698,6 @@ impl RunMutator {
             Self::VoidbornTrialM2 => "Пустотный режим #2",
             Self::ChronoTrialM3 => "Хроно режим #3",
             Self::StormTrialM4 => "Грозовой режим #4",
-            Self::FrostTrialM5 => "Ледяной режим #5",
-            Self::EmberTrialM6 => "Пылающий режим #6",
-            Self::VerdantTrialM7 => "Изумрудный режим #7",
-            Self::ObsidianTrialM8 => "Обсидиановый режим #8",
-            Self::AstralTrialM9 => "Астральный режим #9",
-            Self::AetherTrialM10 => "Эфирный режим #10",
-            Self::AbyssalTrialM11 => "Бездны режим #11",
-            Self::RadiantTrialM12 => "Лучистый режим #12",
-            Self::RunicTrialM13 => "Рунический режим #13",
-            Self::PrimalTrialM14 => "Первородный режим #14",
-            Self::ApexTrialM15 => "Вершинный режим #15",
-            Self::CrimsonTrialM16 => "Багровый режим #16",
-            Self::LunarTrialM17 => "Лунный режим #17",
-            Self::SpectralTrialM18 => "Призрачный режим #18",
-            Self::TitanTrialM19 => "Титанический режим #19",
-            Self::NexusTrialM20 => "Нексусный режим #20",
-            Self::SolarisTrialM21 => "Солярис режим #21",
-            Self::VoidbornTrialM22 => "Пустотный режим #22",
-            Self::ChronoTrialM23 => "Хроно режим #23",
-            Self::StormTrialM24 => "Грозовой режим #24",
-            Self::FrostTrialM25 => "Ледяной режим #25",
-            Self::EmberTrialM26 => "Пылающий режим #26",
-            Self::VerdantTrialM27 => "Изумрудный режим #27",
-            Self::ObsidianTrialM28 => "Обсидиановый режим #28",
-            Self::AstralTrialM29 => "Астральный режим #29",
-            Self::AetherTrialM30 => "Эфирный режим #30",
-            Self::AbyssalTrialM31 => "Бездны режим #31",
-            Self::RadiantTrialM32 => "Лучистый режим #32",
-            Self::RunicTrialM33 => "Рунический режим #33",
-            Self::PrimalTrialM34 => "Первородный режим #34",
-            Self::ApexTrialM35 => "Вершинный режим #35",
-            Self::CrimsonTrialM36 => "Багровый режим #36",
-            Self::LunarTrialM37 => "Лунный режим #37",
-            Self::SpectralTrialM38 => "Призрачный режим #38",
-            Self::TitanTrialM39 => "Титанический режим #39",
-            Self::NexusTrialM40 => "Нексусный режим #40",
         }
     }
 
@@ -835,42 +727,6 @@ impl RunMutator {
             Self::VoidbornTrialM2 => "+25 макс. HP и +2 брони, но -10 скорости",
             Self::ChronoTrialM3 => "+25 скорости и -10% перезарядки",
             Self::StormTrialM4 => "+30% золота и +20% удачи",
-            Self::FrostTrialM5 => "+20% мощи, но +15% HP врагов",
-            Self::EmberTrialM6 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::VerdantTrialM7 => "+25 скорости и -10% перезарядки",
-            Self::ObsidianTrialM8 => "+30% золота и +20% удачи",
-            Self::AstralTrialM9 => "+20% мощи, но +15% HP врагов",
-            Self::AetherTrialM10 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::AbyssalTrialM11 => "+25 скорости и -10% перезарядки",
-            Self::RadiantTrialM12 => "+30% золота и +20% удачи",
-            Self::RunicTrialM13 => "+20% мощи, но +15% HP врагов",
-            Self::PrimalTrialM14 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::ApexTrialM15 => "+25 скорости и -10% перезарядки",
-            Self::CrimsonTrialM16 => "+30% золота и +20% удачи",
-            Self::LunarTrialM17 => "+20% мощи, но +15% HP врагов",
-            Self::SpectralTrialM18 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::TitanTrialM19 => "+25 скорости и -10% перезарядки",
-            Self::NexusTrialM20 => "+30% золота и +20% удачи",
-            Self::SolarisTrialM21 => "+20% мощи, но +15% HP врагов",
-            Self::VoidbornTrialM22 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::ChronoTrialM23 => "+25 скорости и -10% перезарядки",
-            Self::StormTrialM24 => "+30% золота и +20% удачи",
-            Self::FrostTrialM25 => "+20% мощи, но +15% HP врагов",
-            Self::EmberTrialM26 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::VerdantTrialM27 => "+25 скорости и -10% перезарядки",
-            Self::ObsidianTrialM28 => "+30% золота и +20% удачи",
-            Self::AstralTrialM29 => "+20% мощи, но +15% HP врагов",
-            Self::AetherTrialM30 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::AbyssalTrialM31 => "+25 скорости и -10% перезарядки",
-            Self::RadiantTrialM32 => "+30% золота и +20% удачи",
-            Self::RunicTrialM33 => "+20% мощи, но +15% HP врагов",
-            Self::PrimalTrialM34 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::ApexTrialM35 => "+25 скорости и -10% перезарядки",
-            Self::CrimsonTrialM36 => "+30% золота и +20% удачи",
-            Self::LunarTrialM37 => "+20% мощи, но +15% HP врагов",
-            Self::SpectralTrialM38 => "+25 макс. HP и +2 брони, но -10 скорости",
-            Self::TitanTrialM39 => "+25 скорости и -10% перезарядки",
-            Self::NexusTrialM40 => "+30% золота и +20% удачи",
         }
     }
 
@@ -900,42 +756,6 @@ impl RunMutator {
             Self::VoidbornTrialM2 => 21,
             Self::ChronoTrialM3 => 22,
             Self::StormTrialM4 => 23,
-            Self::FrostTrialM5 => 24,
-            Self::EmberTrialM6 => 25,
-            Self::VerdantTrialM7 => 26,
-            Self::ObsidianTrialM8 => 27,
-            Self::AstralTrialM9 => 28,
-            Self::AetherTrialM10 => 29,
-            Self::AbyssalTrialM11 => 30,
-            Self::RadiantTrialM12 => 31,
-            Self::RunicTrialM13 => 32,
-            Self::PrimalTrialM14 => 33,
-            Self::ApexTrialM15 => 34,
-            Self::CrimsonTrialM16 => 35,
-            Self::LunarTrialM17 => 36,
-            Self::SpectralTrialM18 => 37,
-            Self::TitanTrialM19 => 38,
-            Self::NexusTrialM20 => 39,
-            Self::SolarisTrialM21 => 40,
-            Self::VoidbornTrialM22 => 41,
-            Self::ChronoTrialM23 => 42,
-            Self::StormTrialM24 => 43,
-            Self::FrostTrialM25 => 44,
-            Self::EmberTrialM26 => 45,
-            Self::VerdantTrialM27 => 46,
-            Self::ObsidianTrialM28 => 47,
-            Self::AstralTrialM29 => 48,
-            Self::AetherTrialM30 => 49,
-            Self::AbyssalTrialM31 => 50,
-            Self::RadiantTrialM32 => 51,
-            Self::RunicTrialM33 => 52,
-            Self::PrimalTrialM34 => 53,
-            Self::ApexTrialM35 => 54,
-            Self::CrimsonTrialM36 => 55,
-            Self::LunarTrialM37 => 56,
-            Self::SpectralTrialM38 => 57,
-            Self::TitanTrialM39 => 58,
-            Self::NexusTrialM40 => 59,
         }
     }
 
@@ -1682,150 +1502,6 @@ impl Game {
                 stats.cooldown = (stats.cooldown - 0.10).max(0.42);
             }
             RunMutator::StormTrialM4 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::FrostTrialM5 => {
-                stats.might += 0.20;
-            }
-            RunMutator::EmberTrialM6 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::VerdantTrialM7 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::ObsidianTrialM8 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::AstralTrialM9 => {
-                stats.might += 0.20;
-            }
-            RunMutator::AetherTrialM10 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::AbyssalTrialM11 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::RadiantTrialM12 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::RunicTrialM13 => {
-                stats.might += 0.20;
-            }
-            RunMutator::PrimalTrialM14 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::ApexTrialM15 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::CrimsonTrialM16 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::LunarTrialM17 => {
-                stats.might += 0.20;
-            }
-            RunMutator::SpectralTrialM18 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::TitanTrialM19 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::NexusTrialM20 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::SolarisTrialM21 => {
-                stats.might += 0.20;
-            }
-            RunMutator::VoidbornTrialM22 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::ChronoTrialM23 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::StormTrialM24 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::FrostTrialM25 => {
-                stats.might += 0.20;
-            }
-            RunMutator::EmberTrialM26 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::VerdantTrialM27 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::ObsidianTrialM28 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::AstralTrialM29 => {
-                stats.might += 0.20;
-            }
-            RunMutator::AetherTrialM30 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::AbyssalTrialM31 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::RadiantTrialM32 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::RunicTrialM33 => {
-                stats.might += 0.20;
-            }
-            RunMutator::PrimalTrialM34 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::ApexTrialM35 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::CrimsonTrialM36 => {
-                stats.greed += 0.30;
-                stats.luck += 0.20;
-            }
-            RunMutator::LunarTrialM37 => {
-                stats.might += 0.20;
-            }
-            RunMutator::SpectralTrialM38 => {
-                stats.max_hp += 25.0;
-                stats.armor += 2.0;
-                stats.move_speed = (stats.move_speed - 10.0).max(120.0);
-            }
-            RunMutator::TitanTrialM39 => {
-                stats.move_speed += 25.0;
-                stats.cooldown = (stats.cooldown - 0.10).max(0.42);
-            }
-            RunMutator::NexusTrialM40 => {
                 stats.greed += 0.30;
                 stats.luck += 0.20;
             }
@@ -3798,15 +3474,6 @@ impl Game {
             RunMutator::LuckyStrike => 1.15,
             RunMutator::ApexChallenge => 1.30,
             RunMutator::SolarisTrialM1 => 1.15,
-            RunMutator::FrostTrialM5 => 1.15,
-            RunMutator::AstralTrialM9 => 1.15,
-            RunMutator::RunicTrialM13 => 1.15,
-            RunMutator::LunarTrialM17 => 1.15,
-            RunMutator::SolarisTrialM21 => 1.15,
-            RunMutator::FrostTrialM25 => 1.15,
-            RunMutator::AstralTrialM29 => 1.15,
-            RunMutator::RunicTrialM33 => 1.15,
-            RunMutator::LunarTrialM37 => 1.15,
             _ => 1.0,
         };
         let mutator_speed = if matches!(
@@ -3816,15 +3483,6 @@ impl Game {
                 | RunMutator::GoldenFrenzy
                 | RunMutator::ApexChallenge
                 | RunMutator::ChronoTrialM3
-                | RunMutator::VerdantTrialM7
-                | RunMutator::AbyssalTrialM11
-                | RunMutator::ApexTrialM15
-                | RunMutator::TitanTrialM19
-                | RunMutator::ChronoTrialM23
-                | RunMutator::VerdantTrialM27
-                | RunMutator::AbyssalTrialM31
-                | RunMutator::ApexTrialM35
-                | RunMutator::TitanTrialM39
         ) {
             1.15
         } else if self.mutator == RunMutator::HyperSpeed {
@@ -4458,15 +4116,6 @@ impl Game {
             RunMutator::GoldRush => 1.50,
             RunMutator::GoldenFrenzy => 1.80,
             RunMutator::StormTrialM4 => 1.30,
-            RunMutator::ObsidianTrialM8 => 1.30,
-            RunMutator::RadiantTrialM12 => 1.30,
-            RunMutator::CrimsonTrialM16 => 1.30,
-            RunMutator::NexusTrialM20 => 1.30,
-            RunMutator::StormTrialM24 => 1.30,
-            RunMutator::ObsidianTrialM28 => 1.30,
-            RunMutator::RadiantTrialM32 => 1.30,
-            RunMutator::CrimsonTrialM36 => 1.30,
-            RunMutator::NexusTrialM40 => 1.30,
             _ => 1.0,
         };
         (base * self.stats.greed * self.difficulty.gold_mult() * curse_gold * mutator_gold).round()
