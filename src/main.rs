@@ -1777,7 +1777,7 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
     let x = (screen.x - total) / 2.0;
     // Anchor controls to the two-row hero grid so the 4K composition does not
     // inherit a huge empty gap from a fixed percentage of the desktop height.
-    let (_, card_height, card_gap) = hero_card_size(screen);
+    let (_, card_height, _) = hero_card_size(screen);
     let y = screen.y * 0.17
         + (card_height + 10.0 * scale) * 2.0
         + card_height
