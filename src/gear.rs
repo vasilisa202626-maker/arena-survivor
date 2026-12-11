@@ -913,17 +913,11 @@ mod tests {
     fn starter_loadout_is_validated_and_serialized_separately() {
         let mut loadout = GearLoadout::default();
         assert!(loadout.set(0, Some(GearKind::WarDrum), 0).is_err());
-        let discovered = (1_u64 << GearKind::WarDrum.index())
-            | (1_u64 << GearKind::PrismLens.index());
-        loadout
-            .set(0, Some(GearKind::WarDrum), discovered)
-            .unwrap();
-        loadout
-            .set(1, Some(GearKind::PrismLens), discovered)
-            .unwrap();
-        assert!(loadout
-            .set(1, Some(GearKind::WarDrum), discovered)
-            .is_err());
+        let discovered =
+            (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
+        loadout.set(0, Some(GearKind::WarDrum), discovered).unwrap();
+        loadout.set(1, Some(GearKind::PrismLens), discovered).unwrap();
+        assert!(loadout.set(1, Some(GearKind::WarDrum), discovered).is_err());
         let restored = GearLoadout::from_text(&loadout.to_text(), discovered);
         assert_eq!(restored, loadout);
         assert_eq!(

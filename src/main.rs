@@ -861,7 +861,11 @@ async fn main() {
                         );
                     }
                     if mq::is_key_pressed(mq::KeyCode::D) && run.is_none() {
-                        run = Some(Game::new_daily_with_loadout(current_utc_day_key(), &meta, &loadout));
+                        run = Some(Game::new_daily_with_loadout(
+                            current_utc_day_key(),
+                            &meta,
+                            &loadout,
+                        ));
                         run_banked = false;
                         checkpoint = None;
                         checkpoint_saved_wave = None;
