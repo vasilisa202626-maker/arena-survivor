@@ -277,6 +277,12 @@ pub struct MetaProgress {
     pub secret_boss_mask: u8,
     /// Постоянное мастерство оружия (0..WEAPON_MAX_LEVEL).
     pub weapon_levels: [u8; 8],
+    /// Накопленные убийства/фраги для глубины мастерства (опционально).
+    pub weapon_kills: [u64; 8],
+    /// UTC-день последнего полученного бонуса ежедневного забега.
+    pub last_daily_day: u32,
+    /// Лучшая волна в ежедневных забегах.
+    pub best_daily_wave: u32,
 }
 
 /// Максимальный постоянный уровень мастерства оружия.
@@ -337,6 +343,27 @@ impl MetaProgress {
         self.gold -= cost;
         self.weapon_levels[kind.index()] += 1;
         Ok(())
+    }
+
+    pub fn record_weapon_damage(&mut self, weapon_damage: &[f64; 8]) {
+        for (index, dmg) in weapon_damage.iter().enumerate() {
+            if *dmg > 0.0 {
+                self.weapon_kills[index] =
+                    self.weapon_kills[index].saturating_add((*dmg / 100.0) as u64);
+            }
+        }
+    }
+
+    pub fn complete_daily(&mut self, day_key: u32, wave: u32, victory: bool) -> u64 {
+        self.best_daily_wave = self.best_daily_wave.max(wave);
+        if victory && self.last_daily_day != day_key {
+            self.last_daily_day = day_key;
+            let bonus = 150;
+            self.gold += bonus;
+            bonus
+        } else {
+            0
+        }
     }
 
     /// Применить все купленные уровни к статам нового персонажа.
@@ -454,6 +481,17 @@ impl MetaProgress {
         text.push_str(&format!("best_seconds={}\n", self.records.best_seconds));
         text.push_str(&format!("best_level={}\n", self.records.best_level));
         text.push_str(&format!("best_gold={}\n", self.records.best_gold));
+        if self.last_daily_day > 0 {
+            text.push_str(&format!("last_daily_day={}\n", self.last_daily_day));
+        }
+        if self.best_daily_wave > 0 {
+            text.push_str(&format!("best_daily_wave={}\n", self.best_daily_wave));
+        }
+        for (index, kills) in self.weapon_kills.iter().enumerate() {
+            if *kills > 0 {
+                text.push_str(&format!("weapon_kills_{index}={kills}\n"));
+            }
+        }
         text
     }
 
@@ -477,8 +515,17 @@ impl MetaProgress {
                 "best_seconds" => progress.records.best_seconds = value.parse().unwrap_or(0),
                 "best_level" => progress.records.best_level = value.parse().unwrap_or(0),
                 "best_gold" => progress.records.best_gold = value.parse().unwrap_or(0),
+                "last_daily_day" => progress.last_daily_day = value.parse().unwrap_or(0),
+                "best_daily_wave" => progress.best_daily_wave = value.parse().unwrap_or(0),
                 other => {
                     if let Some(index) = other
+                        .strip_prefix("weapon_kills_")
+                        .and_then(|suffix| suffix.parse::<usize>().ok())
+                    {
+                        if index < WeaponKind::ALL.len() {
+                            progress.weapon_kills[index] = value.parse().unwrap_or(0);
+                        }
+                    } else if let Some(index) = other
                         .strip_prefix("weapon_")
                         .and_then(|suffix| suffix.parse::<usize>().ok())
                     {
@@ -721,5 +768,50 @@ mod tests {
         assert_eq!(restored.weapon_levels[2], 3);
         assert_eq!(restored.weapon_levels[7], 1);
         assert_eq!(restored.gold, 55);
+    }
+
+    #[test]
+    fn daily_params_are_deterministic_and_valid() {
+        let first = crate::game::Game::daily_params(20_261_211);
+        let second = crate::game::Game::daily_params(20_261_211);
+        assert_eq!(first, second);
+        assert!(crate::characters::CharacterKind::ALL.contains(&first.0));
+        assert!(matches!(
+            first.1,
+            crate::game::Difficulty::Normal | crate::game::Difficulty::Cursed
+        ));
+        assert_ne!(first.2, 0);
+        let other = crate::game::Game::daily_params(20_261_212);
+        assert_ne!(
+            first, other,
+            "разные дни дают разные параметры (в пределах коллизий)"
+        );
+    }
+
+    #[test]
+    fn daily_reward_is_paid_once_per_day() {
+        let mut meta = MetaProgress::default();
+        let bonus = meta.complete_daily(777, 9, true);
+        assert_eq!(bonus, 150);
+        assert_eq!(meta.gold, 150);
+        assert_eq!(meta.last_daily_day, 777);
+        assert_eq!(meta.best_daily_wave, 9);
+        assert_eq!(meta.complete_daily(777, 11, true), 0);
+        assert_eq!(meta.best_daily_wave, 11);
+        assert_eq!(meta.complete_daily(778, 3, false), 0);
+    }
+
+    #[test]
+    fn daily_and_weapon_kills_are_saved() {
+        let mut meta = MetaProgress::default();
+        meta.complete_daily(42, 7, true);
+        meta.record_weapon_damage(&[100.0, 0.0, 250.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(meta.weapon_kills[0], 1);
+        assert_eq!(meta.weapon_kills[2], 2);
+        let restored = MetaProgress::from_text(&meta.to_text());
+        assert_eq!(restored.last_daily_day, 42);
+        assert_eq!(restored.best_daily_wave, 7);
+        assert_eq!(restored.weapon_kills[0], 1);
+        assert_eq!(restored.weapon_kills[2], 2);
     }
 }

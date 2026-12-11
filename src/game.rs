@@ -876,6 +876,8 @@ pub struct Game {
     /// Статистика забега.
     pub damage_dealt: f64,
     pub weapon_damage: [f64; 8],
+    pub curse_stacks: u8,
+    pub daily_day: Option<u32>,
     pub damage_taken: f64,
     pub gold_collected: u64,
     pub xp_collected: f64,
@@ -978,6 +980,8 @@ impl Game {
             events: Vec::new(),
             damage_dealt: 0.0,
             weapon_damage: [0.0; 8],
+            curse_stacks: 0,
+            daily_day: None,
             damage_taken: 0.0,
             gold_collected: 0,
             xp_collected: 0.0,
@@ -1000,9 +1004,31 @@ impl Game {
             shooting: false,
             weapon_mastery: meta.weapon_levels,
         };
+        if meta.weapon_level(character.starting_weapon()) >= 5 {
+            game.weapons[0].level = 2;
+        }
         game.wave = 1;
         game.spawn_wave();
         game.wave_timer = WAVE_INTERVAL;
+        game
+    }
+
+    pub fn daily_params(day_key: u32) -> (CharacterKind, Difficulty, u64) {
+        let mut rng = Rng::new((day_key as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xA5A5_5A5A);
+        let char_idx = (rng.next_u64() as usize) % CharacterKind::ALL.len();
+        let difficulty = if rng.next_u64().is_multiple_of(2) {
+            Difficulty::Normal
+        } else {
+            Difficulty::Cursed
+        };
+        let seed = rng.next_u64() | 1;
+        (CharacterKind::ALL[char_idx], difficulty, seed)
+    }
+
+    pub fn new_daily(day_key: u32, meta: &MetaProgress) -> Self {
+        let (character, difficulty, seed) = Self::daily_params(day_key);
+        let mut game = Self::new_with_difficulty(character, meta, difficulty, seed);
+        game.daily_day = Some(day_key);
         game
     }
 
@@ -1191,7 +1217,12 @@ impl Game {
         self.camera.shake.update(dt);
         self.muzzle_flash = (self.muzzle_flash - dt * 6.0).max(0.0);
         self.flash = (self.flash - dt * 3.5).max(0.0);
-        self.orbit_angle += dt * 2.2;
+        let orbit_speed = if self.weapon_mastery[WeaponKind::Orbit.index()] >= 3 {
+            2.42
+        } else {
+            2.2
+        };
+        self.orbit_angle += dt * orbit_speed;
         self.orbit_tick -= dt;
 
         self.player.hp = (self.player.hp + self.stats.regen * dt).min(self.player.max_hp);
@@ -1702,7 +1733,12 @@ impl Game {
                                 3
                             } else {
                                 0
-                            }) + if storm_circuit { 2 } else { 0 },
+                            }) + if storm_circuit { 2 } else { 0 }
+                                + if self.weapon_mastery[kind.index()] >= 3 {
+                                    1
+                                } else {
+                                    0
+                                },
                             radius: if evolved { 6.0 } else { 4.0 },
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1736,7 +1772,12 @@ impl Game {
                         + level / 2
                         + if evolved { 3 } else { 0 }
                         + if evolved_alt { 2 } else { 0 }
-                        + if siege_engine { 2 } else { 0 };
+                        + if siege_engine { 2 } else { 0 }
+                        + if self.weapon_mastery[kind.index()] >= 3 {
+                            1
+                        } else {
+                            0
+                        };
                     let spread = if evolved_alt { 0.68 } else { 0.45 };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
@@ -1778,7 +1819,12 @@ impl Game {
                             pierce: 2
                                 + level / 4
                                 + if evolved { 3 } else { 0 }
-                                + if evolved_alt { 2 } else { 0 },
+                                + if evolved_alt { 2 } else { 0 }
+                                + if self.weapon_mastery[kind.index()] >= 3 {
+                                    1
+                                } else {
+                                    0
+                                },
                             radius: 5.0,
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1802,7 +1848,14 @@ impl Game {
                             vel: dir * 560.0,
                             damage,
                             life: 1.7,
-                            pierce: 6 + level / 2 + if evolved { 4 } else { 0 },
+                            pierce: 6
+                                + level / 2
+                                + if evolved { 4 } else { 0 }
+                                + if self.weapon_mastery[kind.index()] >= 3 {
+                                    1
+                                } else {
+                                    0
+                                },
                             radius: 8.0,
                             color: kind.color(),
                             hit: Vec::new(),
@@ -1819,7 +1872,12 @@ impl Game {
                         + if evolved { 30.0 } else { 0.0 }
                         + if evolved_alt { 42.0 } else { 0.0 }
                         + if siege_engine { 38.0 } else { 0.0 })
-                        * self.stats.area;
+                        * self.stats.area
+                        * if self.weapon_mastery[kind.index()] >= 3 {
+                            1.15
+                        } else {
+                            1.0
+                        };
                     let blast = damage
                         * if siege_engine {
                             1.18
@@ -1846,7 +1904,12 @@ impl Game {
                     let radius = (aura_radius(level, evolved)
                         + if evolved_alt { 42.0 } else { 0.0 }
                         + if solar_bastion { 32.0 } else { 0.0 })
-                        * self.stats.area;
+                        * self.stats.area
+                        * if self.weapon_mastery[kind.index()] >= 3 {
+                            1.12
+                        } else {
+                            1.0
+                        };
                     let crit = self.rng.chance(self.stats.crit_chance);
                     let damage = if crit { damage * 2.0 } else { damage };
                     for (entity, enemy) in self.enemies.iter() {
@@ -1867,7 +1930,12 @@ impl Game {
                         + level / 2
                         + if evolved { 2 } else { 0 }
                         + if evolved_alt { 3 } else { 0 }
-                        + if storm_circuit { 2 } else { 0 };
+                        + if storm_circuit { 2 } else { 0 }
+                        + if self.weapon_mastery[kind.index()] >= 3 {
+                            1
+                        } else {
+                            0
+                        };
                     let mut targets: Vec<Entity> = Vec::new();
                     for (entity, enemy) in self.enemies.iter() {
                         if enemy.pos.dist(self.player.pos) <= 520.0 {
@@ -2575,7 +2643,8 @@ impl Game {
                 self.pickups[index].collected = true;
                 match kind {
                     PickupKind::Gem { value } => {
-                        gained_xp += value * self.stats.growth;
+                        let curse_xp = 1.0 + self.curse_stacks as f32 * 0.15;
+                        gained_xp += value * self.stats.growth * curse_xp;
                         self.events.push(GameEvent::Pickup);
                     }
                     PickupKind::Coin { gold } => {
@@ -2633,9 +2702,10 @@ impl Game {
                     }
                 }
                 let mut magnet_xp = 0.0;
+                let curse_xp = 1.0 + self.curse_stacks as f32 * 0.15;
                 for gem in pulled {
                     if let PickupKind::Gem { value } = gem {
-                        magnet_xp += value * self.stats.growth;
+                        magnet_xp += value * self.stats.growth * curse_xp;
                     }
                 }
                 self.xp += magnet_xp;
@@ -2978,13 +3048,19 @@ impl Game {
         let tank_chance = (base_tank_chance + event.tank_delta).clamp(0.03, 0.65);
         let runner_chance =
             (base_runner_chance + event.runner_delta).clamp(0.03, (1.0 - tank_chance).max(0.03));
+        let curse_hp = 1.0 + self.curse_stacks as f32 * 0.12;
+        let curse_speed = 1.0 + self.curse_stacks as f32 * 0.05;
+        let curse_count = 1.0 + self.curse_stacks as f32 * 0.15;
         let base_count = 4_u32.saturating_add(wave.saturating_mul(2));
-        let count = (base_count as f32 * event.count).round().clamp(4.0, 40.0) as usize;
-        let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp * event.hp;
+        let count = (base_count as f32 * event.count * curse_count)
+            .round()
+            .clamp(4.0, 52.0) as usize;
+        let hp_scale = wave_hp_scale(wave, self.difficulty) * biome_hp * event.hp * curse_hp;
         let speed_scale = (1.0 + (wave.saturating_sub(1)) as f32 * 0.02)
             * self.difficulty.speed_mult()
             * biome_speed
-            * event.speed;
+            * event.speed
+            * curse_speed;
         let damage_scale = wave_damage_scale(wave, self.difficulty) * biome_damage * event.damage;
         // A hidden cache may appear when entering a new realm (waves 5, 9, 13...).
         // Its position and appearance are driven by the run seed.
@@ -3223,7 +3299,8 @@ impl Game {
 
     /// Gold from one source, including greed and the difficulty bonus.
     fn gold_gain(&self, base: f32) -> u64 {
-        (base * self.stats.greed * self.difficulty.gold_mult()).round() as u64
+        let curse_gold = 1.0 + self.curse_stacks as f32 * 0.20;
+        (base * self.stats.greed * self.difficulty.gold_mult() * curse_gold).round() as u64
     }
 
     /// Actual world-space radius used by both orbit damage and rendering.
@@ -4461,7 +4538,6 @@ mod tests {
         assert!((game.weapon_damage[WeaponKind::Pistol.index()] - 25.0).abs() < 1e-6);
         assert_eq!(game.weapon_damage[WeaponKind::Shotgun.index()], 0.0);
 
-        // Урон без источника (например, контакт босса) не попадает в топ оружия.
         let before: f64 = game.weapon_damage.iter().sum();
         game.apply_hits(
             vec![Hit {
@@ -4476,5 +4552,15 @@ mod tests {
         );
         let after: f64 = game.weapon_damage.iter().sum();
         assert!((after - before).abs() < 1e-6);
+    }
+
+    #[test]
+    fn mastery_five_starts_weapon_at_level_two() {
+        let starting = CharacterKind::Ranger.starting_weapon();
+        let mut meta = MetaProgress::default();
+        meta.weapon_levels[starting.index()] = 5;
+        let game = Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 5);
+        assert_eq!(game.weapons[0].kind, starting);
+        assert_eq!(game.weapons[0].level, 2);
     }
 }

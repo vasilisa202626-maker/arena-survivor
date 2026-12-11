@@ -43,6 +43,8 @@ pub struct RunCheckpoint {
     pub secret_boss_mask: u8,
     pub damage_dealt: f64,
     pub weapon_damage: [f64; 8],
+    pub curse_stacks: u8,
+    pub daily_day: Option<u32>,
     pub damage_taken: f64,
     pub xp_collected: f64,
     pub rerolls: u32,
@@ -100,6 +102,8 @@ impl RunCheckpoint {
             secret_boss_mask: game.secret_boss_mask,
             damage_dealt: game.damage_dealt,
             weapon_damage: game.weapon_damage,
+            curse_stacks: game.curse_stacks,
+            daily_day: game.daily_day,
             damage_taken: game.damage_taken,
             xp_collected: game.xp_collected,
             rerolls: game.rerolls,
@@ -257,6 +261,8 @@ impl RunCheckpoint {
         game.secret_boss_mask = self.secret_boss_mask & 0b11;
         game.damage_dealt = self.damage_dealt;
         game.weapon_damage = self.weapon_damage;
+        game.curse_stacks = self.curse_stacks;
+        game.daily_day = self.daily_day;
         game.damage_taken = self.damage_taken;
         game.xp_collected = self.xp_collected;
         game.rerolls = self.rerolls;
@@ -314,6 +320,12 @@ impl RunCheckpoint {
             self.player_x, self.player_y, self.elapsed, self.kills, self.earned_gold,
             self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
         );
+        if self.curse_stacks > 0 {
+            out.push_str(&format!("curse_stacks={}\n", self.curse_stacks));
+        }
+        if let Some(day) = self.daily_day {
+            out.push_str(&format!("daily_day={day}\n"));
+        }
         for (index, dmg) in self.weapon_damage.iter().enumerate() {
             if *dmg > 0.0 {
                 out.push_str(&format!("weapon_dmg_{index}={dmg}\n"));
@@ -521,6 +533,14 @@ impl RunCheckpoint {
                 .unwrap_or(0)
                 & 0b11,
             damage_dealt: float64("damage_dealt")?,
+            curse_stacks: fields
+                .get("curse_stacks")
+                .and_then(|value| value.parse::<u8>().ok())
+                .unwrap_or(0)
+                .min(5),
+            daily_day: fields
+                .get("daily_day")
+                .and_then(|value| value.parse::<u32>().ok()),
             weapon_damage: std::array::from_fn(|index| {
                 let key = format!("weapon_dmg_{index}");
                 fields
@@ -682,6 +702,8 @@ mod tests {
             secret_boss_mask: 1,
             damage_dealt: 1200.0,
             weapon_damage: [0.0; 8],
+            curse_stacks: 0,
+            daily_day: None,
             damage_taken: 80.0,
             xp_collected: 330.0,
             rerolls: 2,
@@ -737,18 +759,19 @@ mod tests {
     }
 
     #[test]
-    fn checkpoint_roundtrip_preserves_weapon_damage() {
+    fn checkpoint_preserves_curse_stacks_and_weapon_damage() {
         let meta = MetaProgress::default();
         let mut game =
-            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 7);
-        game.weapon_damage[2] = 123.5;
-        game.weapon_damage[7] = 9.25;
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 17);
+        game.curse_stacks = 3;
+        game.weapon_damage[0] = 321.5;
+        game.weapon_damage[5] = 42.0;
         let checkpoint = RunCheckpoint::capture(&game);
-        let restored = RunCheckpoint::from_text(&checkpoint.to_text()).expect("чекпоинт читается");
-        assert!((restored.weapon_damage[2] - 123.5).abs() < 1e-6);
-        assert!((restored.weapon_damage[7] - 9.25).abs() < 1e-6);
-        let game2 = restored.restore(&meta);
-        assert!((game2.weapon_damage[2] - 123.5).abs() < 1e-6);
-        assert!((game2.weapon_damage[7] - 9.25).abs() < 1e-6);
+        let from_text = RunCheckpoint::from_text(&checkpoint.to_text()).expect("чекпоинт читается");
+        assert_eq!(from_text.curse_stacks, 3);
+        let restored = from_text.restore(&meta);
+        assert_eq!(restored.curse_stacks, 3);
+        assert!((restored.weapon_damage[0] - 321.5).abs() < 1e-6);
+        assert!((restored.weapon_damage[5] - 42.0).abs() < 1e-6);
     }
 }

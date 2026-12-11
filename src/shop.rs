@@ -12,6 +12,7 @@ pub enum ShopItem {
     GoldCache,
     RerollToken,
     Passive(PassiveKind),
+    CursePact,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -21,7 +22,7 @@ pub struct ShopOffer {
 }
 
 impl ShopItem {
-    pub const CATALOG: [ShopItem; 22] = [
+    pub const CATALOG: [ShopItem; 23] = [
         Self::Weapon(WeaponKind::Pistol),
         Self::Weapon(WeaponKind::Shotgun),
         Self::Weapon(WeaponKind::Orbit),
@@ -44,6 +45,7 @@ impl ShopItem {
         Self::Passive(PassiveKind::Cooldown),
         Self::Passive(PassiveKind::Magnet),
         Self::Passive(PassiveKind::Luck),
+        Self::CursePact,
     ];
 
     pub fn name(self) -> &'static str {
@@ -56,6 +58,7 @@ impl ShopItem {
             Self::GoldCache => "Золотой тайник",
             Self::RerollToken => "Жетон переброса",
             Self::Passive(kind) => kind.name(),
+            Self::CursePact => "Печать проклятия",
         }
     }
 
@@ -69,6 +72,7 @@ impl ShopItem {
             Self::GoldCache => "получить 25 золота текущего забега",
             Self::RerollToken => "+1 реролл карточек улучшения",
             Self::Passive(kind) => kind.description(),
+            Self::CursePact => "+1 проклятие (+20% зол., +15% опыта, враги сильнее)",
         }
     }
 
@@ -89,6 +93,7 @@ impl ShopItem {
             Self::Passive(PassiveKind::Area) => 40,
             Self::Passive(PassiveKind::Magnet) => 36,
             Self::Passive(PassiveKind::Luck) => 46,
+            Self::CursePact => 12,
         }
     }
 }
@@ -197,6 +202,13 @@ impl IntermissionShop {
                     game.passives.push(Passive { kind, level: 1 });
                 }
             }
+            ShopItem::CursePact => {
+                if game.curse_stacks >= 5 {
+                    game.earned_gold += offer.price as u64;
+                    return Err("Максимум 5 стаков проклятия".to_string());
+                }
+                game.curse_stacks += 1;
+            }
         }
         self.offers.remove(index);
         game.gold_spent += offer.price as u64;
@@ -227,8 +239,8 @@ mod tests {
     fn passive_upgrades_are_part_of_the_catalog_without_shifting_legacy_items() {
         assert_eq!(ShopItem::CATALOG[0], ShopItem::Weapon(WeaponKind::Pistol));
         assert_eq!(ShopItem::CATALOG[13], ShopItem::RerollToken);
-        assert_eq!(ShopItem::CATALOG.len(), 22);
-        assert!(ShopItem::CATALOG[14..]
+        assert_eq!(ShopItem::CATALOG.len(), 23);
+        assert!(ShopItem::CATALOG[14..22]
             .iter()
             .all(|item| matches!(item, ShopItem::Passive(_))));
     }
@@ -252,5 +264,36 @@ mod tests {
         let price = shop.offers[0].price;
         shop.buy(0, &mut game).expect("покупка в магазине");
         assert_eq!(game.gold_spent, price as u64);
+    }
+
+    #[test]
+    fn curse_pact_stacks_and_caps_at_five() {
+        let mut game = Game::new(
+            crate::characters::CharacterKind::Ranger,
+            &crate::meta::MetaProgress::default(),
+            21,
+        );
+        game.earned_gold = 1_000;
+        let mut shop = IntermissionShop {
+            offers: (0..6)
+                .map(|_| ShopOffer {
+                    item: ShopItem::CursePact,
+                    price: 10,
+                })
+                .collect(),
+            rerolls: 1,
+            wave: 2,
+        };
+        for expected in 1..=5u8 {
+            shop.buy(0, &mut game).expect("печать покупается");
+            assert_eq!(game.curse_stacks, expected);
+        }
+        assert_eq!(game.curse_stacks, 5);
+        assert_eq!(game.gold_spent, 50);
+        let gold_before = game.earned_gold;
+        let error = shop.buy(0, &mut game).expect_err("шестой стак запрещён");
+        assert!(error.contains("Максимум"));
+        assert_eq!(game.curse_stacks, 5);
+        assert_eq!(game.earned_gold, gold_before, "ошибка возвращает золото");
     }
 }

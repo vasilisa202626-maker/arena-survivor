@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.18.1: Polished Frontier".to_owned(),
+        window_title: "Arena Survivor 5.19: Cursed Frontier".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -291,6 +291,15 @@ async fn main() {
                     difficulty: saved_difficulty,
                 };
             }
+            "curse" => {
+                let character = CharacterKind::ALL[0];
+                let mut game =
+                    Game::new_with_difficulty(character, &meta, Difficulty::Cursed, 20261212);
+                game.curse_stacks = 3;
+                simulate(&mut game, &meta, "run");
+                run = Some(game);
+                run_banked = true;
+            }
             "crystal" | "storm" => {
                 let character = CharacterKind::ALL[0];
                 let mut game =
@@ -509,6 +518,15 @@ async fn main() {
                         saved_difficulty = *difficulty;
                         meta.difficulty = difficulty.index() as u8;
                         save_meta(&meta, save_path.as_deref());
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::D) && run.is_none() {
+                        run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                        run_banked = false;
+                        checkpoint = None;
+                        checkpoint_saved_wave = None;
+                        if let Some(path) = run_save_path.as_ref() {
+                            RunCheckpoint::clear(path);
+                        }
                     }
                     if mq::is_key_pressed(mq::KeyCode::C) {
                         if let Some(saved) = checkpoint.take() {
@@ -832,6 +850,14 @@ async fn main() {
                     game.level,
                     game.gold_earned(),
                 );
+                meta.record_weapon_damage(&game.weapon_damage);
+                if let Some(day) = game.daily_day {
+                    let daily_bonus =
+                        meta.complete_daily(day, game.wave, matches!(game.state, State::Victory));
+                    if daily_bonus > 0 {
+                        toasts.push((format!("ЕЖЕДНЕВНЫЙ ЗАБЕГ: +{} золота", daily_bonus), 4.5));
+                    }
+                }
                 let victory = matches!(game.state, State::Victory);
                 let newly = meta.evaluate_achievements(
                     victory,
@@ -2118,6 +2144,14 @@ fn draw_text_clipped(text: &str, x: f32, y: f32, size: f32, color: mq::Color, ma
     mq::draw_text(&clipped, x, y, size, color);
 }
 
+fn current_utc_day_key() -> u32 {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    (secs / 86_400) as u32
+}
+
 fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, screen: mq::Vec2) {
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
@@ -2279,10 +2313,22 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         diff_color,
         screen,
     );
+    let day = current_utc_day_key();
+    let (daily_hero, daily_diff, _) = Game::daily_params(day);
+    let daily_status = if meta.last_daily_day == day {
+        "награда получена"
+    } else {
+        "+150 зол. за победу"
+    };
     text_center(
-        "ENTER - начать | P - профиль | TAB - мастерская | Esc - в меню",
+        &format!(
+            "ENTER - начать | D - ежедневный ({}, {}, {}) | P - профиль | TAB - мастерская",
+            daily_hero.name(),
+            daily_diff.name(),
+            daily_status
+        ),
         diff_y + 30.0,
-        20.0,
+        17.0,
         mq::WHITE,
         screen,
     );
@@ -4548,6 +4594,22 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         },
     );
     hud_y += 17.0;
+
+    if game.curse_stacks > 0 {
+        mq::draw_text(
+            format!(
+                "ПРОКЛЯТИЕ: {}/5 (+{}% зол., +{}% опыта)",
+                game.curse_stacks,
+                game.curse_stacks as u32 * 20,
+                game.curse_stacks as u32 * 15
+            ),
+            22.0,
+            hud_y,
+            12.0,
+            mq::Color::new(0.96, 0.48, 0.56, 1.0),
+        );
+        hud_y += 17.0;
+    }
 
     let trial = &game.realm_trial;
     mq::draw_text(
