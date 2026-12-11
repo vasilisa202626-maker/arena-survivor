@@ -1806,7 +1806,7 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
     // Anchor controls to the two-row hero grid so the 4K composition does not
     // inherit a huge empty gap from a fixed percentage of the desktop height.
     let (_, card_height, _) = hero_card_size(screen);
-    let y = screen.y * 0.17 + (card_height + 10.0 * scale) * 2.0 + card_height + 120.0 * scale;
+    let y = screen.y * 0.17 + (card_height + 10.0 * scale) * 2.0 + 145.0 * scale;
     std::array::from_fn(|index| UiRect {
         x: x + index as f32 * (width + gap),
         y,
@@ -3444,12 +3444,13 @@ fn draw_loadout(
             );
         }
     }
-    text_center(
+    let hero_name_size = mq::measure_text(character.name(), None, (21.0 * scale) as u16, 1.0);
+    mq::draw_text(
         character.name(),
+        panel_x + (panel_w - hero_name_size.width) * 0.5,
         panel_y + 112.0 * scale,
         21.0 * scale,
         mq::WHITE,
-        mq::vec2(panel_w, screen.y),
     );
     mq::draw_text(
         "СЛОТЫ ЭКИПИРОВКИ",
@@ -7512,7 +7513,11 @@ mod tests {
             assert_disjoint(&cards);
             assert_disjoint(&actions);
             let last_card_bottom = cards.iter().map(|rect| rect.y + rect.h).fold(0.0, f32::max);
+            let scale = ui_scale(screen);
+            let difficulty_block_bottom =
+                screen.y * 0.17 + 2.0 * hero_card_size(screen).1 + 128.0 * scale;
             assert!(actions[0].y >= last_card_bottom);
+            assert!(actions[0].y >= difficulty_block_bottom + 12.0 * scale);
         }
     }
 
