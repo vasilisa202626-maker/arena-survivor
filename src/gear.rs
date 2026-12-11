@@ -602,6 +602,101 @@ impl GearKind {
 
 /// Two-slot starter equipment stored independently from the player's game saves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+
+/// Three independent starter-build presets. Stored outside campaign/run saves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GearLoadoutPresets {
+    presets: [GearLoadout; 3],
+}
+
+impl Default for GearLoadoutPresets {
+    fn default() -> Self {
+        Self {
+            presets: std::array::from_fn(|_| GearLoadout::default()),
+        }
+    }
+}
+
+impl GearLoadoutPresets {
+    pub const COUNT: usize = 3;
+
+    pub fn get(&self, index: usize) -> Option<&GearLoadout> {
+        self.presets.get(index)
+    }
+
+    pub fn save_preset(
+        &mut self,
+        index: usize,
+        loadout: &GearLoadout,
+    ) -> Result<(), String> {
+        let Some(preset) = self.presets.get_mut(index) else {
+            return Err("Неизвестный пресет экипировки".to_string());
+        };
+        *preset = loadout.clone();
+        Ok(())
+    }
+
+    pub fn to_text(&self) -> String {
+        let mut text = String::from("loadout_presets_version=1\n");
+        for (index, preset) in self.presets.iter().enumerate() {
+            for (slot, gear) in preset.slots.iter().enumerate() {
+                if let Some(item) = gear {
+                    text.push_str(&format!("preset_{index}_slot_{slot}={}\n", item.index()));
+                }
+            }
+        }
+        text
+    }
+
+    pub fn from_text(text: &str, discovered_mask: u64) -> Self {
+        let mut presets = Self::default();
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let Some(rest) = key.trim().strip_prefix("preset_") else {
+                continue;
+            };
+            let Some((preset_text, slot_text)) = rest.split_once("_slot_") else {
+                continue;
+            };
+            let (Ok(preset_index), Ok(slot_index)) =
+                (preset_text.parse::<usize>(), slot_text.parse::<usize>())
+            else {
+                continue;
+            };
+            let Some(item) = value.trim().parse::<usize>().ok().and_then(GearKind::from_index)
+            else {
+                continue;
+            };
+            if let Some(preset) = presets.presets.get_mut(preset_index) {
+                let _ = preset.set(slot_index, Some(item), discovered_mask);
+            }
+        }
+        presets
+    }
+
+    pub fn load(path: &std::path::Path, discovered_mask: u64) -> Self {
+        std::fs::read_to_string(path)
+            .map(|text| Self::from_text(&text, discovered_mask))
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let temporary = path.with_extension("txt.tmp");
+        std::fs::write(&temporary, self.to_text())?;
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        std::fs::rename(temporary, path)
+    }
+}
+
 pub struct GearLoadout {
     pub slots: [Option<GearKind>; GearKind::MAX_SLOTS],
 }
@@ -1033,6 +1128,24 @@ mod tests {
         GearKind::WarDrum.apply(&mut legendary);
         GearKind::WarDrum.apply_quality(ItemRarity::Legendary, &mut legendary);
         assert!(legendary.might > common.might);
+    }
+
+
+    #[test]
+    fn loadout_presets_roundtrip_and_filter_locked_items() {
+        let discovered =
+            (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
+        let mut first = GearLoadout::default();
+        first.set(0, Some(GearKind::WarDrum), discovered).unwrap();
+        first.set(1, Some(GearKind::PrismLens), discovered).unwrap();
+        let mut presets = GearLoadoutPresets::default();
+        presets.save_preset(0, &first).unwrap();
+        assert!(presets.save_preset(GearLoadoutPresets::COUNT, &first).is_err());
+        let restored = GearLoadoutPresets::from_text(&presets.to_text(), discovered);
+        assert_eq!(restored.get(0), Some(&first));
+        assert_eq!(restored.get(1), Some(&GearLoadout::default()));
+        let locked = GearLoadoutPresets::from_text(&presets.to_text(), 0);
+        assert_eq!(locked.get(0), Some(&GearLoadout::default()));
     }
 
     #[test]

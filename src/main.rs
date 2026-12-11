@@ -13,7 +13,7 @@ use arena::game::{
     RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
-use arena::gear::{GearKind, GearLoadout, ItemRarity};
+use arena::gear::{GearKind, GearLoadout, GearLoadoutPresets, ItemRarity};
 use arena::math::{Rgba, Vec2};
 use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
@@ -553,6 +553,14 @@ async fn main() {
         .as_ref()
         .map(|path| GearLoadout::load(path, meta.codex_gear))
         .unwrap_or_default();
+    let presets_path = save_path
+        .as_ref()
+        .map(|path| path.with_file_name("loadout_presets.txt"));
+    let mut loadout_presets = presets_path
+        .as_ref()
+        .map(|path| GearLoadoutPresets::load(path, meta.codex_gear))
+        .unwrap_or_default();
+    let mut selected_preset = 0_usize;
     let mut saved_difficulty = Difficulty::from_index(meta.difficulty as usize);
     let mut saved_mutator = RunMutator::Standard;
 
@@ -994,6 +1002,34 @@ async fn main() {
                 } else {
                     if mq::is_key_pressed(mq::KeyCode::Tab) {
                         *slot = 1 - *slot;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Q) {
+                        selected_preset = (selected_preset + GearLoadoutPresets::COUNT - 1)
+                            % GearLoadoutPresets::COUNT;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::E) {
+                        selected_preset = (selected_preset + 1) % GearLoadoutPresets::COUNT;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::F5) {
+                        if let Some(preset) = loadout_presets.get(selected_preset) {
+                            loadout = preset.clone();
+                            save_loadout(&loadout, loadout_path.as_deref());
+                            toasts.push((format!("Пресет {} применён", selected_preset + 1), 2.0));
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::F6) {
+                        match loadout_presets.save_preset(selected_preset, &loadout) {
+                            Ok(()) => {
+                                if let Some(path) = presets_path.as_deref() {
+                                    if let Err(error) = loadout_presets.save(path) {
+                                        toasts.push((format!("Ошибка сохранения пресета: {error}"), 3.0));
+                                    } else {
+                                        toasts.push((format!("Пресет {} сохранён", selected_preset + 1), 2.0));
+                                    }
+                                }
+                            }
+                            Err(error) => toasts.push((error, 2.0)),
+                        }
                     }
                     if mq::is_key_pressed(mq::KeyCode::Key1) {
                         *slot = 0;
@@ -1574,7 +1610,16 @@ async fn main() {
                     selected_item,
                     scroll,
                     slot,
-                } => draw_loadout(&meta, &loadout, *selected_item, *scroll, *slot, screen_size),
+                } => draw_loadout(
+                    &meta,
+                    &loadout,
+                    &loadout_presets,
+                    selected_preset,
+                    *selected_item,
+                    *scroll,
+                    *slot,
+                    screen_size,
+                ),
             }
         }
         draw_toasts(&toasts, screen_size);
@@ -3147,6 +3192,8 @@ fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
 fn draw_loadout(
     meta: &MetaProgress,
     loadout: &GearLoadout,
+    presets: &GearLoadoutPresets,
+    selected_preset: usize,
     selected_item: usize,
     scroll: usize,
     slot: usize,
@@ -3204,6 +3251,21 @@ fn draw_loadout(
             mq::WHITE,
         );
     }
+    let preset_label = presets
+        .get(selected_preset)
+        .map(|preset| {
+            let first = preset.slots[0].map_or("—", GearKind::name);
+            let second = preset.slots[1].map_or("—", GearKind::name);
+            format!("ПРЕСЕТ {}: {} + {}", selected_preset + 1, first, second)
+        })
+        .unwrap_or_else(|| format!("ПРЕСЕТ {}", selected_preset + 1));
+    mq::draw_text(
+        preset_label,
+        screen.x * 0.07,
+        screen.y * 0.205,
+        13.0 * scale,
+        mq::Color::new(0.90, 0.78, 0.42, 1.0),
+    );
     let equipped: Vec<GearKind> = loadout.slots.iter().flatten().copied().collect();
     if let Some(preview) = arena::gear::gear_set_preview(&equipped) {
         mq::draw_text(
@@ -3295,7 +3357,7 @@ fn draw_loadout(
     }
     text_center(
         &format!(
-            "Найдено: {}/{} | ↑↓ выбрать | 1/2 или Tab — слот | Enter — надеть | X — снять | Esc — назад",
+            "Найдено: {}/{} | Q/E — пресет | F5 — применить | F6 — сохранить | 1/2 слот | Enter надеть | X снять | Esc назад",
             available.len(),
             GearKind::ALL.len()
         ),
