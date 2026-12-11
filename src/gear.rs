@@ -930,19 +930,15 @@ mod tests {
 
     #[test]
     fn starter_loadout_sidecar_roundtrips_without_touching_game_saves() {
-        let directory = std::env::temp_dir().join(format!(
-            "arena-loadout-test-{}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("arena-loadout-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&directory);
         std::fs::create_dir_all(&directory).unwrap();
         let path = directory.join("loadout.txt");
-        let discovered = (1_u64 << GearKind::WarDrum.index())
-            | (1_u64 << GearKind::PrismLens.index());
+        let discovered =
+            (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
         let mut loadout = GearLoadout::default();
-        loadout
-            .set(0, Some(GearKind::WarDrum), discovered)
-            .unwrap();
+        loadout.set(0, Some(GearKind::WarDrum), discovered).unwrap();
         loadout.save(&path).unwrap();
         assert_eq!(GearLoadout::load(&path, discovered), loadout);
         assert!(!directory.join("save.txt").exists());
