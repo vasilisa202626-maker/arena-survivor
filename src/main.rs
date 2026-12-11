@@ -831,6 +831,26 @@ async fn main() {
                             Err(error) => toasts.push((error.to_string(), 2.0)),
                         }
                     }
+                    let mouse = mq::mouse_position();
+                    let hover_point = Vec2::new(mouse.0, mouse.1);
+                    if let Some(index) = loadout_hero_rects(screen_size)
+                        .iter()
+                        .position(|rect| rect.contains(hover_point))
+                    {
+                        *selected = index;
+                    }
+                    if let Some(index) = loadout_slot_rects(screen_size)
+                        .iter()
+                        .position(|rect| rect.contains(hover_point))
+                    {
+                        *slot = index;
+                    }
+                    if let Some(index) = loadout_gear_rects(screen_size)
+                        .iter()
+                        .position(|rect| rect.contains(hover_point))
+                    {
+                        *gear_cursor = index;
+                    }
                     let mut start_requested = mq::is_key_pressed(mq::KeyCode::F);
                     if let Some(pointer) = pointer_click() {
                         if loadout_start_rect(screen_size).contains(pointer) {
