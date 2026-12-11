@@ -916,7 +916,9 @@ mod tests {
         let discovered =
             (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
         loadout.set(0, Some(GearKind::WarDrum), discovered).unwrap();
-        loadout.set(1, Some(GearKind::PrismLens), discovered).unwrap();
+        loadout
+            .set(1, Some(GearKind::PrismLens), discovered)
+            .unwrap();
         assert!(loadout.set(1, Some(GearKind::WarDrum), discovered).is_err());
         let restored = GearLoadout::from_text(&loadout.to_text(), discovered);
         assert_eq!(restored, loadout);

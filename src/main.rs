@@ -914,7 +914,11 @@ async fn main() {
                             }
                         }
                         Some(1) if run.is_none() => {
-                            run = Some(Game::new_daily_with_loadout(current_utc_day_key(), &meta, &loadout));
+                            run = Some(Game::new_daily_with_loadout(
+                                current_utc_day_key(),
+                                &meta,
+                                &loadout,
+                            ));
                             run_banked = false;
                             checkpoint = None;
                             checkpoint_saved_wave = None;
