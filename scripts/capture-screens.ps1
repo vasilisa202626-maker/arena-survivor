@@ -42,16 +42,34 @@ if (Test-Path $release) {
 if (-not (Test-Path $exe)) { throw "arena.exe not found: build it first" }
 
 Add-Type -AssemblyName System.Drawing
+Add-Type @"
+using System.Runtime.InteropServices;
+public static class ArenaDpiInfo {
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+}
+"@
+[ArenaDpiInfo]::SetProcessDPIAware() | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 if ($Resolution -ne "native") {
     $expected = if ($Resolution -eq "4k") { @{ Width = 3840; Height = 2160 } } else { @{ Width = 2560; Height = 1440 } }
     $display = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $dpiValue = [ArenaDpiInfo]::GetDpiForSystem()
+    $dpiScale = [math]::Round(($dpiValue / 96.0) * 100.0)
     if ($display.Width -ne $expected.Width -or $display.Height -ne $expected.Height) {
         throw "Set Windows primary display to $($expected.Width)x$($expected.Height) before capturing. Current: $($display.Width)x$($display.Height)."
     }
     $env:ARENA_FULLSCREEN = "1"
 } else {
-    Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
+    $manifest = @(
+    "Captured: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss K')",
+    "Requested mode: $Resolution",
+    "Primary display: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width)x$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height)",
+    "System DPI: $dpiValue DPI ($dpiScale%)",
+    "Demos: $($Demos -join ', ')"
+)
+Set-Content -Path (Join-Path $root "capture-manifest-$Resolution.txt") -Value $manifest -Encoding UTF8
+Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
 }
 Add-Type @"
 using System;
