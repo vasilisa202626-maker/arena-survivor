@@ -5550,8 +5550,7 @@ fn draw_enemies(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
                     fade(phase_tint, 0.62),
                 );
                 for segment in 0..3 {
-                    let marker_angle =
-                        angle + segment as f32 * std::f32::consts::TAU / 3.0;
+                    let marker_angle = angle + segment as f32 * std::f32::consts::TAU / 3.0;
                     let marker_dir = Vec2::from_angle(marker_angle);
                     glow_line(
                         zone_center + marker_dir * zone_radius * 0.72,
