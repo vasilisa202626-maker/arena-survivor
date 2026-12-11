@@ -1444,7 +1444,8 @@ async fn main() {
             perf_bucket_max = perf_bucket_max.max(frame_fps);
             perf_bucket_frames += 1;
             if perf_bucket_elapsed >= 1.0 {
-                let average_fps = perf_bucket_frames as f64 / perf_bucket_elapsed.max(f32::EPSILON) as f64;
+                let average_fps =
+                    perf_bucket_frames as f64 / perf_bucket_elapsed.max(f32::EPSILON) as f64;
                 let frame_ms =
                     perf_bucket_elapsed as f64 * 1000.0 / perf_bucket_frames.max(1) as f64;
                 let enemy_count = run.as_ref().map(|game| game.enemies.len()).unwrap_or(0);
@@ -6895,14 +6896,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             24.0 * scale,
             mq::Color::new(0.08, 0.10, 0.14, 0.9),
         );
-        mq::draw_rectangle_lines(
-            wx,
-            weapons_y,
-            chip_width,
-            24.0 * scale,
-            1.5 * scale,
-            border,
-        );
+        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0 * scale, 1.5 * scale, border);
         mq::draw_text(
             &text,
             wx + 9.0 * scale,
