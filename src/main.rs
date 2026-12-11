@@ -1574,7 +1574,8 @@ fn prepare_perf_scenario(game: &mut Game) {
     boss.enraged = true;
     boss.hazard_timer = 0.0;
     boss.volley_timer = 0.0;
-    game.boss = Some(game.enemies.insert(boss));
+    let boss_entity = game.enemies.insert(boss);
+    game.boss = Some(boss_entity);
 
     let particle_colors = [
         Rgba::rgb(72, 226, 218),
@@ -5986,12 +5987,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     } else {
         format!("ВОЛНА {} / {}", game.wave, WAVES_TO_WIN)
     };
-    let wave_size = mq::measure_text(&wave_text, None, 22, 1.0);
+    let wave_size = mq::measure_text(&wave_text, None, (22.0 * scale) as u16, 1.0);
     mq::draw_text(
         &wave_text,
         (screen.x - wave_size.width) / 2.0,
-        36.0,
-        22.0,
+        36.0 * scale,
+        22.0 * scale,
         white,
     );
     let shown_time = if game.endless {
@@ -6004,35 +6005,35 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         (shown_time / 60.0) as u32,
         (shown_time % 60.0) as u32
     );
-    let timer_size = mq::measure_text(&timer_text, None, 20, 1.0);
+    let timer_size = mq::measure_text(&timer_text, None, (20.0 * scale) as u16, 1.0);
     mq::draw_text(
         &timer_text,
         (screen.x - timer_size.width) / 2.0,
-        62.0,
-        20.0,
+        62.0 * scale,
+        20.0 * scale,
         dim,
     );
 
     // Полоса босса.
     if let Some(fraction) = game.boss_hp_fraction() {
-        let bar_width = screen.x * 0.5;
+        let bar_width = screen.x * 0.5 - safe * 2.0;
         let x = (screen.x - bar_width) / 2.0;
         mq::draw_rectangle(
             x,
-            76.0,
+            76.0 * scale,
             bar_width,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.10, 0.05, 0.08, 1.0),
         );
         draw_vertical_gradient(
             x,
-            76.0,
+            76.0 * scale,
             bar_width * fraction,
-            12.0,
+            12.0 * scale,
             mq::Color::new(1.0, 0.35, 0.35, 1.0),
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
-        mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
+        mq::draw_rectangle(x, 76.0 * scale, bar_width * fraction, 3.0 * scale, fade(mq::WHITE, 0.25));
         let boss_profile = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
@@ -6045,10 +6046,10 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             let tx = x + bar_width * marker;
             mq::draw_line(
                 tx,
-                75.0,
+                75.0 * scale,
                 tx,
-                89.0,
-                1.6,
+                89.0 * scale,
+                1.6 * scale,
                 mq::Color::new(1.0, 0.92, 0.55, 0.72),
             );
         }
@@ -6059,8 +6060,8 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::draw_text(
             &boss_label,
             x,
-            72.0,
-            15.0,
+            72.0 * scale,
+            15.0 * scale,
             mq::Color::new(1.0, 0.60, 0.56, 1.0),
         );
         if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
@@ -6076,12 +6077,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.75, 0.78, 0.86, 1.0)
             };
-            let phase_size = mq::measure_text(phase, None, 12, 1.0);
+            let phase_size = mq::measure_text(phase, None, (12.0 * scale) as u16, 1.0);
             mq::draw_text(
                 phase,
                 x + bar_width - phase_size.width,
-                72.0,
-                12.0,
+                72.0 * scale,
+                12.0 * scale,
                 phase_color,
             );
         }
@@ -6111,8 +6112,8 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     let weapons_y = screen.y - 92.0 * scale;
     for weapon in &game.weapons {
         let text = format!("{} {}", weapon.display_name(), weapon.level);
-        let size = mq::measure_text(&text, None, 15, 1.0);
-        let chip_width = size.width + 18.0;
+        let size = mq::measure_text(&text, None, (15.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 18.0 * scale;
         if wx + chip_width > screen.x - safe {
             break;
         }
@@ -6125,20 +6126,20 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             wx,
             weapons_y,
             chip_width,
-            24.0,
+            24.0 * scale,
             mq::Color::new(0.08, 0.10, 0.14, 0.9),
         );
-        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0, 1.5, border);
-        mq::draw_text(&text, wx + 9.0, weapons_y + 17.0, 15.0, mq::WHITE);
-        wx += chip_width + 7.0;
+        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0 * scale, 1.5 * scale, border);
+        mq::draw_text(&text, wx + 9.0 * scale, weapons_y + 17.0 * scale, 15.0 * scale, mq::WHITE);
+        wx += chip_width + 7.0 * scale;
     }
 
     let mut px = safe;
     let passives_y = screen.y - 64.0 * scale;
     for passive in game.passives.iter() {
         let text = format!("{} {}", passive.kind.name(), passive.level);
-        let size = mq::measure_text(&text, None, 14, 1.0);
-        let chip_width = size.width + 14.0;
+        let size = mq::measure_text(&text, None, (14.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 14.0 * scale;
         if px + chip_width > screen.x - 20.0 {
             break;
         }
