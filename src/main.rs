@@ -2244,6 +2244,7 @@ fn draw_profile(
     codex_scroll: usize,
     screen: mq::Vec2,
 ) {
+    let scale = ui_scale(screen);
     let time = mq::get_time() as f32;
     draw_menu_background(screen, time);
     let summary = ProfileSummary::from_meta(meta);
@@ -2251,12 +2252,12 @@ fn draw_profile(
     let left_w = screen.x * 0.42;
     let top = screen.y * 0.13;
 
-    mq::draw_text("ПРОФИЛЬ ИГРОКА", left_x, screen.y * 0.09, 38.0, mq::WHITE);
+    mq::draw_text("ПРОФИЛЬ ИГРОКА", left_x, screen.y * 0.09, 38.0 * scale, mq::WHITE);
     mq::draw_text(
         format!("локальный профиль • версия {}", env!("CARGO_PKG_VERSION")),
-        left_x + 2.0,
-        screen.y * 0.09 + 22.0,
-        14.0,
+        left_x + 2.0 * scale,
+        screen.y * 0.09 + 22.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.52, 0.62, 0.72, 1.0),
     );
     let profile_actions = profile_action_rects(screen);
@@ -2274,7 +2275,7 @@ fn draw_profile(
     );
 
     // Сводка.
-    let summary_h = 258.0;
+    let summary_h = 258.0 * scale;
     panel(
         left_x,
         top,
@@ -2284,9 +2285,9 @@ fn draw_profile(
     );
     mq::draw_text(
         "СВОДКА",
-        left_x + 18.0,
-        top + 26.0,
-        15.0,
+        left_x + 18.0 * scale,
+        top + 26.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.75, 0.85, 0.92, 1.0),
     );
     let rows = [
@@ -2337,45 +2338,45 @@ fn draw_profile(
         ),
     ];
     for (index, (label, value)) in rows.iter().enumerate() {
-        let y = top + 44.0 + index as f32 * 20.0;
+        let y = top + 44.0 * scale + index as f32 * 20.0 * scale;
         mq::draw_text(
             *label,
-            left_x + 18.0,
+            left_x + 18.0 * scale,
             y,
-            14.0,
+            14.0 * scale,
             mq::Color::new(0.58, 0.66, 0.76, 1.0),
         );
-        let size = mq::measure_text(value, None, 15, 1.0);
+        let size = mq::measure_text(value, None, (15.0 * scale) as u16, 1.0);
         mq::draw_text(
             value,
-            left_x + left_w - size.width - 18.0,
+            left_x + left_w - size.width - 18.0 * scale,
             y,
-            15.0,
+            15.0 * scale,
             mq::WHITE,
         );
     }
     mq::draw_text(
         summary.next_goal(),
-        left_x + 18.0,
-        top + summary_h - 18.0,
-        13.0,
+        left_x + 18.0 * scale,
+        top + summary_h - 18.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.90, 0.78, 0.40, 1.0),
     );
 
     // Трофеи.
-    let trophy_y = top + summary_h + 16.0;
+    let trophy_y = top + summary_h + 16.0 * scale;
     panel(
         left_x,
         trophy_y,
         left_w,
-        76.0,
+        76.0 * scale,
         mq::Color::new(0.34, 0.32, 0.48, 1.0),
     );
     mq::draw_text(
         "ТРОФЕИ ТАЙНЫХ БОССОВ",
-        left_x + 18.0,
-        trophy_y + 22.0,
-        13.0,
+        left_x + 18.0 * scale,
+        trophy_y + 22.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.78, 0.74, 0.92, 1.0),
     );
     for (index, name) in TROPHY_NAMES.iter().enumerate() {
@@ -2387,23 +2388,23 @@ fn draw_profile(
         };
         mq::draw_text(
             if unlocked { "[x]" } else { "[ ]" },
-            left_x + 18.0,
-            trophy_y + 44.0 + index as f32 * 22.0,
-            14.0,
+            left_x + 18.0 * scale,
+            trophy_y + 44.0 * scale + index as f32 * 22.0 * scale,
+            14.0 * scale,
             tint,
         );
         mq::draw_text(
             *name,
-            left_x + 56.0,
-            trophy_y + 44.0 + index as f32 * 22.0,
-            14.0,
+            left_x + 56.0 * scale,
+            trophy_y + 44.0 * scale + index as f32 * 22.0 * scale,
+            14.0 * scale,
             tint,
         );
     }
 
     // Арсенал: постоянная прокачка оружия.
-    let arms_y = trophy_y + 76.0 + 16.0;
-    let arms_h = (screen.y - 60.0 - arms_y).max(130.0);
+    let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
+    let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
     panel(
         left_x,
         arms_y,
@@ -2413,44 +2414,44 @@ fn draw_profile(
     );
     mq::draw_text(
         "АРСЕНАЛ",
-        left_x + 18.0,
-        arms_y + 22.0,
-        14.0,
+        left_x + 18.0 * scale,
+        arms_y + 22.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.95, 0.84, 0.60, 1.0),
     );
     let gold_text = format!("золото: {}", meta.gold);
-    let gold_size = mq::measure_text(&gold_text, None, 14, 1.0);
+    let gold_size = mq::measure_text(&gold_text, None, (14.0 * scale) as u16, 1.0);
     mq::draw_text(
         &gold_text,
-        left_x + left_w - gold_size.width - 18.0,
-        arms_y + 22.0,
-        14.0,
+        left_x + left_w - gold_size.width - 18.0 * scale,
+        arms_y + 22.0 * scale,
+        14.0 * scale,
         color(COLOR_COIN),
     );
     progress_bar(
-        left_x + 18.0,
-        arms_y + 30.0,
-        left_w - 36.0,
-        6.0,
+        left_x + 18.0 * scale,
+        arms_y + 30.0 * scale,
+        left_w - 36.0 * scale,
+        6.0 * scale,
         summary.weapon_percent() as f32 / 100.0,
         mq::Color::new(0.95, 0.74, 0.30, 1.0),
     );
-    let column_w = (left_w - 36.0) / 2.0;
+    let column_w = (left_w - 36.0 * scale) / 2.0;
     for (index, kind) in WeaponKind::ALL.iter().enumerate() {
         let col = index % 2;
         let row = index / 2;
-        let x = left_x + 18.0 + col as f32 * column_w;
-        let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
-        let y = arms_y + 40.0 + row as f32 * row_height;
+        let x = left_x + 18.0 * scale + col as f32 * column_w;
+        let row_height = ((arms_h - 44.0 * scale) / 4.0).clamp(18.0 * scale, 30.0 * scale);
+        let y = arms_y + 40.0 * scale + row as f32 * row_height;
         let level = meta.weapon_level(*kind);
         let tint = color(kind.color());
-        mq::draw_circle(x + 8.0, y + 8.0, 8.0, shade(tint, 1.0, 0.30));
-        draw_weapon_glyph(*kind, Vec2::new(x + 8.0, y + 8.0), 16.0, tint);
+        mq::draw_circle(x + 8.0 * scale, y + 8.0 * scale, 8.0 * scale, shade(tint, 1.0, 0.30));
+        draw_weapon_glyph(*kind, Vec2::new(x + 8.0 * scale, y + 8.0 * scale), 16.0 * scale, tint);
         mq::draw_text(
             format!("{}. {}", index + 1, kind.name()),
-            x + 22.0,
-            y + 8.0,
-            11.5,
+            x + 22.0 * scale,
+            y + 8.0 * scale,
+            11.5 * scale,
             mq::Color::new(0.80, 0.84, 0.90, 1.0),
         );
         let perk_tag = if level >= 5 {
@@ -2461,12 +2462,12 @@ fn draw_profile(
             ""
         };
         let level_text = format!("{level}/{}{perk_tag}", WEAPON_MAX_LEVEL);
-        let level_size = mq::measure_text(&level_text, None, 12, 1.0);
+        let level_size = mq::measure_text(&level_text, None, (12.0 * scale) as u16, 1.0);
         mq::draw_text(
             &level_text,
-            x + column_w - level_size.width - 46.0,
-            y + 8.0,
-            11.5,
+            x + column_w - level_size.width - 46.0 * scale,
+            y + 8.0 * scale,
+            11.5 * scale,
             if level > 0 {
                 mq::Color::new(1.0, 0.86, 0.40, 1.0)
             } else {
@@ -2475,13 +2476,13 @@ fn draw_profile(
         );
         if let Some(cost) = meta.weapon_upgrade_cost(*kind) {
             let cost_text = cost.to_string();
-            let cost_size = mq::measure_text(&cost_text, None, 12, 1.0);
+            let cost_size = mq::measure_text(&cost_text, None, (12.0 * scale) as u16, 1.0);
             let affordable = meta.gold >= cost;
             mq::draw_text(
                 &cost_text,
-                x + column_w - cost_size.width - 8.0,
-                y + 8.0,
-                11.5,
+                x + column_w - cost_size.width - 8.0 * scale,
+                y + 8.0 * scale,
+                11.5 * scale,
                 if affordable {
                     color(COLOR_COIN)
                 } else {
@@ -2489,12 +2490,12 @@ fn draw_profile(
                 },
             );
         } else {
-            let max_size = mq::measure_text("MAX", None, 12, 1.0);
+            let max_size = mq::measure_text("MAX", None, (12.0 * scale) as u16, 1.0);
             mq::draw_text(
                 "MAX",
-                x + column_w - max_size.width - 8.0,
-                y + 8.0,
-                11.5,
+                x + column_w - max_size.width - 8.0 * scale,
+                y + 8.0 * scale,
+                11.5 * scale,
                 mq::Color::new(0.55, 0.85, 0.60, 1.0),
             );
         }
@@ -2503,7 +2504,7 @@ fn draw_profile(
     // Правая колонка: достижения и мастерская.
     let right_x = screen.x * 0.52;
     let right_w = screen.x * 0.42;
-    let right_h = (screen.y - 44.0 - top).max(420.0);
+    let right_h = (screen.y - 44.0 * scale - top).max(420.0 * scale);
     panel(
         right_x,
         top,
@@ -2511,15 +2512,15 @@ fn draw_profile(
         right_h,
         mq::Color::new(0.30, 0.44, 0.40, 1.0),
     );
-    let tab_w = (right_w - 44.0) * 0.5;
+    let tab_w = (right_w - 44.0 * scale) * 0.5;
     for (idx, label) in ["ДОСТИЖЕНИЯ", "КОДЕКС"].iter().enumerate() {
-        let tx = right_x + 18.0 + idx as f32 * (tab_w + 8.0);
+        let tx = right_x + 18.0 * scale + idx as f32 * (tab_w + 8.0 * scale);
         let active = profile_tab == idx;
         mq::draw_rectangle(
             tx,
-            top + 8.0,
+            top + 8.0 * scale,
             tab_w,
-            24.0,
+            24.0 * scale,
             if active {
                 mq::Color::new(0.18, 0.34, 0.36, 0.95)
             } else {
@@ -2528,10 +2529,10 @@ fn draw_profile(
         );
         mq::draw_rectangle_lines(
             tx,
-            top + 8.0,
+            top + 8.0 * scale,
             tab_w,
-            24.0,
-            1.4,
+            24.0 * scale,
+            1.4 * scale,
             if active {
                 mq::Color::new(0.42, 0.92, 0.82, 0.95)
             } else {
@@ -2540,9 +2541,9 @@ fn draw_profile(
         );
         mq::draw_text(
             label,
-            tx + 12.0,
-            top + 25.0,
-            13.0,
+            tx + 12.0 * scale,
+            top + 25.0 * scale,
+            13.0 * scale,
             if active {
                 mq::WHITE
             } else {
@@ -2552,16 +2553,16 @@ fn draw_profile(
     }
     if profile_tab == 1 {
         let (cb, cbo, cr, cg) = meta.codex_counts();
-        let sub_w = (right_w - 36.0 - 18.0) / 4.0;
+        let sub_w = (right_w - 36.0 * scale - 18.0 * scale) / 4.0;
         let discovered_counts = [cb, cbo, cr, cg];
         for (idx, tab) in CodexTab::ALL.iter().enumerate() {
-            let sx = right_x + 18.0 + idx as f32 * (sub_w + 6.0);
+            let sx = right_x + 18.0 * scale + idx as f32 * (sub_w + 6.0 * scale);
             let active = codex_tab == *tab;
             mq::draw_rectangle(
                 sx,
-                top + 40.0,
+                top + 40.0 * scale,
                 sub_w,
-                22.0,
+                22.0 * scale,
                 if active {
                     mq::Color::new(0.20, 0.28, 0.40, 0.95)
                 } else {
@@ -2576,15 +2577,15 @@ fn draw_profile(
             };
             draw_text_clipped(
                 &short,
-                sx + 6.0,
-                top + 55.0,
-                11.0,
+                sx + 6.0 * scale,
+                top + 55.0 * scale,
+                11.0 * scale,
                 if active {
                     mq::WHITE
                 } else {
                     mq::Color::new(0.65, 0.72, 0.80, 1.0)
                 },
-                sub_w - 10.0,
+                sub_w - 10.0 * scale,
             );
         }
         let entries = codex::entries_for_tab(codex_tab, meta);
@@ -2595,14 +2596,14 @@ fn draw_profile(
                 break;
             }
             let entry = &entries[idx];
-            let ry = top + 72.0 + row as f32 * 24.0;
+            let ry = top + 72.0 * scale + row as f32 * 24.0 * scale;
             let is_sel = idx == sel;
             if is_sel {
                 mq::draw_rectangle(
-                    right_x + 18.0,
+                    right_x + 18.0 * scale,
                     ry,
-                    right_w - 36.0,
-                    22.0,
+                    right_w - 36.0 * scale,
+                    22.0 * scale,
                     mq::Color::new(0.18, 0.30, 0.38, 0.85),
                 );
             }
@@ -2614,51 +2615,51 @@ fn draw_profile(
             };
             draw_text_clipped(
                 &format!("{} {} — {}", marker, entry.title, entry.subtitle),
-                right_x + 24.0,
-                ry + 15.0,
-                12.0,
+                right_x + 24.0 * scale,
+                ry + 15.0 * scale,
+                12.0 * scale,
                 tint,
-                right_w - 48.0,
+                right_w - 48.0 * scale,
             );
         }
         if let Some(entry) = entries.get(sel) {
-            let box_y = top + right_h - 110.0;
+            let box_y = top + right_h - 110.0 * scale;
             mq::draw_rectangle(
-                right_x + 18.0,
+                right_x + 18.0 * scale,
                 box_y,
-                right_w - 36.0,
-                96.0,
+                right_w - 36.0 * scale,
+                96.0 * scale,
                 mq::Color::new(0.08, 0.11, 0.16, 0.92),
             );
             draw_text_clipped(
                 entry.title,
-                right_x + 26.0,
-                box_y + 20.0,
-                14.0,
+                right_x + 26.0 * scale,
+                box_y + 20.0 * scale,
+                14.0 * scale,
                 mq::Color::new(0.95, 0.88, 0.55, 1.0),
                 right_w - 52.0,
             );
             draw_text_clipped(
                 &entry.subtitle,
-                right_x + 26.0,
-                box_y + 40.0,
-                12.0,
+                right_x + 26.0 * scale,
+                box_y + 40.0 * scale,
+                12.0 * scale,
                 mq::Color::new(0.80, 0.88, 0.95, 1.0),
                 right_w - 52.0,
             );
             draw_text_clipped(
                 &entry.detail,
-                right_x + 26.0,
-                box_y + 60.0,
-                11.5,
+                right_x + 26.0 * scale,
+                box_y + 60.0 * scale,
+                11.5 * scale,
                 mq::Color::new(0.70, 0.78, 0.86, 1.0),
                 right_w - 52.0,
             );
             draw_text_clipped(
                 &format!("Источник: {}", entry.source),
-                right_x + 26.0,
-                box_y + 80.0,
-                11.0,
+                right_x + 26.0 * scale,
+                box_y + 80.0 * scale,
+                11.0 * scale,
                 mq::Color::new(0.56, 0.74, 0.68, 1.0),
                 right_w - 52.0,
             );
@@ -2666,60 +2667,60 @@ fn draw_profile(
         return;
     }
     progress_bar(
-        right_x + 18.0,
-        top + 34.0,
-        right_w - 36.0,
-        6.0,
+        right_x + 18.0 * scale,
+        top + 34.0 * scale,
+        right_w - 36.0 * scale,
+        6.0 * scale,
         summary.achievement_percent() as f32 / 100.0,
         mq::Color::new(0.35, 0.86, 0.72, 1.0),
     );
     for (index, achievement) in Achievement::ALL.iter().enumerate() {
         let col = index % 4;
         let row = index / 4;
-        let x = right_x + 12.0 + col as f32 * ((right_w - 24.0) / 4.0);
-        let y = top + 52.0 + row as f32 * 14.5;
+        let x = right_x + 12.0 * scale + col as f32 * ((right_w - 24.0 * scale) / 4.0);
+        let y = top + 52.0 * scale + row as f32 * 14.5 * scale;
         let unlocked = meta.unlocked(*achievement);
         let tint = if unlocked {
             mq::Color::new(0.72, 0.95, 0.84, 1.0)
         } else {
             mq::Color::new(0.44, 0.50, 0.58, 1.0)
         };
-        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 10.5, tint);
+        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 10.5 * scale, tint);
         draw_text_clipped(
             achievement.name(),
-            x + 22.0,
+            x + 22.0 * scale,
             y,
-            10.0,
+            10.0 * scale,
             tint,
-            (right_w - 24.0) / 4.0 - 26.0,
+            (right_w - 24.0 * scale) / 4.0 - 26.0 * scale,
         );
     }
     mq::draw_text(
         "МАСТЕРСКАЯ",
-        right_x + 18.0,
-        top + right_h - 118.0,
-        14.0,
+        right_x + 18.0 * scale,
+        top + right_h - 118.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.90, 0.84, 0.66, 1.0),
     );
     progress_bar(
-        right_x + 18.0,
-        top + right_h - 108.0,
-        right_w - 36.0,
-        6.0,
+        right_x + 18.0 * scale,
+        top + right_h - 108.0 * scale,
+        right_w - 36.0 * scale,
+        6.0 * scale,
         summary.upgrade_percent() as f32 / 100.0,
         mq::Color::new(0.95, 0.74, 0.30, 1.0),
     );
     for (index, upgrade) in MetaUpgrade::ALL.iter().enumerate() {
         let col = index % 5;
         let row = index / 5;
-        let x = right_x + 18.0 + col as f32 * ((right_w - 36.0) / 5.0);
-        let y = top + right_h - 76.0 + row as f32 * 38.0;
+        let x = right_x + 18.0 * scale + col as f32 * ((right_w - 36.0 * scale) / 5.0);
+        let y = top + right_h - 76.0 * scale + row as f32 * 38.0 * scale;
         let level = meta.level(*upgrade);
         mq::draw_text(
             format!("{}", level),
             x,
             y,
-            15.0,
+            15.0 * scale,
             if level > 0 {
                 mq::Color::new(1.0, 0.86, 0.40, 1.0)
             } else {
@@ -2729,8 +2730,8 @@ fn draw_profile(
         mq::draw_text(
             upgrade.name(),
             x,
-            y + 17.0,
-            10.0,
+            y + 17.0 * scale,
+            10.0 * scale,
             mq::Color::new(0.62, 0.68, 0.76, 1.0),
         );
     }
