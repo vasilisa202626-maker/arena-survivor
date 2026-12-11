@@ -6581,6 +6581,7 @@ fn draw_crosshair() {
 }
 
 fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let shop_rects = intermission_shop_card_rects(
         screen,
         game.shop
@@ -6599,7 +6600,7 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
     text_center(
         "АРСЕНАЛ МЕЖДУ ВОЛНАМИ",
         screen.y * 0.18,
-        42.0,
+        42.0 * scale,
         mq::WHITE,
         screen,
     );
@@ -6608,15 +6609,15 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             "волна {} завершена | золото: {}",
             game.wave, game.earned_gold
         ),
-        screen.y * 0.18 + 34.0,
-        20.0,
+        screen.y * 0.18 + 34.0 * scale,
+        20.0 * scale,
         color(COLOR_COIN),
         screen,
     );
     if let Some(shop) = &game.shop {
-        let card_width = 220.0;
-        let card_height = 190.0;
-        let gap = 16.0;
+        let card_width = 220.0 * scale;
+        let card_height = 190.0 * scale;
+        let gap = 16.0 * scale;
         let total = card_width * shop.offers.len() as f32
             + gap * shop.offers.len().saturating_sub(1) as f32;
         let start_x = (screen.x - total) / 2.0;
@@ -6635,10 +6636,10 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             };
             if hovered {
                 mq::draw_rectangle(
-                    x - 3.0,
-                    cy - 3.0,
-                    card_width + 6.0,
-                    card_height + 6.0,
+                    x - 3.0 * scale,
+                    cy - 3.0 * scale,
+                    card_width + 6.0 * scale,
+                    card_height + 6.0 * scale,
                     fade(accent, 0.16),
                 );
             }
@@ -6650,22 +6651,34 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
                 mq::Color::new(0.10, 0.13, 0.20, 0.98),
                 mq::Color::new(0.06, 0.08, 0.12, 0.98),
             );
-            mq::draw_rectangle(x, cy, card_width, 5.0, accent);
+            mq::draw_rectangle(x, cy, card_width, 5.0 * scale, accent);
             mq::draw_rectangle_lines(
                 x,
                 cy,
                 card_width,
                 card_height,
-                if hovered { 2.5 } else { 1.8 },
+                if hovered { 2.5 * scale } else { 1.8 * scale },
                 accent,
             );
-            mq::draw_rectangle(x + 12.0, cy + 14.0, 24.0, 22.0, fade(accent, 0.20));
-            mq::draw_text((index + 1).to_string(), x + 19.0, cy + 31.0, 20.0, accent);
+            mq::draw_rectangle(
+                x + 12.0 * scale,
+                cy + 14.0 * scale,
+                24.0 * scale,
+                22.0 * scale,
+                fade(accent, 0.20),
+            );
+            mq::draw_text(
+                (index + 1).to_string(),
+                x + 19.0 * scale,
+                cy + 31.0 * scale,
+                20.0 * scale,
+                accent,
+            );
             draw_text_clipped(
                 offer.item.name(),
-                x + 44.0,
-                cy + 31.0,
-                17.0,
+                x + 44.0 * scale,
+                cy + 31.0 * scale,
+                17.0 * scale,
                 mq::WHITE,
                 card_width - 54.0,
             );
@@ -6676,7 +6689,7 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
                 } else {
                     format!("{} {}", description_lines[0], word)
                 };
-                if mq::measure_text(&candidate, None, 13, 1.0).width <= card_width - 28.0 {
+                if mq::measure_text(&candidate, None, (13.0 * scale) as u16, 1.0).width <= card_width - 28.0 * scale {
                     description_lines[0] = candidate;
                 } else {
                     if !description_lines[1].is_empty() {
@@ -6687,26 +6700,32 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             }
             mq::draw_text(
                 &description_lines[0],
-                x + 14.0,
-                y + 76.0,
-                13.0,
+                x + 14.0 * scale,
+                y + 76.0 * scale,
+                13.0 * scale,
                 mq::Color::new(0.72, 0.78, 0.88, 1.0),
             );
             mq::draw_text(
                 &description_lines[1],
-                x + 14.0,
-                y + 94.0,
-                13.0,
+                x + 14.0 * scale,
+                y + 94.0 * scale,
+                13.0 * scale,
                 mq::Color::new(0.72, 0.78, 0.88, 1.0),
             );
             mq::draw_text(
                 format!("{} золота", offer.price),
-                x + 14.0,
-                y + 142.0,
-                19.0,
+                x + 14.0 * scale,
+                y + 142.0 * scale,
+                19.0 * scale,
                 color(COLOR_COIN),
             );
-            mq::draw_text("нажмите для покупки", x + 14.0, y + 174.0, 13.0, accent);
+            mq::draw_text(
+                "нажмите для покупки",
+                x + 14.0 * scale,
+                y + 174.0 * scale,
+                13.0 * scale,
+                accent,
+            );
         }
         if let Some((_, offer)) = shop
             .offers
@@ -6721,7 +6740,7 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
                     offer.item.description()
                 ),
                 y + card_height + 26.0,
-                14.5,
+                14.5 * scale,
                 mq::Color::new(0.88, 0.92, 0.98, 1.0),
                 screen,
             );
@@ -6731,8 +6750,8 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
                 "R - обновить товары ({} золота) | S - начать следующую волну",
                 shop.reroll_cost(game.stats.reroll_discount)
             ),
-            y + card_height + 52.0,
-            18.0,
+            y + card_height + 52.0 * scale,
+            18.0 * scale,
             mq::Color::new(0.72, 0.78, 0.88, 1.0),
             screen,
         );
@@ -6740,6 +6759,7 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
 }
 
 fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let level_rects = level_up_card_rects(screen, choices.len());
     let mouse = mq::mouse_position();
     mq::draw_rectangle(
@@ -6749,21 +6769,27 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         screen.y,
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    text_center("НОВЫЙ УРОВЕНЬ", screen.y * 0.24, 52.0, mq::WHITE, screen);
+    text_center(
+        "НОВЫЙ УРОВЕНЬ",
+        screen.y * 0.24,
+        52.0 * scale,
+        mq::WHITE,
+        screen,
+    );
     text_center(
         &format!(
             "уровень {} | рероллы {} | R - реролл | S - пропуск (+15 золота)",
             game.level, game.rerolls
         ),
-        screen.y * 0.24 + 30.0,
-        18.0,
+        screen.y * 0.24 + 30.0 * scale,
+        18.0 * scale,
         mq::Color::new(0.60, 0.68, 0.78, 1.0),
         screen,
     );
 
-    let card_width = 280.0;
-    let card_height = 170.0;
-    let gap = 24.0;
+    let card_width = 280.0 * scale;
+    let card_height = 170.0 * scale;
+    let gap = 24.0 * scale;
     let total = card_width * 3.0 + gap * 2.0;
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
@@ -6793,10 +6819,10 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         let cy = if hovered { card_y - 5.0 } else { card_y };
         if hovered {
             mq::draw_rectangle(
-                x - 3.0,
-                cy - 3.0,
-                card_width + 6.0,
-                card_height + 6.0,
+                x - 3.0 * scale,
+                cy - 3.0 * scale,
+                card_width + 6.0 * scale,
+                card_height + 6.0 * scale,
                 fade(accent, 0.18),
             );
         }
@@ -6808,38 +6834,50 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
             mq::Color::new(0.11, 0.14, 0.21, 0.98),
             mq::Color::new(0.06, 0.08, 0.13, 0.98),
         );
-        mq::draw_rectangle(x, cy, card_width, 6.0, accent);
+        mq::draw_rectangle(x, cy, card_width, 6.0 * scale, accent);
         mq::draw_rectangle_lines(
             x,
             cy,
             card_width,
             card_height,
-            if hovered { 3.0 } else { 2.0 },
+            if hovered { 3.0 * scale } else { 2.0 * scale },
             accent,
         );
-        mq::draw_rectangle(x + 14.0, cy + 18.0, 28.0, 26.0, fade(accent, 0.20));
-        mq::draw_text((index + 1).to_string(), x + 22.0, cy + 37.0, 22.0, accent);
-        let badge_w = mq::measure_text(badge, None, 11, 1.0).width;
+        mq::draw_rectangle(
+            x + 14.0 * scale,
+            cy + 18.0 * scale,
+            28.0 * scale,
+            26.0 * scale,
+            fade(accent, 0.20),
+        );
+        mq::draw_text(
+            (index + 1).to_string(),
+            x + 22.0 * scale,
+            cy + 37.0 * scale,
+            22.0 * scale,
+            accent,
+        );
+        let badge_w = mq::measure_text(badge, None, (11.0 * scale) as u16, 1.0).width;
         mq::draw_text(
             badge,
-            x + card_width - badge_w - 14.0,
-            cy + 28.0,
-            11.0,
+            x + card_width - badge_w - 14.0 * scale,
+            cy + 28.0 * scale,
+            11.0 * scale,
             fade(accent, 0.90),
         );
         draw_text_clipped(
             &choice.title(),
-            x + 50.0,
-            cy + 38.0,
-            19.0,
+            x + 50.0 * scale,
+            cy + 38.0 * scale,
+            19.0 * scale,
             mq::WHITE,
             card_width - 64.0,
         );
         draw_text_clipped(
             &choice.description(),
-            x + 16.0,
-            cy + 86.0,
-            15.5,
+            x + 16.0 * scale,
+            cy + 86.0 * scale,
+            15.5 * scale,
             mq::Color::new(0.76, 0.82, 0.90, 1.0),
             card_width - 32.0,
         );
@@ -6850,8 +6888,8 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
                 "нажмите, чтобы взять"
             },
             x + 16.0,
-            cy + card_height - 16.0,
-            13.5,
+            cy + card_height - 16.0 * scale,
+            13.5 * scale,
             if hovered {
                 accent
             } else {
@@ -6867,7 +6905,7 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         text_center(
             &format!("ПОДСКАЗКА: {} — {}", choice.title(), choice.description()),
             screen.y * 0.82,
-            15.0,
+            15.0 * scale,
             mq::Color::new(0.88, 0.93, 0.98, 1.0),
             screen,
         );
