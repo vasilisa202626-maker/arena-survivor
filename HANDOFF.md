@@ -1,4 +1,13 @@
-# HANDOFF — Arena Survivor 7.2.3 (Shop Cleanup)
+# HANDOFF — Arena Survivor 7.2.4 (Contract Cleanup)
+
+## Состояние проверки (Windows, 2026-12-11)
+
+- Версия 7.2.4, тег `v7.2.4`; **202 теста**, fmt/clippy/release — зелёные.
+- P0.2.4: ContractKind 114 → 36, `seed % 36`; миграция `run_version 8 → 9`,
+  `V8_CONTRACT_MIGRATION[114]`; тест индексов 0/36/40/113.
+- Патч пришёл LF/без артефактов и собрался с первого раза.
+- Следующее: P0.2.5 мутаторы 60 → 24, затем события арены.
+
 
 ## Состояние проверки (Windows, 2026-12-11)
 

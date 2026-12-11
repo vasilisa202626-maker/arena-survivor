@@ -12,6 +12,12 @@
 - 5.6.0 — Riftstorm
 - 5.5.0 — Dominion Reforged
 
+## 7.2.4 — Contract Cleanup
+
+- ContractKind 114 → 36 (34 базовых + 2 волновых), `for_seed seed % 36`.
+- Миграция run_save v8 → v9 (V8_CONTRACT_MIGRATION[114]); тест старых индексов.
+- Патч собрался с первого раза; 202 теста.
+
 ## 7.2.3 — Shop Cleanup
 
 - ShopItem 117 → 26, CATALOG 131 → 40; удалены *PackV2_* и дубли Tier-2/3.

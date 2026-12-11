@@ -13,7 +13,7 @@ use crate::relics::RelicKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 8;
+pub const RUN_SAVE_VERSION: u32 = 9;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -639,7 +639,7 @@ impl RunCheckpoint {
             shop_speed_bonus: optional_number("shop_speed_bonus").max(0.0),
             shop_regen_bonus: optional_number("shop_regen_bonus").max(0.0),
             shop_luck_bonus: optional_number("shop_luck_bonus").max(0.0),
-            contract_kind: contract_from_index(int("contract_kind")? as usize)?,
+            contract_kind: contract_from_index(version, int("contract_kind")? as usize)?,
             contract_progress: number("contract_progress")?,
             contract_target: number("contract_target")?,
             contract_reward: int("contract_reward")?,
@@ -723,90 +723,27 @@ fn contract_index(kind: ContractKind) -> usize {
         ContractKind::Arsenal7 => 31,
         ContractKind::Arsenal8 => 32,
         ContractKind::BossSlayer10 => 33,
-        ContractKind::SlayerV2_1 => 34,
-        ContractKind::GoldV2_2 => 35,
-        ContractKind::WaveV2_3 => 36,
-        ContractKind::BossV2_4 => 37,
-        ContractKind::SlayerV2_5 => 38,
-        ContractKind::GoldV2_6 => 39,
-        ContractKind::WaveV2_7 => 40,
-        ContractKind::BossV2_8 => 41,
-        ContractKind::SlayerV2_9 => 42,
-        ContractKind::GoldV2_10 => 43,
-        ContractKind::WaveV2_11 => 44,
-        ContractKind::BossV2_12 => 45,
-        ContractKind::SlayerV2_13 => 46,
-        ContractKind::GoldV2_14 => 47,
-        ContractKind::WaveV2_15 => 48,
-        ContractKind::BossV2_16 => 49,
-        ContractKind::SlayerV2_17 => 50,
-        ContractKind::GoldV2_18 => 51,
-        ContractKind::WaveV2_19 => 52,
-        ContractKind::BossV2_20 => 53,
-        ContractKind::SlayerV2_21 => 54,
-        ContractKind::GoldV2_22 => 55,
-        ContractKind::WaveV2_23 => 56,
-        ContractKind::BossV2_24 => 57,
-        ContractKind::SlayerV2_25 => 58,
-        ContractKind::GoldV2_26 => 59,
-        ContractKind::WaveV2_27 => 60,
-        ContractKind::BossV2_28 => 61,
-        ContractKind::SlayerV2_29 => 62,
-        ContractKind::GoldV2_30 => 63,
-        ContractKind::WaveV2_31 => 64,
-        ContractKind::BossV2_32 => 65,
-        ContractKind::SlayerV2_33 => 66,
-        ContractKind::GoldV2_34 => 67,
-        ContractKind::WaveV2_35 => 68,
-        ContractKind::BossV2_36 => 69,
-        ContractKind::SlayerV2_37 => 70,
-        ContractKind::GoldV2_38 => 71,
-        ContractKind::WaveV2_39 => 72,
-        ContractKind::BossV2_40 => 73,
-        ContractKind::SlayerV2_41 => 74,
-        ContractKind::GoldV2_42 => 75,
-        ContractKind::WaveV2_43 => 76,
-        ContractKind::BossV2_44 => 77,
-        ContractKind::SlayerV2_45 => 78,
-        ContractKind::GoldV2_46 => 79,
-        ContractKind::WaveV2_47 => 80,
-        ContractKind::BossV2_48 => 81,
-        ContractKind::SlayerV2_49 => 82,
-        ContractKind::GoldV2_50 => 83,
-        ContractKind::WaveV2_51 => 84,
-        ContractKind::BossV2_52 => 85,
-        ContractKind::SlayerV2_53 => 86,
-        ContractKind::GoldV2_54 => 87,
-        ContractKind::WaveV2_55 => 88,
-        ContractKind::BossV2_56 => 89,
-        ContractKind::SlayerV2_57 => 90,
-        ContractKind::GoldV2_58 => 91,
-        ContractKind::WaveV2_59 => 92,
-        ContractKind::BossV2_60 => 93,
-        ContractKind::SlayerV2_61 => 94,
-        ContractKind::GoldV2_62 => 95,
-        ContractKind::WaveV2_63 => 96,
-        ContractKind::BossV2_64 => 97,
-        ContractKind::SlayerV2_65 => 98,
-        ContractKind::GoldV2_66 => 99,
-        ContractKind::WaveV2_67 => 100,
-        ContractKind::BossV2_68 => 101,
-        ContractKind::SlayerV2_69 => 102,
-        ContractKind::GoldV2_70 => 103,
-        ContractKind::WaveV2_71 => 104,
-        ContractKind::BossV2_72 => 105,
-        ContractKind::SlayerV2_73 => 106,
-        ContractKind::GoldV2_74 => 107,
-        ContractKind::WaveV2_75 => 108,
-        ContractKind::BossV2_76 => 109,
-        ContractKind::SlayerV2_77 => 110,
-        ContractKind::GoldV2_78 => 111,
-        ContractKind::WaveV2_79 => 112,
-        ContractKind::BossV2_80 => 113,
+        ContractKind::WaveV2_3 => 34,
+        ContractKind::WaveV2_7 => 35,
     }
 }
-fn contract_from_index(index: usize) -> Result<ContractKind, String> {
-    match index {
+const V8_CONTRACT_MIGRATION: [u8; 114] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+    26, 27, 28, 29, 30, 31, 32, 33, 19, 28, 34, 23, 19, 28, 35, 23, 19, 28, 34, 23, 19, 28, 34, 23,
+    19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23,
+    19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23,
+    19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23, 19, 28, 34, 23,
+];
+
+fn contract_from_index(version: u32, index: usize) -> Result<ContractKind, String> {
+    let mapped = if version <= 8 {
+        *V8_CONTRACT_MIGRATION
+            .get(index)
+            .ok_or("Контракт: неизвестный индекс v8")? as usize
+    } else {
+        index
+    };
+    match mapped {
         0 => Ok(ContractKind::Exterminator),
         1 => Ok(ContractKind::EliteHunter),
         2 => Ok(ContractKind::BossBreaker),
@@ -841,87 +778,9 @@ fn contract_from_index(index: usize) -> Result<ContractKind, String> {
         31 => Ok(ContractKind::Arsenal7),
         32 => Ok(ContractKind::Arsenal8),
         33 => Ok(ContractKind::BossSlayer10),
-        34 => Ok(ContractKind::SlayerV2_1),
-        35 => Ok(ContractKind::GoldV2_2),
-        36 => Ok(ContractKind::WaveV2_3),
-        37 => Ok(ContractKind::BossV2_4),
-        38 => Ok(ContractKind::SlayerV2_5),
-        39 => Ok(ContractKind::GoldV2_6),
-        40 => Ok(ContractKind::WaveV2_7),
-        41 => Ok(ContractKind::BossV2_8),
-        42 => Ok(ContractKind::SlayerV2_9),
-        43 => Ok(ContractKind::GoldV2_10),
-        44 => Ok(ContractKind::WaveV2_11),
-        45 => Ok(ContractKind::BossV2_12),
-        46 => Ok(ContractKind::SlayerV2_13),
-        47 => Ok(ContractKind::GoldV2_14),
-        48 => Ok(ContractKind::WaveV2_15),
-        49 => Ok(ContractKind::BossV2_16),
-        50 => Ok(ContractKind::SlayerV2_17),
-        51 => Ok(ContractKind::GoldV2_18),
-        52 => Ok(ContractKind::WaveV2_19),
-        53 => Ok(ContractKind::BossV2_20),
-        54 => Ok(ContractKind::SlayerV2_21),
-        55 => Ok(ContractKind::GoldV2_22),
-        56 => Ok(ContractKind::WaveV2_23),
-        57 => Ok(ContractKind::BossV2_24),
-        58 => Ok(ContractKind::SlayerV2_25),
-        59 => Ok(ContractKind::GoldV2_26),
-        60 => Ok(ContractKind::WaveV2_27),
-        61 => Ok(ContractKind::BossV2_28),
-        62 => Ok(ContractKind::SlayerV2_29),
-        63 => Ok(ContractKind::GoldV2_30),
-        64 => Ok(ContractKind::WaveV2_31),
-        65 => Ok(ContractKind::BossV2_32),
-        66 => Ok(ContractKind::SlayerV2_33),
-        67 => Ok(ContractKind::GoldV2_34),
-        68 => Ok(ContractKind::WaveV2_35),
-        69 => Ok(ContractKind::BossV2_36),
-        70 => Ok(ContractKind::SlayerV2_37),
-        71 => Ok(ContractKind::GoldV2_38),
-        72 => Ok(ContractKind::WaveV2_39),
-        73 => Ok(ContractKind::BossV2_40),
-        74 => Ok(ContractKind::SlayerV2_41),
-        75 => Ok(ContractKind::GoldV2_42),
-        76 => Ok(ContractKind::WaveV2_43),
-        77 => Ok(ContractKind::BossV2_44),
-        78 => Ok(ContractKind::SlayerV2_45),
-        79 => Ok(ContractKind::GoldV2_46),
-        80 => Ok(ContractKind::WaveV2_47),
-        81 => Ok(ContractKind::BossV2_48),
-        82 => Ok(ContractKind::SlayerV2_49),
-        83 => Ok(ContractKind::GoldV2_50),
-        84 => Ok(ContractKind::WaveV2_51),
-        85 => Ok(ContractKind::BossV2_52),
-        86 => Ok(ContractKind::SlayerV2_53),
-        87 => Ok(ContractKind::GoldV2_54),
-        88 => Ok(ContractKind::WaveV2_55),
-        89 => Ok(ContractKind::BossV2_56),
-        90 => Ok(ContractKind::SlayerV2_57),
-        91 => Ok(ContractKind::GoldV2_58),
-        92 => Ok(ContractKind::WaveV2_59),
-        93 => Ok(ContractKind::BossV2_60),
-        94 => Ok(ContractKind::SlayerV2_61),
-        95 => Ok(ContractKind::GoldV2_62),
-        96 => Ok(ContractKind::WaveV2_63),
-        97 => Ok(ContractKind::BossV2_64),
-        98 => Ok(ContractKind::SlayerV2_65),
-        99 => Ok(ContractKind::GoldV2_66),
-        100 => Ok(ContractKind::WaveV2_67),
-        101 => Ok(ContractKind::BossV2_68),
-        102 => Ok(ContractKind::SlayerV2_69),
-        103 => Ok(ContractKind::GoldV2_70),
-        104 => Ok(ContractKind::WaveV2_71),
-        105 => Ok(ContractKind::BossV2_72),
-        106 => Ok(ContractKind::SlayerV2_73),
-        107 => Ok(ContractKind::GoldV2_74),
-        108 => Ok(ContractKind::WaveV2_75),
-        109 => Ok(ContractKind::BossV2_76),
-        110 => Ok(ContractKind::SlayerV2_77),
-        111 => Ok(ContractKind::GoldV2_78),
-        112 => Ok(ContractKind::WaveV2_79),
-        113 => Ok(ContractKind::BossV2_80),
-        _ => Err("Неизвестный контракт".to_string()),
+        34 => Ok(ContractKind::WaveV2_3),
+        35 => Ok(ContractKind::WaveV2_7),
+        _ => Err("Контракт: неизвестный тип".to_string()),
     }
 }
 fn weapon_index(kind: WeaponKind) -> usize {
@@ -1187,5 +1046,25 @@ mod p0_2_3_shop_migration_tests {
             restored.shop_offers,
             vec![(0, 25), (23, 72), (34, 60), (27, 60)]
         );
+    }
+}
+
+#[cfg(test)]
+mod p0_2_4_contract_migration_tests {
+    use super::*;
+
+    #[test]
+    fn v8_run_save_contract_indices_migrate_safely() {
+        let base = "run_version=8\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind={idx}\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\n";
+        for (old_idx, expected) in [
+            (0usize, ContractKind::Exterminator),
+            (36usize, ContractKind::WaveV2_3),
+            (40usize, ContractKind::WaveV2_7),
+            (113usize, ContractKind::BossSlayer8),
+        ] {
+            let raw = base.replace("{idx}", &old_idx.to_string());
+            let restored = RunCheckpoint::from_text(&raw).expect("v8 сейв должен мигрировать");
+            assert_eq!(restored.contract_kind, expected);
+        }
     }
 }
