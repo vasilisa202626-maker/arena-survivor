@@ -3597,18 +3597,19 @@ fn draw_run(
 fn draw_run_scene(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::visual::Quality) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
-    draw_run_backdrop(screen_size, mq::get_time() as f32);
-    draw_arena(game, screen_size);
+    draw_run_backdrop(game, screen_size, mq::get_time() as f32, quality);
+    draw_arena(game, screen_size, quality);
     draw_aura(game, screen_size);
     draw_pickups(game, screen_size);
     draw_particles(game, screen_size, quality);
     draw_bullets(game, screen_size);
-    draw_enemies(game, screen_size);
+    draw_enemies(game, screen_size, quality);
     draw_enemy_bullets(game, screen_size);
     draw_mines(game, screen_size);
     draw_hazards(game, screen_size);
     draw_boss_beams(game, screen_size);
     draw_orbs(game, screen_size);
+    draw_fusion_vfx(game, screen_size, quality);
     draw_player(game, screen_size, quality);
     draw_float_texts(game, screen_size);
     draw_weather(game, screen_size, mq::get_time() as f32, quality);
@@ -4279,7 +4280,20 @@ fn glow_line(a: Vec2, b: Vec2, color: mq::Color, width: f32) {
     mq::draw_line(a.x, a.y, b.x, b.y, width, color);
 }
 
-fn draw_run_backdrop(screen: Vec2, time: f32) {
+fn draw_run_backdrop(
+    game: &Game,
+    screen: Vec2,
+    time: f32,
+    quality: arena::visual::Quality,
+) {
+    let biome = biomes::for_wave(game.wave);
+    let visual = arena::visual::biome_visual_profile(biome.kind);
+    let accent = mq::Color::new(
+        visual.accent.r,
+        visual.accent.g,
+        visual.accent.b,
+        visual.ambient_intensity,
+    );
     draw_vertical_gradient(
         0.0,
         0.0,
@@ -4300,8 +4314,14 @@ fn draw_run_backdrop(screen: Vec2, time: f32) {
         let drift = (time * 0.03 + index as f32 * 1.7).sin() * 40.0;
         mq::draw_circle(screen.x * cx + drift, screen.y * cy, *radius, *tint);
     }
-    // Параллакс-звёзды.
-    for index in 0..120 {
+    // Layer count and star density are biome/quality specific, with no simulation RNG.
+    let star_budget = match quality {
+        arena::visual::Quality::Low => 36,
+        arena::visual::Quality::Medium => 60,
+        arena::visual::Quality::High => 90,
+        arena::visual::Quality::Ultra => 120,
+    };
+    for index in 0..star_budget {
         let seed = index as f32;
         let depth = 0.3 + (seed % 4.0) * 0.2;
         let x = (seed * 613.7 + time * 6.0 * depth) % screen.x;
@@ -4311,7 +4331,23 @@ fn draw_run_backdrop(screen: Vec2, time: f32) {
             x,
             y,
             (0.6 + depth) * 1.1,
-            mq::Color::new(0.72, 0.82, 1.0, 0.04 + twinkle * 0.10 * depth),
+            mix(mq::Color::new(0.72, 0.82, 1.0, 1.0), accent, 0.18),
+        );
+    }
+    for layer in 0..visual.parallax_layers {
+        let layer_f = layer as f32 + 1.0;
+        let drift = (time * (0.12 + layer_f * 0.035) + biome.kind.index() as f32).sin();
+        let y = screen.y * (0.18 + layer_f * 0.19) + drift * screen.y * 0.025;
+        let width = screen.x * (0.16 + layer_f * 0.035);
+        let x = screen.x * (0.12 + layer_f * 0.17)
+            + (time * (0.06 + layer_f * 0.025)).cos() * screen.x * 0.03;
+        mq::draw_ellipse(
+            x,
+            y,
+            width,
+            9.0 + layer_f * 4.0,
+            0.0,
+            fade(accent, 0.08 / layer_f),
         );
     }
 }
@@ -4353,8 +4389,9 @@ fn draw_vignette(screen: Vec2) {
     }
 }
 
-fn draw_arena(game: &Game, screen: Vec2) {
+fn draw_arena(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let biome = biomes::for_wave(game.wave);
+    let visual = arena::visual::biome_visual_profile(biome.kind);
     let scale = game.camera.scale(screen);
     let center = screen_pos(&game.camera, Vec2::ZERO, screen);
     mq::draw_circle(
@@ -4466,6 +4503,57 @@ fn draw_arena(game: &Game, screen: Vec2) {
         glow_line(inner, outer, color_alpha(biome.border, 0.30), 1.5);
     }
     glow(center, 130.0 * scale, color_alpha(biome.border, 0.06), 3);
+
+    // Every region receives a distinct spatial motif: its own floor rhythm,
+    // perimeter decoration density, and ambient geometry.
+    let accent = mq::Color::new(
+        visual.accent.r,
+        visual.accent.g,
+        visual.accent.b,
+        1.0,
+    );
+    let decoration_budget = match quality {
+        arena::visual::Quality::Low => (visual.decoration_count / 3).max(4),
+        arena::visual::Quality::Medium => (visual.decoration_count / 2).max(6),
+        arena::visual::Quality::High => (visual.decoration_count * 3 / 4).max(8),
+        arena::visual::Quality::Ultra => visual.decoration_count,
+    };
+    for decoration in 0..decoration_budget {
+        let seed = decoration as f32;
+        let angle = seed * std::f32::consts::TAU / decoration_budget as f32
+            + time * (0.012 + visual.ambient_intensity * 0.025);
+        let orbit = (ARENA_HALF.x.min(ARENA_HALF.y) * 0.77)
+            + (seed * 1.71 + visual.floor_pattern as f32).sin() * 48.0;
+        let world = Vec2::new(angle.cos() * orbit, angle.sin() * orbit * 0.78);
+        let point = screen_pos(&game.camera, world, screen);
+        let pulse = (time * (0.8 + visual.weather_variant as f32 * 0.08) + seed).sin() * 0.5 + 0.5;
+        let tint = fade(accent, visual.ambient_intensity * (0.30 + pulse * 0.36));
+        let size = (4.0 + (visual.floor_pattern % 4) as f32 * 1.4) * scale.max(0.6);
+        match (decoration + visual.weather_variant as usize) % 4 {
+            0 => {
+                mq::draw_circle(point.x, point.y, size, tint);
+                mq::draw_circle_lines(point.x, point.y, size * 1.9, 1.0 * scale, fade(accent, 0.22));
+            }
+            1 => mq::draw_poly(point.x, point.y, 4, size * 1.6, angle, tint),
+            2 => {
+                let direction = Vec2::from_angle(angle);
+                glow_line(
+                    point - direction * size * 2.4,
+                    point + direction * size * 2.4,
+                    tint,
+                    1.2 * scale,
+                );
+            }
+            _ => {
+                draw_triangle(
+                    point + Vec2::from_angle(angle) * size * 1.8,
+                    point + Vec2::from_angle(angle + 2.3) * size,
+                    point + Vec2::from_angle(angle - 2.3) * size,
+                    tint,
+                );
+            }
+        }
+    }
 
     let corner = screen_pos(
         &game.camera,
@@ -4888,7 +4976,7 @@ fn draw_bullets(game: &Game, screen: Vec2) {
     }
 }
 
-fn draw_enemies(game: &Game, screen: Vec2) {
+fn draw_enemies(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let scale = game.camera.scale(screen);
     let time = mq::get_time() as f32;
     let player = screen_pos(&game.camera, game.player.pos, screen);
@@ -5040,6 +5128,10 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             1.0
         };
         if enemy.kind == EnemyKind::Boss {
+            let phase_visual = arena::visual::boss_telegraph_profile(
+                enemy.boss_archetype.map(|boss| boss.index()).unwrap_or(0),
+                enemy.boss_phase,
+            );
             let phase_tint = if enemy.boss_phase >= 3 {
                 mq::Color::new(1.0, 0.26, 0.24, 0.65)
             } else if enemy.boss_phase == 2 {
@@ -5065,6 +5157,39 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 1.4,
                 fade(mq::WHITE, 0.28),
             );
+            let ring_count = match quality {
+                arena::visual::Quality::Low => phase_visual.rings.min(1),
+                arena::visual::Quality::Medium => phase_visual.rings.min(2),
+                arena::visual::Quality::High => phase_visual.rings.min(3),
+                arena::visual::Quality::Ultra => phase_visual.rings,
+            };
+            for ring in 0..ring_count {
+                let ring_radius = radius
+                    * phase_visual.radius_scale
+                    * (1.42 + ring as f32 * 0.19)
+                    * (1.0 + (time * 2.6 + ring as f32).sin() * 0.025);
+                mq::draw_circle_lines(
+                    pos.x,
+                    pos.y,
+                    ring_radius,
+                    (1.0 + enemy.boss_phase as f32 * 0.45) * scale.max(0.7),
+                    fade(phase_tint, 0.36 / (ring as f32 + 1.0)),
+                );
+            }
+            let ray_count = match quality {
+                arena::visual::Quality::Low => phase_visual.rays.min(3),
+                arena::visual::Quality::Medium => phase_visual.rays.min(5),
+                arena::visual::Quality::High => phase_visual.rays.min(8),
+                arena::visual::Quality::Ultra => phase_visual.rays,
+            };
+            for ray in 0..ray_count {
+                let angle = time * (0.24 + enemy.boss_phase as f32 * 0.09)
+                    + ray as f32 * std::f32::consts::TAU / ray_count as f32;
+                let direction = Vec2::from_angle(angle);
+                let start = pos + direction * radius * 0.72;
+                let end = pos + direction * radius * (1.35 + phase_visual.radius_scale * 0.42);
+                glow_line(start, end, fade(phase_tint, 0.34), 1.0 * scale.max(0.8));
+            }
         }
         draw_enemy_model(pos, radius * breathe, enemy.kind, dir, body, time);
         if enemy.kind == EnemyKind::Boss {
