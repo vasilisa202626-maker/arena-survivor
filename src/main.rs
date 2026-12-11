@@ -547,7 +547,7 @@ async fn main() {
     let mut visual_quality = parse_quality();
     let mut render_target_cache = RenderTargetCache::default();
     let mut perf_recorder = perf_mode.then(PerfRecorder::new);
-    let mut profiler_on = perf_mode;
+    let mut profiler_on = false;
     let mut profile_tab: usize = 0;
     let mut tutorial = TutorialState::new(meta.tutorial_seen);
     let mut codex_tab = CodexTab::ALL[0];
