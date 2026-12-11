@@ -5214,6 +5214,87 @@ fn draw_enemies(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     }
 }
 
+fn draw_fusion_vfx(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
+    let active = game.active_fusions();
+    if active.is_empty() {
+        return;
+    }
+    let time = mq::get_time() as f32;
+    let scale = game.camera.scale(screen).max(0.65);
+    let center = screen_pos(&game.camera, game.player.pos, screen);
+    let (ring_limit, ray_limit, particle_limit) = match quality {
+        arena::visual::Quality::Low => (1, 3, 5),
+        arena::visual::Quality::Medium => (2, 5, 8),
+        arena::visual::Quality::High => (3, 8, 12),
+        arena::visual::Quality::Ultra => (4, 12, 18),
+    };
+    for fusion in active {
+        let index = fusion.index();
+        let profile = arena::visual::fusion_vfx_profile(index);
+        let hue = index as f32;
+        let tint = mq::Color::new(
+            0.48 + (hue * 0.73).sin().abs() * 0.48,
+            0.40 + (hue * 1.17).sin().abs() * 0.54,
+            0.56 + (hue * 1.61).sin().abs() * 0.42,
+            0.82,
+        );
+        let phase = time * (0.55 + index as f32 * 0.013) + hue * 0.67;
+        let pulse = (phase * 2.4).sin() * 0.5 + 0.5;
+        let radius = (profile.radius * 0.50 + index as f32 % 5.0 * 4.0) * scale;
+        let rings = profile.rings.min(ring_limit);
+        for ring in 0..rings {
+            let ring_radius = radius
+                * (0.72 + ring as f32 * 0.22)
+                * (0.96 + pulse * 0.08);
+            match index % 3 {
+                0 => mq::draw_circle_lines(
+                    center.x,
+                    center.y,
+                    ring_radius,
+                    (1.0 + profile.intensity) * scale,
+                    fade(tint, 0.25 / (ring as f32 + 1.0)),
+                ),
+                1 => mq::draw_poly_lines(
+                    center.x,
+                    center.y,
+                    6 + (index % 5) as u8,
+                    ring_radius,
+                    phase * if ring % 2 == 0 { 0.34 } else { -0.27 },
+                    (1.0 + profile.intensity) * scale,
+                    fade(tint, 0.34 / (ring as f32 + 1.0)),
+                ),
+                _ => mq::draw_poly_lines(
+                    center.x,
+                    center.y,
+                    4,
+                    ring_radius,
+                    phase * 0.52,
+                    (1.0 + profile.intensity) * scale,
+                    fade(tint, 0.32 / (ring as f32 + 1.0)),
+                ),
+            }
+        }
+        let rays = profile.rays.min(ray_limit);
+        for ray in 0..rays {
+            let angle = phase + ray as f32 * std::f32::consts::TAU / rays.max(1) as f32;
+            let direction = Vec2::from_angle(angle);
+            let start = center + direction * radius * 0.42;
+            let end = center + direction * radius * (0.92 + pulse * 0.30);
+            glow_line(start, end, fade(tint, 0.20 + profile.intensity * 0.18), 1.0 * scale);
+        }
+        let particles = (profile.particles as usize).min(particle_limit);
+        for particle in 0..particles {
+            let angle = phase * 0.72
+                + particle as f32 * std::f32::consts::TAU / particles.max(1) as f32;
+            let direction = Vec2::from_angle(angle);
+            let distance = radius * (0.78 + (phase + particle as f32).sin().abs() * 0.44);
+            let point = center + direction * distance;
+            let size = (1.4 + (particle % 3) as f32 * 0.8) * scale;
+            mq::draw_circle(point.x, point.y, size, fade(tint, 0.24 + pulse * 0.28));
+        }
+    }
+}
+
 fn draw_orbs(game: &Game, screen: Vec2) {
     let scale = game.camera.scale(screen);
     let time = mq::get_time() as f32;
@@ -5300,7 +5381,12 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let blink = blink * motion.alpha;
     let bob = motion.bob * radius;
     let sway = (time * 6.0).sin() * radius * 0.18 + motion.cloak * radius * 0.18;
-    let pos = pos + Vec2::new(aim.x * motion.lean * radius, bob);
+    let lean_dir = if action == arena::visual::HeroAction::Run {
+        safe_dir(Vec2::new(game.visual_move.x, game.visual_move.y))
+    } else {
+        aim
+    };
+    let pos = pos + Vec2::new(lean_dir.x * motion.lean * radius, bob);
     let radius = radius * motion.squash;
 
     if game.dash_timer > 0.0 {
@@ -5557,9 +5643,16 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
         .unwrap_or(WeaponKind::Pistol);
     let weapon_pose =
         arena::visual::weapon_motion(weapon, time, game.shooting || game.muzzle_flash > 0.05);
+    let weapon_angle = weapon_pose.angle + weapon_pose.swing * 0.22;
+    let weapon_aim = Vec2::new(
+        aim.x * weapon_angle.cos() - aim.y * weapon_angle.sin(),
+        aim.x * weapon_angle.sin() + aim.y * weapon_angle.cos(),
+    );
+    let weapon_perp = Vec2::new(-weapon_aim.y, weapon_aim.x);
+    let weapon_radius = radius * weapon_pose.scale;
     let kick = game.muzzle_flash.min(1.0) * radius * 0.28 + weapon_pose.recoil * radius * 0.35;
-    let hand = pos + aim * radius * 0.25 + perp * radius * 0.66 - aim * kick;
-    let muzzle = hand + aim * radius * 1.05;
+    let hand = pos + weapon_aim * radius * 0.25 + weapon_perp * radius * 0.66 - weapon_aim * kick;
+    let muzzle = hand + weapon_aim * weapon_radius * 1.05;
     match weapon {
         WeaponKind::Pistol => {
             mq::draw_line(
@@ -5579,7 +5672,7 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
         }
         WeaponKind::Shotgun => {
             for offset in [-0.14f32, 0.14] {
-                let shift = perp * radius * offset;
+                let shift = weapon_perp * radius * offset;
                 mq::draw_line(
                     hand.x + shift.x,
                     hand.y + shift.y,
@@ -5592,22 +5685,22 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
         }
         WeaponKind::Knife => {
             for offset in [0.0f32, 0.28, -0.28] {
-                let direction = safe_dir(aim + perp * offset);
+                let direction = safe_dir(weapon_aim + weapon_perp * offset);
                 let start = hand + direction * radius * 0.15;
-                let end = start + direction * radius * 1.05;
+                let end = start + direction * weapon_radius * 1.05;
                 draw_triangle(
                     end,
-                    start + perp * 3.0,
-                    start - perp * 3.0,
+                    start + weapon_perp * 3.0,
+                    start - weapon_perp * 3.0,
                     fade(mq::WHITE, 0.9 * blink),
                 );
             }
         }
         WeaponKind::Boomerang => {
             let spin = time * 8.0;
-            let tip = hand + aim * radius * 0.85;
-            let a = hand + aim * radius * 0.25 + perp * radius * 0.35;
-            let b = hand + aim * radius * 0.25 - perp * radius * 0.35;
+            let tip = hand + weapon_aim * weapon_radius * 0.85;
+            let a = hand + weapon_aim * radius * 0.25 + weapon_perp * weapon_weapon_radius * 0.35;
+            let b = hand + weapon_aim * radius * 0.25 - weapon_perp * weapon_weapon_radius * 0.35;
             draw_triangle(a, b, tip, shade(accent, 1.1, 1.0));
             mq::draw_circle(pos.x, pos.y, radius * 1.8, fade(accent, 0.05));
             let _ = spin;
@@ -5616,42 +5709,42 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
             mq::draw_line(
                 hand.x,
                 hand.y,
-                hand.x + aim.x * radius * 0.6,
-                hand.y + aim.y * radius * 0.6,
+                hand.x + weapon_aim.x * weapon_radius * 0.6,
+                hand.y + weapon_aim.y * weapon_radius * 0.6,
                 2.5,
                 shade(accent, 0.8, 1.0),
             );
             mq::draw_circle(
-                hand.x + aim.x * radius * 0.9,
-                hand.y + aim.y * radius * 0.9,
-                radius * 0.24,
+                hand.x + weapon_aim.x * weapon_radius * 0.9,
+                hand.y + weapon_aim.y * weapon_radius * 0.9,
+                weapon_radius * 0.24,
                 fade(mq::Color::new(0.95, 0.95, 0.55, 1.0), blink),
             );
             mq::draw_circle_lines(
-                hand.x + aim.x * radius * 0.9,
-                hand.y + aim.y * radius * 0.9,
-                radius * 0.36,
+                hand.x + weapon_aim.x * weapon_radius * 0.9,
+                hand.y + weapon_aim.y * weapon_radius * 0.9,
+                weapon_weapon_radius * 0.36,
                 1.5,
                 fade(mq::WHITE, 0.5 * blink),
             );
         }
         WeaponKind::Aura => {
-            mq::draw_circle_lines(pos.x, pos.y, radius * 1.9, 1.5, fade(accent, 0.5 * blink));
+            mq::draw_circle_lines(pos.x, pos.y, weapon_radius * 1.9, 1.5, fade(accent, 0.5 * blink));
         }
         WeaponKind::Orbit => {
-            mq::draw_circle(hand.x, hand.y, radius * 0.28, fade(accent, 0.95 * blink));
+            mq::draw_circle(hand.x, hand.y, weapon_radius * 0.28, fade(accent, 0.95 * blink));
         }
         WeaponKind::Mine => {
             mq::draw_rectangle(
-                hand.x - radius * 0.20,
-                hand.y - radius * 0.26,
-                radius * 0.40,
-                radius * 0.52,
+                hand.x - weapon_radius * 0.20,
+                hand.y - weapon_radius * 0.26,
+                weapon_radius * 0.40,
+                weapon_radius * 0.52,
                 shade(accent, 0.9, blink),
             );
             mq::draw_circle(
                 hand.x,
-                hand.y - radius * 0.3,
+                hand.y - weapon_radius * 0.3,
                 radius * 0.10,
                 fade(mq::Color::new(1.0, 0.4, 0.3, 1.0), blink),
             );
@@ -5659,12 +5752,12 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     }
 
     if game.shooting {
-        let end = muzzle + aim * radius * 22.0;
+        let end = muzzle + weapon_aim * radius * (18.0 + weapon_pose.trail * 8.0);
         glow_line(
             muzzle,
             end,
-            fade(mq::Color::new(0.45, 1.0, 0.85, 1.0), 0.30),
-            1.2,
+            fade(accent, 0.20 + weapon_pose.trail * 0.28),
+            1.2 + weapon_pose.trail * 1.2,
         );
         mq::draw_circle(
             end.x,
