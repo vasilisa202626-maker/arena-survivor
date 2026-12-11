@@ -629,6 +629,8 @@ pub struct MetaProgress {
     /// Two persistent pre-run gear slots for each hero. 255 means empty.
     /// The field is optional in the text save, preserving legacy meta.sav files.
     pub loadouts: [[u8; 2]; 7],
+    /// Graphics quality preset index (0..3), optional for legacy saves.
+    pub visual_quality: u8,
 }
 
 /// Максимальный постоянный уровень мастерства оружия.
@@ -655,6 +657,7 @@ impl Default for MetaProgress {
             codex_gear: 0,
             tutorial_seen: false,
             loadouts: [[u8::MAX; 2]; 7],
+            visual_quality: 2,
         }
     }
 }
@@ -1084,6 +1087,9 @@ impl MetaProgress {
         if self.tutorial_seen {
             text.push_str("tutorial_seen=1\n");
         }
+        if self.visual_quality != 2 {
+            text.push_str(&format!("visual_quality={}\n", self.visual_quality.min(3)));
+        }
         for (hero, slots) in self.loadouts.iter().enumerate() {
             for (slot, gear_index) in slots.iter().copied().enumerate() {
                 if gear_index < GearKind::ALL.len() as u8 {
@@ -1127,6 +1133,7 @@ impl MetaProgress {
                 "codex_relics" => progress.codex_relics = value.parse().unwrap_or(0),
                 "codex_gear" => progress.codex_gear = value.parse().unwrap_or(0),
                 "tutorial_seen" => progress.tutorial_seen = value.parse::<u8>().unwrap_or(0) != 0,
+                "visual_quality" => progress.visual_quality = value.parse::<u8>().unwrap_or(2).min(3),
                 other => {
                     if let Some((hero, slot)) = other.strip_prefix("loadout_").and_then(|key| {
                         let (hero, slot) = key.split_once('_')?;
@@ -1446,6 +1453,15 @@ mod tests {
             restored.loadout(hero),
             [Some(GearKind::WarDrum), Some(GearKind::PhaseBoots)]
         );
+    }
+
+    #[test]
+    fn visual_quality_roundtrips_and_legacy_default_is_high() {
+        let mut meta = MetaProgress::default();
+        assert_eq!(meta.visual_quality, 2);
+        meta.visual_quality = 3;
+        let restored = MetaProgress::from_text(&meta.to_text());
+        assert_eq!(restored.visual_quality, 3);
     }
 
     #[test]
