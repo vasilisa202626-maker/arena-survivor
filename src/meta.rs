@@ -1183,10 +1183,8 @@ impl MetaProgress {
         // Old saves have no loadout keys and therefore keep both slots empty.
         for slots in &mut progress.loadouts {
             for gear_index in slots {
-                if *gear_index != u8::MAX
-                    && (*gear_index as usize) >= GearKind::ALL.len()
-                    || (*gear_index != u8::MAX
-                        && progress.codex_gear & (1_u64 << *gear_index) == 0)
+                if *gear_index != u8::MAX && (*gear_index as usize) >= GearKind::ALL.len()
+                    || (*gear_index != u8::MAX && progress.codex_gear & (1_u64 << *gear_index) == 0)
                 {
                     *gear_index = u8::MAX;
                 }
@@ -1509,9 +1507,7 @@ mod tests {
 
     #[test]
     fn parser_drops_loadouts_without_matching_codex_unlocks() {
-        let restored = MetaProgress::from_text(
-            "gold=10\nloadout_0_0=0\ncodex_gear=2\n",
-        );
+        let restored = MetaProgress::from_text("gold=10\nloadout_0_0=0\ncodex_gear=2\n");
         assert_eq!(
             restored.loadout(crate::characters::CharacterKind::Ranger),
             [None, None]
