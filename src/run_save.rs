@@ -13,7 +13,7 @@ use crate::relics::RelicKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 6;
+pub const RUN_SAVE_VERSION: u32 = 7;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -429,7 +429,7 @@ impl RunCheckpoint {
         let mut weapons = Vec::new();
         let mut passives = Vec::new();
         let mut relic_indices: Vec<usize> = Vec::new();
-        let mut gear = Vec::new();
+        let mut gear_indices: Vec<(usize, u8)> = Vec::new();
         let mut pickups = Vec::new();
         let mut shop_offers = Vec::new();
         for line in text.lines() {
@@ -475,10 +475,7 @@ impl RunCheckpoint {
                             .and_then(|part| part.parse::<u8>().ok())
                             .unwrap_or(0)
                             .min(3);
-                        gear.push((
-                            GearKind::from_index(index).ok_or("Экипировка: неизвестный тип")?,
-                            quality,
-                        ));
+                        gear_indices.push((index, quality));
                     }
                     "shop_offer" => {
                         let parts: Vec<_> = value.split(',').collect();
@@ -545,6 +542,10 @@ impl RunCheckpoint {
             .into_iter()
             .map(|index| decode_relic_index(version, index))
             .collect::<Result<Vec<_>, _>>()?;
+        let gear = gear_indices
+            .into_iter()
+            .map(|(index, quality)| Ok((decode_gear_index(version, index)?, quality)))
+            .collect::<Result<Vec<_>, String>>()?;
         let char_index = int("character")? as usize;
         let character = *CharacterKind::ALL
             .get(char_index)
@@ -964,6 +965,35 @@ fn decode_relic_index(version: u32, index: usize) -> Result<RelicKind, String> {
         .ok_or_else(|| "Реликвия: неизвестный тип".to_string())
 }
 
+const V6_GEAR_MIGRATION: [u8; 356] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+    26, 16, 22, 27, 28, 29, 30, 19, 31, 24, 21, 23, 20, 32, 33, 27, 28, 26, 34, 35, 21, 15, 17, 36,
+    25, 37, 38, 29, 32, 39, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28, 29, 5, 26, 21, 28,
+    29, 5, 26, 21, 28, 29, 5,
+];
+
+fn decode_gear_index(version: u32, index: usize) -> Result<GearKind, String> {
+    let mapped = if version <= 6 {
+        *V6_GEAR_MIGRATION
+            .get(index)
+            .ok_or("Экипировка: неизвестный индекс v6")? as usize
+    } else {
+        index
+    };
+    GearKind::from_index(mapped).ok_or_else(|| "Экипировка: неизвестный тип".to_string())
+}
+
 fn relic_index(kind: RelicKind) -> usize {
     RelicKind::ALL
         .iter()
@@ -1097,6 +1127,21 @@ mod tests {
                 RelicKind::PrismaticShard,
                 RelicKind::VenomVial,
                 RelicKind::SolarCrown,
+            ]
+        );
+    }
+
+    #[test]
+    fn v6_run_save_gear_indices_migrate_safely() {
+        let v6_save = "run_version=6\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind=0\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\ngear=0,2\ngear=27,1\ngear=56,3\ngear=355,0\n";
+        let restored = RunCheckpoint::from_text(v6_save).expect("v6 сейв должен мигрировать");
+        assert_eq!(
+            restored.gear,
+            vec![
+                (GearKind::WarDrum, 2),
+                (GearKind::RunicShield, 1),
+                (GearKind::DawnBlade, 3),
+                (GearKind::GreedEngine, 0),
             ]
         );
     }
