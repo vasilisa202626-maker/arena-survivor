@@ -1809,7 +1809,15 @@ fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
         }
         1 => {
             mq::draw_poly(center.x, center.y, 6, size, time * 0.08, tint);
-            mq::draw_poly_lines(center.x, center.y, 6, size * 1.22, time * 0.08, 1.5, fade(mq::WHITE, 0.9));
+            mq::draw_poly_lines(
+                center.x,
+                center.y,
+                6,
+                size * 1.22,
+                time * 0.08,
+                1.5,
+                fade(mq::WHITE, 0.9),
+            );
         }
         2 => {
             mq::draw_rectangle(
