@@ -4313,6 +4313,20 @@ fn draw_triangle(a: Vec2, b: Vec2, c: Vec2, color: mq::Color) {
     );
 }
 
+fn point_visible(pos: Vec2, margin: f32, screen: Vec2) -> bool {
+    pos.x + margin >= 0.0
+        && pos.y + margin >= 0.0
+        && pos.x - margin <= screen.x
+        && pos.y - margin <= screen.y
+}
+
+fn segment_visible(start: Vec2, end: Vec2, margin: f32, screen: Vec2) -> bool {
+    start.x.max(end.x) + margin >= 0.0
+        && start.y.max(end.y) + margin >= 0.0
+        && start.x.min(end.x) - margin <= screen.x
+        && start.y.min(end.y) - margin <= screen.y
+}
+
 fn draw_shadow(pos: Vec2, radius: f32, alpha: f32) {
     mq::draw_circle(
         pos.x,
@@ -4979,6 +4993,9 @@ fn draw_pickups(game: &Game, screen: Vec2) {
     let time = mq::get_time() as f32;
     for pickup in &game.pickups {
         let base = screen_pos(&game.camera, pickup.pos, screen);
+        if !point_visible(base, 22.0 * scale, screen) {
+            continue;
+        }
         let bob = (time * 3.0 + pickup.pos.x * 0.02).sin() * 2.5;
         let pos = mq::vec2(base.x, base.y + bob);
         mq::draw_circle(
@@ -5104,6 +5121,9 @@ fn draw_mines(game: &Game, screen: Vec2) {
     let time = mq::get_time() as f32;
     for mine in &game.mines {
         let pos = screen_pos(&game.camera, mine.pos, screen);
+        if !point_visible(pos, mine.radius * scale + 8.0 * scale, screen) {
+            continue;
+        }
         mq::draw_circle_lines(
             pos.x,
             pos.y,
@@ -5138,6 +5158,9 @@ fn draw_boss_beams(game: &Game, screen: Vec2) {
         let direction = Vec2::from_angle(beam.angle);
         let start = screen_pos(&game.camera, beam.origin, screen);
         let end = screen_pos(&game.camera, beam.origin + direction * beam.length, screen);
+        if !segment_visible(start, end, beam.width * scale + 8.0 * scale, screen) {
+            continue;
+        }
         if beam.warn > 0.0 {
             let alpha = 0.35 + (1.0 - (beam.warn / 1.15).clamp(0.0, 1.0)) * 0.45;
             mq::draw_line(
@@ -5183,6 +5206,9 @@ fn draw_hazards(game: &Game, screen: Vec2) {
     for hazard in &game.hazards {
         let pos = screen_pos(&game.camera, hazard.pos, screen);
         let radius = hazard.radius * scale;
+        if !point_visible(pos, radius + 4.0 * scale, screen) {
+            continue;
+        }
         let pulse = ((time * 9.0).sin() * 0.5 + 0.5) * 0.25 + 0.35;
         mq::draw_circle(
             pos.x,
@@ -5275,6 +5301,9 @@ fn draw_particles(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let scale = game.camera.scale(screen);
     for particle in game.particles.list.iter().take(quality.particle_budget()) {
         let pos = screen_pos(&game.camera, particle.pos, screen);
+        if !point_visible(pos, particle.size * scale + 2.0, screen) {
+            continue;
+        }
         let life = (particle.life / particle.max_life).clamp(0.0, 1.0);
         mq::draw_circle(
             pos.x,
@@ -5290,6 +5319,9 @@ fn draw_bullets(game: &Game, screen: Vec2) {
     let spin = mq::get_time() as f32 * 9.0;
     for bullet in &game.bullets {
         let pos = screen_pos(&game.camera, bullet.pos, screen);
+        if !point_visible(pos, bullet.radius * scale + 24.0 * scale, screen) {
+            continue;
+        }
         let dir = safe_dir(Vec2::new(bullet.vel.x, bullet.vel.y));
         glow_line(
             pos - dir * 22.0 * scale,
@@ -5339,6 +5371,14 @@ fn draw_enemies(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     for (_, enemy) in game.enemies.iter() {
         let pos = screen_pos(&game.camera, enemy.pos, screen);
         let radius = enemy.kind.radius() * scale;
+        let visual_margin = if enemy.kind == EnemyKind::Boss {
+            radius * 4.5
+        } else {
+            radius * 2.2
+        };
+        if !point_visible(pos, visual_margin, screen) {
+            continue;
+        }
         let body = if enemy.hit_flash > 0.0 {
             mq::WHITE
         } else if enemy.enraged {
@@ -5698,6 +5738,9 @@ fn draw_orbs(game: &Game, screen: Vec2) {
     let time = mq::get_time() as f32;
     for (index, orb) in game.orbit_positions().iter().enumerate() {
         let pos = screen_pos(&game.camera, *orb, screen);
+        if !point_visible(pos, 18.0 * scale, screen) {
+            continue;
+        }
         let pulse = 1.0 + (time * 4.0 + index as f32 * 1.1).sin() * 0.15;
         mq::draw_circle_lines(
             pos.x,
