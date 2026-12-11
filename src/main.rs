@@ -984,14 +984,10 @@ async fn main() {
                     if mq::is_key_pressed(mq::KeyCode::Key2) {
                         *slot = 1;
                     }
-                    if mq::is_key_pressed(mq::KeyCode::Up)
-                        || mq::is_key_pressed(mq::KeyCode::W)
-                    {
+                    if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
                         *selected_item = selected_item.saturating_sub(1);
                     }
-                    if mq::is_key_pressed(mq::KeyCode::Down)
-                        || mq::is_key_pressed(mq::KeyCode::S)
-                    {
+                    if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) {
                         if !available.is_empty() {
                             *selected_item = (*selected_item + 1).min(available.len() - 1);
                         }
