@@ -835,19 +835,19 @@ async fn main() {
                     let hover_point = Vec2::new(mouse.0, mouse.1);
                     if let Some(index) = loadout_hero_rects(screen_size)
                         .iter()
-                        .position(|rect| rect.contains(hover_point))
+                        .position(|rect| rect.contains((hover_point.x, hover_point.y)))
                     {
                         *selected = index;
                     }
                     if let Some(index) = loadout_slot_rects(screen_size)
                         .iter()
-                        .position(|rect| rect.contains(hover_point))
+                        .position(|rect| rect.contains((hover_point.x, hover_point.y)))
                     {
                         *slot = index;
                     }
                     if let Some(index) = loadout_gear_rects(screen_size)
                         .iter()
-                        .position(|rect| rect.contains(hover_point))
+                        .position(|rect| rect.contains((hover_point.x, hover_point.y)))
                     {
                         *gear_cursor = index;
                     }
