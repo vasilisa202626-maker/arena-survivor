@@ -227,6 +227,7 @@ enum Screen {
         slot: usize,
         page: usize,
         gear_cursor: usize,
+        difficulty: Difficulty,
         origin: MenuOrigin,
     },
 }
@@ -341,6 +342,7 @@ async fn main() {
                     slot: 0,
                     page: 0,
                     gear_cursor: 0,
+                    difficulty: saved_difficulty,
                     origin: MenuOrigin::Title,
                 };
             }
@@ -728,6 +730,7 @@ async fn main() {
                                 slot: 0,
                                 page: 0,
                                 gear_cursor: 0,
+                                difficulty: *difficulty,
                                 origin: MenuOrigin::Title,
                             });
                         }
@@ -768,6 +771,7 @@ async fn main() {
                 slot,
                 page,
                 gear_cursor,
+                difficulty,
                 origin,
             } => {
                 if mq::is_key_pressed(mq::KeyCode::Escape) {
@@ -775,7 +779,7 @@ async fn main() {
                         MenuOrigin::Main => Screen::MainMenu { selected: 1 },
                         MenuOrigin::Title => Screen::Title {
                             selected: *selected,
-                            difficulty: saved_difficulty,
+                            difficulty: *difficulty,
                         },
                     };
                 } else {
@@ -863,7 +867,7 @@ async fn main() {
                             run = Some(Game::new_with_mutator(
                                 hero,
                                 &meta,
-                                saved_difficulty,
+                                *difficulty,
                                 saved_mutator,
                                 next_seed(),
                             ));
