@@ -288,7 +288,6 @@ async fn main() {
     let perf_mode = demo_mode.as_deref() == Some("perf");
     let mut perf_elapsed = 0.0f32;
     let mut perf_bucket_elapsed = 0.0f32;
-    let mut perf_bucket_sum = 0.0f64;
     let mut perf_bucket_min = f32::INFINITY;
     let mut perf_bucket_max = 0.0f32;
     let mut perf_bucket_frames = 0u32;
@@ -307,7 +306,7 @@ async fn main() {
     if let Some(log) = perf_log.as_mut() {
         let _ = writeln!(
             log,
-            "elapsed_seconds,fps_avg,fps_min,fps_max,frame_ms_avg,update_ms,draw_ms,enemies,bosses,quality,width,height"
+            "elapsed_seconds,bucket_seconds,frame_count,fps_avg,fps_min,fps_max,frame_ms_avg,update_ms,draw_ms,enemies,bosses,quality,width,height"
         );
     }
     let mut music_on = true;
@@ -1440,17 +1439,13 @@ async fn main() {
             };
             perf_elapsed += frame_dt as f32;
             perf_bucket_elapsed += frame_dt as f32;
-            perf_bucket_sum += frame_fps as f64;
             perf_bucket_min = perf_bucket_min.min(frame_fps);
             perf_bucket_max = perf_bucket_max.max(frame_fps);
             perf_bucket_frames += 1;
             if perf_bucket_elapsed >= 1.0 {
-                let average_fps = perf_bucket_sum / perf_bucket_frames.max(1) as f64;
-                let frame_ms = if average_fps > 0.0 {
-                    1000.0 / average_fps
-                } else {
-                    0.0
-                };
+                let average_fps = perf_bucket_frames as f64 / perf_bucket_elapsed.max(f32::EPSILON) as f64;
+                let frame_ms =
+                    perf_bucket_elapsed as f64 * 1000.0 / perf_bucket_frames.max(1) as f64;
                 let enemy_count = run.as_ref().map(|game| game.enemies.len()).unwrap_or(0);
                 let boss_count = run
                     .as_ref()
@@ -1464,8 +1459,10 @@ async fn main() {
                 if let Some(log) = perf_log.as_mut() {
                     let _ = writeln!(
                         log,
-                        "{:.1},{:.2},{:.2},{:.2},{:.3},{:.3},{:.3},{},{},{},{:.0},{:.0}",
+                        "{:.1},{:.4},{},{:.2},{:.2},{:.2},{:.3},{:.3},{:.3},{},{},{},{:.0},{:.0}",
                         perf_elapsed,
+                        perf_bucket_elapsed,
+                        perf_bucket_frames,
                         average_fps,
                         perf_bucket_min,
                         perf_bucket_max,
@@ -1481,7 +1478,6 @@ async fn main() {
                     let _ = log.flush();
                 }
                 perf_bucket_elapsed = 0.0;
-                perf_bucket_sum = 0.0;
                 perf_bucket_min = f32::INFINITY;
                 perf_bucket_max = 0.0;
                 perf_bucket_frames = 0;
