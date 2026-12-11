@@ -1012,7 +1012,7 @@ async fn main() {
                     }
                     if mq::is_key_pressed(mq::KeyCode::F5) {
                         if let Some(preset) = loadout_presets.get(selected_preset) {
-                            loadout = preset.clone();
+                            loadout = *preset;
                             save_loadout(&loadout, loadout_path.as_deref());
                             toasts.push((format!("Пресет {} применён", selected_preset + 1), 2.0));
                         }
@@ -1619,8 +1619,7 @@ async fn main() {
                 } => draw_loadout(
                     &meta,
                     &loadout,
-                    &loadout_presets,
-                    selected_preset,
+                    (&loadout_presets, selected_preset),
                     *selected_item,
                     *scroll,
                     *slot,
@@ -3198,8 +3197,7 @@ fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
 fn draw_loadout(
     meta: &MetaProgress,
     loadout: &GearLoadout,
-    presets: &GearLoadoutPresets,
-    selected_preset: usize,
+    preset_state: (&GearLoadoutPresets, usize),
     selected_item: usize,
     scroll: usize,
     slot: usize,
@@ -3257,6 +3255,7 @@ fn draw_loadout(
             mq::WHITE,
         );
     }
+    let (presets, selected_preset) = preset_state;
     let preset_label = presets
         .get(selected_preset)
         .map(|preset| {
