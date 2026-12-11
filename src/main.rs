@@ -30,13 +30,17 @@ use std::io::Write;
 const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
+    let fullscreen = std::env::var("ARENA_FULLSCREEN")
+        .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE"))
+        .unwrap_or(false);
     mq::Conf {
         window_title: "Arena Survivor 8.0.0-alpha.1: V8 Foundation".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1920,
         window_height: 1080,
+        fullscreen,
         high_dpi: true,
-        window_resizable: true,
+        window_resizable: !fullscreen,
         ..Default::default()
     }
 }
