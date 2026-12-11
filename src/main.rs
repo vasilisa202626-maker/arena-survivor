@@ -1554,10 +1554,11 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
 }
 
 fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
+    let scale = ui_scale(screen);
     let card_x = screen.x * 0.075;
-    let card_w = 430.0;
-    let button_h = 58.0;
-    let gap = 12.0;
+    let card_w = 430.0 * scale;
+    let button_h = 58.0 * scale;
+    let gap = 12.0 * scale;
     let buttons_y = screen.y * 0.36;
     std::array::from_fn(|index| UiRect {
         x: card_x,
@@ -1691,8 +1692,9 @@ fn loadout_stats(
 }
 
 fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
-    let width = 132.0;
-    let height = 28.0;
+    let scale = ui_scale(screen);
+    let width = 132.0 * scale;
+    let height = 28.0 * scale;
     let back = UiRect {
         x: screen.x * 0.52 + screen.x * 0.42 - width - 18.0,
         y: screen.y * 0.13 - 4.0,
@@ -1709,23 +1711,24 @@ fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
 }
 
 fn profile_weapon_rects(screen: mq::Vec2) -> [UiRect; 8] {
+    let scale = ui_scale(screen);
     let left_x = screen.x * 0.06;
     let left_w = screen.x * 0.42;
     let top = screen.y * 0.13;
-    let summary_h = 258.0;
-    let trophy_y = top + summary_h + 16.0;
-    let arms_y = trophy_y + 76.0 + 16.0;
-    let arms_h = (screen.y - 60.0 - arms_y).max(130.0);
-    let column_w = (left_w - 36.0) / 2.0;
-    let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
+    let summary_h = 258.0 * scale;
+    let trophy_y = top + summary_h + 16.0 * scale;
+    let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
+    let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
+    let column_w = (left_w - 36.0 * scale) / 2.0;
+    let row_height = ((arms_h - 44.0 * scale) / 4.0).clamp(18.0 * scale, 30.0 * scale);
     std::array::from_fn(|index| {
         let col = index % 2;
         let row = index / 2;
         UiRect {
-            x: left_x + 12.0 + col as f32 * column_w,
-            y: arms_y + 36.0 + row as f32 * row_height,
-            w: column_w - 6.0,
-            h: row_height - 2.0,
+            x: left_x + 12.0 * scale + col as f32 * column_w,
+            y: arms_y + 36.0 * scale + row as f32 * row_height,
+            w: column_w - 6.0 * scale,
+            h: row_height - 2.0 * scale,
         }
     })
 }
@@ -1775,6 +1778,7 @@ fn draw_menu_background(screen: mq::Vec2, time: f32) {
 }
 
 fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let time = mq::get_time() as f32;
     draw_menu_background(screen, time);
     let summary = ProfileSummary::from_meta(meta);
@@ -1784,42 +1788,42 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         "ARENA SURVIVOR",
         screen.x * 0.075,
         screen.y * 0.17,
-        58.0,
+        58.0 * scale,
         mq::WHITE,
     );
     mq::draw_text(
         "ВХОД В ПРОФИЛЬ",
         screen.x * 0.078,
-        screen.y * 0.17 + 34.0,
-        20.0,
+        screen.y * 0.17 + 34.0 * scale,
+        20.0 * scale,
         accent,
     );
     mq::draw_text(
         "процедурная арена • шесть героев • бесконечные волны",
         screen.x * 0.078,
-        screen.y * 0.17 + 60.0,
-        15.0,
+        screen.y * 0.17 + 60.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.55, 0.64, 0.74, 1.0),
     );
 
     let card_x = screen.x * 0.075;
-    let card_w = 430.0;
-    let button_h = 58.0;
-    let gap = 12.0;
+    let card_w = 430.0 * scale;
+    let button_h = 58.0 * scale;
+    let gap = 12.0 * scale;
     let buttons_y = screen.y * 0.36;
     let button_rects = main_menu_rects(screen);
     panel(
-        card_x - 16.0,
-        buttons_y - 20.0,
-        card_w + 32.0,
-        button_h * 4.0 + gap * 3.0 + 40.0,
+        card_x - 16.0 * scale,
+        buttons_y - 20.0 * scale,
+        card_w + 32.0 * scale,
+        button_h * 4.0 + gap * 3.0 + 40.0 * scale,
         mq::Color::new(0.25, 0.35, 0.42, 1.0),
     );
     mq::draw_text(
         "ГЛАВНОЕ МЕНЮ",
         card_x,
-        buttons_y - 4.0,
-        14.0,
+        buttons_y - 4.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.62, 0.72, 0.80, 1.0),
     );
 
@@ -1838,7 +1842,7 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             y,
             card_w,
             button_h,
-            if active { 2.5 } else { 1.2 },
+            if active { 2.5 * scale } else { 1.2 * scale },
             if active {
                 accent
             } else {
@@ -1846,22 +1850,22 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             },
         );
         if active {
-            mq::draw_rectangle(card_x, y, 6.0, button_h, accent);
+            mq::draw_rectangle(card_x, y, 6.0 * scale, button_h, accent);
             let pulse = (time * 3.0).sin() * 0.5 + 0.5;
             mq::draw_rectangle_lines(
-                card_x - 3.0,
-                y - 3.0,
-                card_w + 6.0,
-                button_h + 6.0,
-                1.5,
+                card_x - 3.0 * scale,
+                y - 3.0 * scale,
+                card_w + 6.0 * scale,
+                button_h + 6.0 * scale,
+                1.5 * scale,
                 fade(accent, 0.18 + pulse * 0.16),
             );
         }
         mq::draw_text(
             format!("{}", index + 1),
-            card_x + 20.0,
-            y + button_h * 0.5 + 7.0,
-            18.0,
+            card_x + 20.0 * scale,
+            y + button_h * 0.5 + 7.0 * scale,
+            18.0 * scale,
             if active {
                 accent
             } else {
@@ -1870,9 +1874,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         );
         mq::draw_text(
             *option,
-            card_x + 58.0,
-            y + button_h * 0.5 + 8.0,
-            24.0,
+            card_x + 58.0 * scale,
+            y + button_h * 0.5 + 8.0 * scale,
+            24.0 * scale,
             if active {
                 mq::WHITE
             } else {
@@ -1882,9 +1886,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         if *option == "ВЫХОД" {
             mq::draw_text(
                 "закрыть игру",
-                card_x + card_w - 132.0,
-                y + button_h * 0.5 + 6.0,
-                13.0,
+                card_x + card_w - 132.0 * scale,
+                y + button_h * 0.5 + 6.0 * scale,
+                13.0 * scale,
                 mq::Color::new(0.55, 0.58, 0.64, 1.0),
             );
         }
