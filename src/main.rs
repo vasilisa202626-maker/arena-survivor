@@ -5513,6 +5513,46 @@ fn draw_enemies(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
                 let end = pos + direction * radius * (1.35 + phase_visual.radius_scale * 0.42);
                 glow_line(start, end, fade(phase_tint, 0.34), 1.0 * scale.max(0.8));
             }
+            // Telegraph actual ground danger pockets around the boss, in addition
+            // to its phase rings and rays. Density follows the selected quality.
+            let zone_count = match quality {
+                arena::visual::Quality::Low => phase_visual.zones.min(1),
+                arena::visual::Quality::Medium => phase_visual.zones.min(2),
+                arena::visual::Quality::High => phase_visual.zones.min(3),
+                arena::visual::Quality::Ultra => phase_visual.zones,
+            };
+            for zone in 0..zone_count {
+                let angle = time * (0.12 + enemy.boss_phase as f32 * 0.035)
+                    + zone as f32 * std::f32::consts::TAU / zone_count.max(1) as f32;
+                let direction = Vec2::from_angle(angle);
+                let zone_center = pos + direction * radius * (2.1 + zone as f32 * 0.42);
+                let zone_radius = radius * (0.38 + enemy.boss_phase as f32 * 0.035);
+                let zone_alpha = 0.08 + (time * 2.2 + zone as f32).sin().abs() * 0.06;
+                mq::draw_circle(
+                    zone_center.x,
+                    zone_center.y,
+                    zone_radius,
+                    fade(phase_tint, zone_alpha),
+                );
+                mq::draw_circle_lines(
+                    zone_center.x,
+                    zone_center.y,
+                    zone_radius,
+                    1.5 * scale.max(0.8),
+                    fade(phase_tint, 0.62),
+                );
+                for segment in 0..3 {
+                    let marker_angle =
+                        angle + segment as f32 * std::f32::consts::TAU / 3.0;
+                    let marker_dir = Vec2::from_angle(marker_angle);
+                    glow_line(
+                        zone_center + marker_dir * zone_radius * 0.72,
+                        zone_center + marker_dir * zone_radius * 1.08,
+                        fade(mq::WHITE, 0.32),
+                        1.0 * scale.max(0.8),
+                    );
+                }
+            }
         }
         draw_enemy_model(pos, radius * breathe, enemy.kind, dir, body, time);
         if enemy.kind == EnemyKind::Boss {
