@@ -3222,7 +3222,7 @@ fn draw_loadout(
 
     let grid = loadout_gear_rects(screen);
     mq::draw_text(
-        &format!(
+        format!(
             "КАТАЛОГ СНАРЯЖЕНИЯ  |  СТРАНИЦА {}/2  |  ЯЧЕЙКА {}",
             page + 1,
             slot + 1
@@ -3232,12 +3232,11 @@ fn draw_loadout(
         16.0 * scale,
         mq::Color::new(0.70, 0.82, 0.92, 1.0),
     );
-    for index in 0..20 {
+    for (index, rect) in grid.iter().enumerate() {
         let gear_index = page * 20 + index;
         let item = GearKind::ALL[gear_index];
-        let rect = grid[index];
         let active = index == gear_cursor;
-        let is_equipped = slots.iter().any(|entry| *entry == Some(item));
+        let is_equipped = slots.contains(&Some(item));
         let unlocked = meta.is_gear_discovered(item);
         let card_fill = if !unlocked {
             mq::Color::new(0.035, 0.045, 0.065, 0.96)
