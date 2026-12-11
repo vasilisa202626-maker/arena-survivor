@@ -4164,6 +4164,7 @@ fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
 }
 
 fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
+    let scale = ui_scale(mq::vec2(mq::screen_width(), mq::screen_height()));
     let hover = hot || pointer_hover(rect);
     mq::draw_rectangle(
         rect.x,
@@ -4181,7 +4182,7 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
         rect.y,
         rect.w,
         rect.h,
-        if hover { 2.0 } else { 1.2 },
+        if hover { 2.0 * scale } else { 1.2 * scale },
         if hover {
             accent
         } else {
@@ -4196,12 +4197,13 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
             2,
         );
     }
-    let measured = mq::measure_text(label, None, 16, 1.0);
+    let font_size = (16.0 * scale).round().max(1.0) as u16;
+    let measured = mq::measure_text(label, None, font_size, 1.0);
     mq::draw_text(
         label,
         rect.x + (rect.w - measured.width) / 2.0,
-        rect.y + 26.0,
-        16.0,
+        rect.y + 26.0 * scale,
+        16.0 * scale,
         if hover {
             mq::WHITE
         } else {
