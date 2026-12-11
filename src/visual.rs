@@ -104,7 +104,6 @@ pub fn biome_accent(kind: BiomeKind) -> Rgb {
     PALETTE[kind.index().min(PALETTE.len() - 1)]
 }
 
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HeroAction {
     Idle,
@@ -207,12 +206,47 @@ pub fn weapon_motion(kind: WeaponKind, time: f32, attacking: bool) -> WeaponMoti
     let (angle, recoil, muzzle, trail, swing, scale) = match kind {
         WeaponKind::Pistol => (0.0, 0.14 * pulse, pulse, 0.25 * pulse, 0.0, 1.0),
         WeaponKind::Shotgun => (0.0, 0.22 * pulse, pulse, 0.45 * pulse, 0.0, 1.08),
-        WeaponKind::Knife => (0.34 * (time * 8.0).sin(), 0.05 * pulse, 0.2 * pulse, 0.65 * pulse, pulse, 0.94),
-        WeaponKind::Boomerang => (time * 4.5, 0.02 * pulse, 0.15 * pulse, 0.8, (time * 9.0).sin(), 1.0),
-        WeaponKind::Lightning => (0.12 * (time * 22.0).sin(), 0.08 * pulse, 1.0 * pulse, 0.9 * pulse, pulse, 1.0),
+        WeaponKind::Knife => (
+            0.34 * (time * 8.0).sin(),
+            0.05 * pulse,
+            0.2 * pulse,
+            0.65 * pulse,
+            pulse,
+            0.94,
+        ),
+        WeaponKind::Boomerang => (
+            time * 4.5,
+            0.02 * pulse,
+            0.15 * pulse,
+            0.8,
+            (time * 9.0).sin(),
+            1.0,
+        ),
+        WeaponKind::Lightning => (
+            0.12 * (time * 22.0).sin(),
+            0.08 * pulse,
+            1.0 * pulse,
+            0.9 * pulse,
+            pulse,
+            1.0,
+        ),
         WeaponKind::Aura => (0.0, 0.0, 0.12 + pulse * 0.25, 0.35, 0.0, 1.0),
-        WeaponKind::Orbit => (time * 2.8, 0.0, 0.12 + pulse * 0.35, 0.75, (time * 5.0).sin(), 1.0),
-        WeaponKind::Mine => (-0.12 + 0.18 * pulse, 0.08 * pulse, 0.9 * pulse, 0.15, pulse, 1.12),
+        WeaponKind::Orbit => (
+            time * 2.8,
+            0.0,
+            0.12 + pulse * 0.35,
+            0.75,
+            (time * 5.0).sin(),
+            1.0,
+        ),
+        WeaponKind::Mine => (
+            -0.12 + 0.18 * pulse,
+            0.08 * pulse,
+            0.9 * pulse,
+            0.15,
+            pulse,
+            1.12,
+        ),
     };
     WeaponMotion {
         angle,
@@ -245,7 +279,14 @@ pub fn weapon_vfx_profile(kind: WeaponKind) -> VfxProfile {
         WeaponKind::Orbit => (16, 62.0, 0.46, 2, 6, 0.82),
         WeaponKind::Mine => (34, 84.0, 0.56, 3, 12, 1.0),
     };
-    VfxProfile { particles, radius, duration, rings, rays, intensity }
+    VfxProfile {
+        particles,
+        radius,
+        duration,
+        rings,
+        rays,
+        intensity,
+    }
 }
 
 /// Catalog profile for the 28 planned merge/overdrive visual combinations.
@@ -418,7 +459,14 @@ mod tests {
 
     #[test]
     fn all_hero_actions_are_bounded_for_all_seven_characters() {
-        let actions = [HeroAction::Idle, HeroAction::Run, HeroAction::Dash, HeroAction::Attack, HeroAction::Hurt, HeroAction::Death];
+        let actions = [
+            HeroAction::Idle,
+            HeroAction::Run,
+            HeroAction::Dash,
+            HeroAction::Attack,
+            HeroAction::Hurt,
+            HeroAction::Death,
+        ];
         for character in CharacterKind::ALL {
             for action in actions {
                 let pose = hero_animation(character, action, 12.5);
@@ -476,7 +524,10 @@ mod tests {
 
     #[test]
     fn biome_profiles_have_distinct_layer_recipes_and_bounded_density() {
-        let profiles: Vec<_> = BiomeKind::ALL.into_iter().map(biome_visual_profile).collect();
+        let profiles: Vec<_> = BiomeKind::ALL
+            .into_iter()
+            .map(biome_visual_profile)
+            .collect();
         assert_eq!(profiles.len(), 24);
         for profile in profiles {
             assert!((2..=4).contains(&profile.parallax_layers));
