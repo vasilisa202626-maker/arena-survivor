@@ -1782,10 +1782,7 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
     // Anchor controls to the two-row hero grid so the 4K composition does not
     // inherit a huge empty gap from a fixed percentage of the desktop height.
     let (_, card_height, _) = hero_card_size(screen);
-    let y = screen.y * 0.17
-        + (card_height + 10.0 * scale) * 2.0
-        + card_height
-        + 120.0 * scale;
+    let y = screen.y * 0.17 + (card_height + 10.0 * scale) * 2.0 + card_height + 120.0 * scale;
     std::array::from_fn(|index| UiRect {
         x: x + index as f32 * (width + gap),
         y,
@@ -7324,7 +7321,10 @@ mod tests {
                 let b = rects[right];
                 let overlap_x = a.x < b.x + b.w && b.x < a.x + a.w;
                 let overlap_y = a.y < b.y + b.h && b.y < a.y + a.h;
-                assert!(!(overlap_x && overlap_y), "rectangles overlap: {a:?} and {b:?}");
+                assert!(
+                    !(overlap_x && overlap_y),
+                    "rectangles overlap: {a:?} and {b:?}"
+                );
             }
         }
     }
