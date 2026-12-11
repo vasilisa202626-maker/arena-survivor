@@ -1106,10 +1106,8 @@ impl Game {
         self.events.clear();
         match self.state.clone() {
             State::GameOver | State::Victory => {
-                if input.restart {
-                    let seed = self.rng.next_u64();
-                    *self = Game::new(self.character, meta, seed);
-                }
+                // Рестарт/выход после забега обрабатывает main.rs: R ведёт в меню,
+                // Enter — новый забег, кнопки на экране итогов кликабельны.
                 return;
             }
             State::Paused => {
@@ -3021,6 +3019,8 @@ impl Game {
                 crate::biomes::BiomeKind::VoidCore => EnemyKind::RiftStalker,
                 crate::biomes::BiomeKind::SunkenArchive => EnemyKind::ArchiveSentinel,
                 crate::biomes::BiomeKind::CrimsonCitadel => EnemyKind::CrimsonDuelist,
+                crate::biomes::BiomeKind::CrystalAbyss => EnemyKind::FrostWisp,
+                crate::biomes::BiomeKind::StormSpire => EnemyKind::RiftStalker,
             };
             let special_chance = if wave >= 3 { 0.14 } else { 0.0 };
             let tank_chance_end = special_chance + if wave >= 4 { tank_chance } else { 0.0 };
@@ -4392,5 +4392,23 @@ mod tests {
         let game = Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 93);
         assert!((game.weapon_mastery_mult(WeaponKind::Pistol) - 1.2).abs() < 1e-6);
         assert!((game.weapon_mastery_mult(WeaponKind::Shotgun) - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn restart_input_is_ignored_on_game_over() {
+        let meta = MetaProgress::default();
+        let mut game = new_game(CharacterKind::Ranger, 101);
+        game.state = State::GameOver;
+        let wave = game.wave;
+        game.update(
+            1.0 / 60.0,
+            &InputState {
+                restart: true,
+                ..idle_input()
+            },
+            &meta,
+        );
+        assert!(matches!(game.state, State::GameOver));
+        assert_eq!(game.wave, wave, "R обрабатывает main: выход в меню");
     }
 }

@@ -21,6 +21,8 @@ impl RealmTrial {
             BiomeKind::VoidCore => ("Охота в пустоте", "Наберите 30 очков охоты", 30, 90),
             BiomeKind::SunkenArchive => ("Архивный дозор", "Наберите 26 очков охоты", 26, 85),
             BiomeKind::CrimsonCitadel => ("Кровавый поход", "Наберите 32 очка охоты", 32, 100),
+            BiomeKind::CrystalAbyss => ("Эхо бездны", "Наберите 29 очков охоты", 29, 95),
+            BiomeKind::StormSpire => ("Гроза шпиля", "Наберите 33 очка охоты", 33, 105),
         };
         Self {
             name,

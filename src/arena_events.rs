@@ -148,6 +148,8 @@ pub fn for_wave(wave: u32, biome: BiomeKind) -> ArenaEvent {
         BiomeKind::VoidCore => 6,
         BiomeKind::SunkenArchive => 1,
         BiomeKind::CrimsonCitadel => 5,
+        BiomeKind::CrystalAbyss => 7,
+        BiomeKind::StormSpire => 3,
     };
     let index = (wave.saturating_sub(1) as usize + biome_offset) % 8;
     let kind = match index {

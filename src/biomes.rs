@@ -10,6 +10,8 @@ pub enum BiomeKind {
     VoidCore,
     SunkenArchive,
     CrimsonCitadel,
+    CrystalAbyss,
+    StormSpire,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -32,6 +34,8 @@ impl Biome {
             BiomeKind::VoidCore => (1.08, 1.08, 1.08),
             BiomeKind::SunkenArchive => (0.92, 0.94, 1.12),
             BiomeKind::CrimsonCitadel => (1.14, 1.10, 1.06),
+            BiomeKind::CrystalAbyss => (1.06, 1.02, 1.06),
+            BiomeKind::StormSpire => (1.12, 1.05, 1.03),
         }
     }
 
@@ -45,6 +49,8 @@ impl Biome {
             BiomeKind::VoidCore => (11.0, 3, 70.0, 20.0, 1.05),
             BiomeKind::SunkenArchive => (14.0, 2, 105.0, 17.0, 1.35),
             BiomeKind::CrimsonCitadel => (9.5, 2, 84.0, 22.0, 0.95),
+            BiomeKind::CrystalAbyss => (12.5, 2, 88.0, 19.0, 1.20),
+            BiomeKind::StormSpire => (9.0, 3, 72.0, 21.0, 1.00),
         }
     }
 
@@ -57,18 +63,22 @@ impl Biome {
             BiomeKind::VoidCore => (0.18, 0.32),
             BiomeKind::SunkenArchive => (0.08, 0.22),
             BiomeKind::CrimsonCitadel => (0.24, 0.28),
+            BiomeKind::CrystalAbyss => (0.14, 0.30),
+            BiomeKind::StormSpire => (0.20, 0.34),
         }
     }
 }
 
 pub fn for_wave(wave: u32) -> Biome {
-    let kind = match (wave.saturating_sub(1) / 4) % 6 {
+    let kind = match (wave.saturating_sub(1) / 4) % 8 {
         0 => BiomeKind::AshenFoundry,
         1 => BiomeKind::VerdantRift,
         2 => BiomeKind::FrozenSanctum,
         3 => BiomeKind::VoidCore,
         4 => BiomeKind::SunkenArchive,
-        _ => BiomeKind::CrimsonCitadel,
+        5 => BiomeKind::CrimsonCitadel,
+        6 => BiomeKind::CrystalAbyss,
+        _ => BiomeKind::StormSpire,
     };
     match kind {
         BiomeKind::AshenFoundry => Biome {
@@ -119,6 +129,22 @@ pub fn for_wave(wave: u32) -> Biome {
             accent: Rgba::rgb(251, 113, 133),
             background: Rgba::rgb(22, 7, 14),
         },
+        BiomeKind::CrystalAbyss => Biome {
+            kind,
+            name: "Кристальная бездна",
+            grid: Rgba::rgb(42, 56, 82),
+            border: Rgba::rgb(110, 150, 220),
+            accent: Rgba::rgb(150, 220, 255),
+            background: Rgba::rgb(4, 10, 22),
+        },
+        BiomeKind::StormSpire => Biome {
+            kind,
+            name: "Грозовой шпиль",
+            grid: Rgba::rgb(66, 60, 42),
+            border: Rgba::rgb(170, 148, 62),
+            accent: Rgba::rgb(253, 224, 71),
+            background: Rgba::rgb(18, 14, 5),
+        },
     }
 }
 
@@ -128,7 +154,7 @@ mod tests {
 
     #[test]
     fn every_biome_has_a_bounded_hazard_profile() {
-        for wave in [1, 5, 9, 13, 17, 21] {
+        for wave in [1, 5, 9, 13, 17, 21, 25, 29] {
             let (interval, count, radius, damage, warning) = for_wave(wave).hazard_profile();
             assert!((8.0..=15.0).contains(&interval));
             assert!((1..=3).contains(&count));
@@ -146,6 +172,24 @@ mod tests {
         assert_eq!(for_wave(13).kind, BiomeKind::VoidCore);
         assert_eq!(for_wave(17).kind, BiomeKind::SunkenArchive);
         assert_eq!(for_wave(21).kind, BiomeKind::CrimsonCitadel);
-        assert_eq!(for_wave(25).kind, BiomeKind::AshenFoundry);
+        assert_eq!(for_wave(25).kind, BiomeKind::CrystalAbyss);
+        assert_eq!(for_wave(29).kind, BiomeKind::StormSpire);
+        assert_eq!(for_wave(33).kind, BiomeKind::AshenFoundry);
+    }
+
+    #[test]
+    fn new_biomes_have_distinct_identities() {
+        let crystal = for_wave(25);
+        let storm = for_wave(29);
+        assert_eq!(crystal.kind, BiomeKind::CrystalAbyss);
+        assert_eq!(storm.kind, BiomeKind::StormSpire);
+        assert_ne!(crystal.name, storm.name);
+        assert_ne!(crystal.accent, storm.accent);
+        let (hp, speed, damage) = crystal.enemy_scaling();
+        assert!(hp > 0.9 && speed > 0.9 && damage > 0.9);
+        let (interval, count, radius, damage, warning) = storm.hazard_profile();
+        assert!((8.0..=15.0).contains(&interval));
+        assert!((1..=3).contains(&count));
+        assert!(radius > 0.0 && damage > 0.0 && warning > 0.0);
     }
 }

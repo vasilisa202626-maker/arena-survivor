@@ -9,7 +9,7 @@
 # виснет, ожидая закрытия pipe, потому что GUI-процесс живёт до Stop-Process.
 param(
     [string[]]$Demos = @(
-        "menu", "profile", "title", "run", "weapons", "levelup", "bossfight",
+        "menu", "profile", "title", "run", "crystal", "storm", "weapons", "levelup", "bossfight",
         "hazard", "pause", "victory", "endless", "gameover", "meta"
     ),
     [switch]$NoBuild

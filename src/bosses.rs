@@ -257,6 +257,8 @@ impl BossArchetype {
             crate::biomes::BiomeKind::VoidCore => Self::Devourer,
             crate::biomes::BiomeKind::SunkenArchive => Self::Artillerist,
             crate::biomes::BiomeKind::CrimsonCitadel => Self::Harbinger,
+            crate::biomes::BiomeKind::CrystalAbyss => Self::Broodmother,
+            crate::biomes::BiomeKind::StormSpire => Self::Stormcaller,
         }
     }
 
@@ -395,6 +397,31 @@ mod tests {
             let boss = BossArchetype::for_biome(biome);
             assert!(boss.phase_plan(2).attacks.len() > boss.phase_plan(1).attacks.len());
             assert!(boss.phase_plan(3).warning_seconds < boss.phase_plan(2).warning_seconds);
+        }
+    }
+
+    #[test]
+    fn every_known_biome_maps_to_a_regular_guardian() {
+        use crate::biomes::BiomeKind;
+        let biomes = [
+            BiomeKind::AshenFoundry,
+            BiomeKind::VerdantRift,
+            BiomeKind::FrozenSanctum,
+            BiomeKind::VoidCore,
+            BiomeKind::SunkenArchive,
+            BiomeKind::CrimsonCitadel,
+            BiomeKind::CrystalAbyss,
+            BiomeKind::StormSpire,
+        ];
+        for biome in biomes {
+            let guardian = BossArchetype::for_biome(biome);
+            assert!(
+                !matches!(
+                    guardian,
+                    BossArchetype::EclipseMonarch | BossArchetype::AbyssalTwin
+                ),
+                "обычная босс-волна не должна выбирать тайного босса"
+            );
         }
     }
 }

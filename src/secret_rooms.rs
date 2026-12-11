@@ -24,6 +24,8 @@ impl SecretRoom {
                 ("Затонувшая сокровищница", "Очистите архивный зал", 11, 115)
             }
             BiomeKind::CrimsonCitadel => ("Зал алой короны", "Победите охрану цитадели", 15, 140),
+            BiomeKind::CrystalAbyss => ("Кристальный грот", "Разбейте стражей-кристаллов", 13, 125),
+            BiomeKind::StormSpire => ("Зал громов", "Выдержите натиск бури", 14, 130),
         };
         Self {
             name,
@@ -77,6 +79,8 @@ mod tests {
             BiomeKind::VoidCore,
             BiomeKind::SunkenArchive,
             BiomeKind::CrimsonCitadel,
+            BiomeKind::CrystalAbyss,
+            BiomeKind::StormSpire,
         ];
         let rooms: Vec<_> = biomes.into_iter().map(SecretRoom::for_biome).collect();
         for (index, room) in rooms.iter().enumerate() {

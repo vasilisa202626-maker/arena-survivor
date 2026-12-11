@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.17: Radiant Arena".to_owned(),
+        window_title: "Arena Survivor 5.18: Wild Frontier".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -291,6 +291,19 @@ async fn main() {
                     difficulty: saved_difficulty,
                 };
             }
+            "crystal" | "storm" => {
+                let character = CharacterKind::ALL[0];
+                let mut game =
+                    Game::new_with_difficulty(character, &meta, Difficulty::Normal, 20261211);
+                game.wave = if demo == "crystal" { 25 } else { 29 };
+                game.wave_timer = 60.0;
+                let biome = biomes::for_wave(game.wave);
+                game.realm_trial = arena::trials::RealmTrial::for_biome(biome.kind);
+                game.secret_room = arena::secret_rooms::SecretRoom::for_biome(biome.kind);
+                simulate(&mut game, &meta, "run");
+                run = Some(game);
+                run_banked = true;
+            }
             "meta" => {
                 meta.gold = 480;
                 meta.levels = [2, 1, 3, 0, 1, 0, 2, 1, 0, 0];
@@ -409,6 +422,7 @@ async fn main() {
         toasts.retain(|toast| toast.1 > 0.0);
         bank.tick(frame_dt_f32, &mut cooldowns);
 
+        let mut next_screen: Option<Screen> = None;
         match &mut screen {
             Screen::MainMenu { selected } => {
                 if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
@@ -430,7 +444,16 @@ async fn main() {
                         *selected = index;
                     }
                 }
-                if pressed_enter() {
+                let mut activate = pressed_enter();
+                if let Some(pointer) = pointer_click() {
+                    for (index, rect) in main_menu_rects(screen_size).iter().enumerate() {
+                        if rect.contains(pointer) {
+                            *selected = index;
+                            activate = true;
+                        }
+                    }
+                }
+                if activate {
                     match *selected {
                         0 => {
                             screen = Screen::Title {
@@ -494,6 +517,53 @@ async fn main() {
                             checkpoint_saved_wave = None;
                         }
                     }
+                    let mut clicked_action: Option<usize> = None;
+                    if let Some(pointer) = pointer_click() {
+                        for (index, rect) in hero_card_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer)
+                                && CharacterKind::ALL[index].is_unlocked(&meta)
+                            {
+                                *selected = index;
+                            }
+                        }
+                        for (index, rect) in title_action_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) {
+                                clicked_action = Some(index);
+                            }
+                        }
+                    }
+                    match clicked_action {
+                        Some(0) if run.is_none() => {
+                            let character = CharacterKind::ALL[*selected];
+                            run = Some(Game::new_with_difficulty(
+                                character,
+                                &meta,
+                                *difficulty,
+                                next_seed(),
+                            ));
+                            run_banked = false;
+                            checkpoint = None;
+                            checkpoint_saved_wave = None;
+                            if let Some(path) = run_save_path.as_ref() {
+                                RunCheckpoint::clear(path);
+                            }
+                        }
+                        Some(1) => {
+                            next_screen = Some(Screen::Profile {
+                                origin: MenuOrigin::Title,
+                            });
+                        }
+                        Some(2) => {
+                            next_screen = Some(Screen::MetaShop {
+                                message: String::new(),
+                                origin: MenuOrigin::Title,
+                            });
+                        }
+                        Some(3) => {
+                            next_screen = Some(Screen::MainMenu { selected: 0 });
+                        }
+                        _ => {}
+                    }
                     if mq::is_key_pressed(mq::KeyCode::P) {
                         screen = Screen::Profile {
                             origin: MenuOrigin::Title,
@@ -547,6 +617,44 @@ async fn main() {
                 }
             }
             Screen::Profile { origin } => {
+                if let Some(pointer) = pointer_click() {
+                    let (back, shop) = profile_action_rects(screen_size);
+                    if back.contains(pointer) {
+                        next_screen = Some(match *origin {
+                            MenuOrigin::Main => Screen::MainMenu { selected: 1 },
+                            MenuOrigin::Title => Screen::Title {
+                                selected: 0,
+                                difficulty: saved_difficulty,
+                            },
+                        });
+                    } else if shop.contains(pointer) {
+                        next_screen = Some(Screen::MetaShop {
+                            message: String::new(),
+                            origin: MenuOrigin::Main,
+                        });
+                    } else {
+                        for (index, rect) in profile_weapon_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) {
+                                let kind = WeaponKind::ALL[index];
+                                match meta.upgrade_weapon(kind) {
+                                    Ok(()) => {
+                                        save_meta(&meta, save_path.as_deref());
+                                        toasts.push((
+                                            format!(
+                                                "{}: мастерство {}/{}",
+                                                kind.name(),
+                                                meta.weapon_level(kind),
+                                                WEAPON_MAX_LEVEL
+                                            ),
+                                            2.5,
+                                        ));
+                                    }
+                                    Err(error) => toasts.push((error, 2.8)),
+                                }
+                            }
+                        }
+                    }
+                }
                 if let Some(digit) = pressed_digit() {
                     if digit < WeaponKind::ALL.len() {
                         let kind = WeaponKind::ALL[digit];
@@ -582,6 +690,10 @@ async fn main() {
                     };
                 }
             }
+        }
+
+        if let Some(next) = next_screen {
+            screen = next;
         }
 
         let mut leave_run: Option<(usize, Difficulty, LeaveTarget)> = None;
@@ -646,12 +758,22 @@ async fn main() {
             }
 
             if matches!(game.state, State::Paused) {
-                if mq::is_key_pressed(mq::KeyCode::R) {
+                let pause_buttons = pause_action_rects(screen_size);
+                let pointer = pointer_click();
+                let clicked = |index: usize| {
+                    pointer
+                        .map(|position| pause_buttons[index].contains(position))
+                        .unwrap_or(false)
+                };
+                if mq::is_key_pressed(mq::KeyCode::R) || clicked(1) {
                     restart_run = Some((game.character, game.difficulty));
                 }
-                let leave_to = if mq::is_key_pressed(mq::KeyCode::Q) {
+                if clicked(0) {
+                    game.state = State::Playing;
+                }
+                let leave_to = if mq::is_key_pressed(mq::KeyCode::Q) || clicked(2) {
                     Some(LeaveTarget::Profile)
-                } else if mq::is_key_pressed(mq::KeyCode::E) {
+                } else if mq::is_key_pressed(mq::KeyCode::E) || clicked(3) {
                     Some(LeaveTarget::Menu)
                 } else {
                     None
@@ -721,15 +843,35 @@ async fn main() {
                 save_meta(&meta, save_path.as_deref());
                 run_banked = true;
             }
+            if finished {
+                if let Some(pointer) = pointer_click() {
+                    let (menu, profile, again) = end_action_rects(screen_size);
+                    if menu.contains(pointer) {
+                        leave_run =
+                            Some((game.character.index(), game.difficulty, LeaveTarget::Menu));
+                    } else if profile.contains(pointer) {
+                        leave_run = Some((
+                            game.character.index(),
+                            game.difficulty,
+                            LeaveTarget::Profile,
+                        ));
+                    } else if again.contains(pointer) {
+                        restart_run = Some((game.character, game.difficulty));
+                    }
+                }
+            }
             if finished && mq::is_key_pressed(mq::KeyCode::R) {
+                leave_run = Some((game.character.index(), game.difficulty, LeaveTarget::Menu));
+            }
+            if finished && mq::is_key_pressed(mq::KeyCode::P) {
                 leave_run = Some((
                     game.character.index(),
                     game.difficulty,
                     LeaveTarget::Profile,
                 ));
             }
-            if finished && mq::is_key_pressed(mq::KeyCode::Escape) {
-                leave_run = Some((game.character.index(), game.difficulty, LeaveTarget::Menu));
+            if finished && pressed_enter() {
+                restart_run = Some((game.character, game.difficulty));
             }
         }
         if let Some((character, difficulty)) = restart_run {
@@ -1019,6 +1161,96 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
     );
 }
 
+fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
+    let card_x = screen.x * 0.075;
+    let card_w = 430.0;
+    let button_h = 58.0;
+    let gap = 12.0;
+    let buttons_y = screen.y * 0.36;
+    std::array::from_fn(|index| UiRect {
+        x: card_x,
+        y: buttons_y + 16.0 + index as f32 * (button_h + gap),
+        w: card_w,
+        h: button_h,
+    })
+}
+
+fn hero_card_size() -> (f32, f32, f32) {
+    (232.0, 168.0, 14.0)
+}
+
+fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 6] {
+    let (card_width, card_height, gap) = hero_card_size();
+    let total = card_width * 3.0 + gap * 2.0;
+    let start_x = (screen.x - total) / 2.0;
+    let start_y = screen.y * 0.17;
+    std::array::from_fn(|index| {
+        let col = index % 3;
+        let row = index / 3;
+        UiRect {
+            x: start_x + col as f32 * (card_width + gap),
+            y: start_y + row as f32 * (card_height + 10.0),
+            w: card_width,
+            h: card_height,
+        }
+    })
+}
+
+fn title_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
+    let width = 138.0;
+    let height = 26.0;
+    let gap = 12.0;
+    let total = width * 4.0 + gap * 3.0;
+    let x = (screen.x - total) / 2.0;
+    let y = screen.y - 46.0;
+    std::array::from_fn(|index| UiRect {
+        x: x + index as f32 * (width + gap),
+        y,
+        w: width,
+        h: height,
+    })
+}
+
+fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
+    let width = 132.0;
+    let height = 28.0;
+    let back = UiRect {
+        x: screen.x * 0.52 + screen.x * 0.42 - width - 18.0,
+        y: screen.y * 0.13 - 4.0,
+        w: width,
+        h: height,
+    };
+    let shop = UiRect {
+        x: back.x - width - 12.0,
+        y: back.y,
+        w: width,
+        h: height,
+    };
+    (back, shop)
+}
+
+fn profile_weapon_rects(screen: mq::Vec2) -> [UiRect; 8] {
+    let left_x = screen.x * 0.06;
+    let left_w = screen.x * 0.42;
+    let top = screen.y * 0.13;
+    let summary_h = 258.0;
+    let trophy_y = top + summary_h + 16.0;
+    let arms_y = trophy_y + 76.0 + 16.0;
+    let arms_h = (screen.y - 60.0 - arms_y).max(130.0);
+    let column_w = (left_w - 36.0) / 2.0;
+    let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
+    std::array::from_fn(|index| {
+        let col = index % 2;
+        let row = index / 2;
+        UiRect {
+            x: left_x + 12.0 + col as f32 * column_w,
+            y: arms_y + 36.0 + row as f32 * row_height,
+            w: column_w - 6.0,
+            h: row_height - 2.0,
+        }
+    })
+}
+
 fn draw_menu_background(screen: mq::Vec2, time: f32) {
     mq::clear_background(mq::Color::new(0.025, 0.035, 0.055, 1.0));
     // Мягкий вертикальный градиент.
@@ -1096,6 +1328,7 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
     let button_h = 58.0;
     let gap = 12.0;
     let buttons_y = screen.y * 0.36;
+    let button_rects = main_menu_rects(screen);
     panel(
         card_x - 16.0,
         buttons_y - 20.0,
@@ -1112,9 +1345,10 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
     );
 
     for (index, option) in menu::MAIN_MENU_OPTIONS.iter().enumerate() {
-        let y = buttons_y + 16.0 + index as f32 * (button_h + gap);
+        let y = button_rects[index].y;
+        let hot = pointer_hover(button_rects[index]);
         let active = index == selected;
-        let fill = if active {
+        let fill = if active || hot {
             mq::Color::new(0.10, 0.24, 0.26, 1.0)
         } else {
             mq::Color::new(0.07, 0.10, 0.14, 1.0)
@@ -1515,6 +1749,19 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         14.0,
         mq::Color::new(0.52, 0.62, 0.72, 1.0),
     );
+    let profile_actions = profile_action_rects(screen);
+    draw_action_button(
+        profile_actions.1,
+        "МАСТЕРСКАЯ",
+        mq::Color::new(0.95, 0.78, 0.40, 1.0),
+        false,
+    );
+    draw_action_button(
+        profile_actions.0,
+        "НАЗАД",
+        mq::Color::new(0.35, 0.92, 0.82, 1.0),
+        false,
+    );
 
     // Сводка.
     let summary_h = 258.0;
@@ -1844,18 +2091,13 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         screen,
     );
 
-    let card_width = 232.0;
-    let card_height = 168.0;
-    let gap = 14.0;
-    let total = card_width * 3.0 + gap * 2.0;
-    let start_x = (screen.x - total) / 2.0;
+    let (card_width, card_height, _gap) = hero_card_size();
+    let card_rects = hero_card_rects(screen);
     let start_y = screen.y * 0.17;
 
     for (index, character) in CharacterKind::ALL.iter().enumerate() {
-        let col = index % 3;
-        let row = index / 3;
-        let x = start_x + col as f32 * (card_width + gap);
-        let y = start_y + row as f32 * (card_height + 10.0);
+        let x = card_rects[index].x;
+        let y = card_rects[index].y;
         let active = index == selected;
         let unlocked = character.is_unlocked(meta);
         let border = if !unlocked {
@@ -1975,7 +2217,7 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         }
     }
 
-    let diff_y = start_y + card_height * 2.0 + 10.0 + 30.0;
+    let diff_y = start_y + card_height * 2.0 + 10.0 + 22.0;
     let diff_color = match difficulty {
         Difficulty::Normal => mq::Color::new(0.30, 0.85, 0.80, 1.0),
         Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
@@ -2029,10 +2271,21 @@ fn draw_title(meta: &MetaProgress, selected: usize, difficulty: Difficulty, scre
         mq::Color::new(0.72, 0.62, 0.88, 1.0),
         screen,
     );
+    let actions = title_action_rects(screen);
+    let labels = ["ИГРАТЬ", "ПРОФИЛЬ", "МАСТЕРСКАЯ", "НАЗАД"];
+    let tints = [
+        mq::Color::new(0.35, 0.92, 0.82, 1.0),
+        mq::Color::new(0.55, 0.80, 1.0, 1.0),
+        mq::Color::new(0.95, 0.78, 0.40, 1.0),
+        mq::Color::new(0.70, 0.72, 0.80, 1.0),
+    ];
+    for (index, label) in labels.iter().enumerate() {
+        draw_action_button(actions[index], label, tints[index], false);
+    }
     text_center(
-        "1-6 - герой | C - продолжить сохранённый забег | WASD - движение | Esc - пауза",
-        screen.y - 16.0,
-        14.0,
+        "1-6 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
+        screen.y - 10.0,
+        11.0,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),
         screen,
     );
@@ -2166,6 +2419,109 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 // ------------------------------------------------------------------- забег
 
+fn draw_weather(game: &Game, screen: Vec2, time: f32) {
+    let biome = biomes::for_wave(game.wave);
+    let width = screen.x;
+    let height = screen.y;
+    let base_y = screen.y * 0.18;
+    for index in 0..72 {
+        let seed = index as f32;
+        let depth = 0.35 + (seed % 4.0) * 0.16;
+        match biome.kind {
+            biomes::BiomeKind::FrozenSanctum => {
+                let x = (seed * 173.0 + time * 14.0 * depth) % width;
+                let y = (seed * 71.0 + time * 34.0 * depth) % height;
+                mq::draw_circle(
+                    x,
+                    y,
+                    1.4 + depth * 1.6,
+                    mq::Color::new(0.85, 0.95, 1.0, 0.20 + depth * 0.30),
+                );
+            }
+            biomes::BiomeKind::AshenFoundry | biomes::BiomeKind::CrimsonCitadel => {
+                let x = (seed * 151.0 + (time * 9.0 + seed).sin() * 24.0) % width;
+                let y = height - ((seed * 61.0 + time * (22.0 + depth * 20.0)) % height);
+                let tint = if biome.kind == biomes::BiomeKind::AshenFoundry {
+                    mq::Color::new(1.0, 0.62, 0.25, 0.30 + depth * 0.35)
+                } else {
+                    mq::Color::new(1.0, 0.35, 0.42, 0.28 + depth * 0.35)
+                };
+                mq::draw_circle(x, y, 1.2 + depth * 1.3, tint);
+            }
+            biomes::BiomeKind::VerdantRift => {
+                let x = (seed * 197.0 + (time * 12.0 + seed * 0.8).sin() * 30.0) % width;
+                let y = (seed * 83.0 + (time * 8.0 + seed).cos() * 26.0) % height;
+                mq::draw_circle(
+                    x,
+                    y,
+                    1.5 + depth * 1.5,
+                    mq::Color::new(0.45, 0.95, 0.55, 0.16 + depth * 0.22),
+                );
+            }
+            biomes::BiomeKind::SunkenArchive => {
+                let x = (seed * 139.0 + (time * 10.0 + seed).sin() * 18.0) % width;
+                let y = height - ((seed * 47.0 + time * (18.0 + depth * 16.0)) % height);
+                mq::draw_circle_lines(
+                    x,
+                    y,
+                    2.0 + depth * 3.0,
+                    1.0,
+                    mq::Color::new(0.55, 0.90, 1.0, 0.18 + depth * 0.24),
+                );
+            }
+            biomes::BiomeKind::VoidCore => {
+                let angle = seed * 2.3 + time * (0.25 + depth * 0.2);
+                let radius = 120.0 + (seed * 37.0) % 420.0;
+                let x = width * 0.5 + angle.cos() * radius;
+                let y = height * 0.5 + angle.sin() * radius * 0.6;
+                mq::draw_circle(
+                    x,
+                    y,
+                    1.4 + depth * 1.8,
+                    mq::Color::new(0.72, 0.45, 1.0, 0.14 + depth * 0.22),
+                );
+            }
+            biomes::BiomeKind::CrystalAbyss | biomes::BiomeKind::StormSpire => {
+                if biome.kind == biomes::BiomeKind::StormSpire {
+                    let x = (seed * 167.0 + time * 60.0 * depth) % width;
+                    let y = (seed * 59.0 + time * 130.0 * depth) % height;
+                    mq::draw_line(
+                        x,
+                        y,
+                        x - 6.0 * depth,
+                        y + 22.0 * depth,
+                        1.0,
+                        mq::Color::new(0.75, 0.85, 1.0, 0.10 + depth * 0.18),
+                    );
+                } else {
+                    let x = (seed * 181.0 + (time * 16.0 + seed).sin() * 12.0) % width;
+                    let y = (seed * 67.0 + time * (26.0 + depth * 22.0)) % height;
+                    let shimmer = (time * 3.0 + seed).sin() * 0.5 + 0.5;
+                    draw_triangle(
+                        Vec2::new(x, y),
+                        Vec2::new(x + 2.0 + depth * 2.0, y + 5.0 + depth * 3.0),
+                        Vec2::new(x - 2.0 - depth * 2.0, y + 5.0 + depth * 3.0),
+                        mq::Color::new(0.65, 0.90, 1.0, 0.12 + shimmer * 0.20),
+                    );
+                }
+            }
+        }
+    }
+    if biome.kind == biomes::BiomeKind::StormSpire {
+        let flash = (time * 0.9).sin().powi(24);
+        if flash > 0.02 {
+            mq::draw_rectangle(
+                0.0,
+                0.0,
+                width,
+                height,
+                mq::Color::new(0.85, 0.90, 1.0, flash * 0.10),
+            );
+        }
+    }
+    let _ = base_y;
+}
+
 fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
@@ -2183,6 +2539,7 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
+    draw_weather(game, screen_size, mq::get_time() as f32);
     draw_vignette(screen_size);
 
     draw_hud(game, screen);
@@ -2242,6 +2599,144 @@ fn draw_low_hp_vignette(game: &Game, screen: mq::Vec2) {
     );
 }
 
+#[derive(Debug, Clone, Copy)]
+struct UiRect {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+}
+
+impl UiRect {
+    fn contains(self, point: (f32, f32)) -> bool {
+        point.0 >= self.x
+            && point.0 <= self.x + self.w
+            && point.1 >= self.y
+            && point.1 <= self.y + self.h
+    }
+}
+
+fn pointer_click() -> Option<(f32, f32)> {
+    if mq::is_mouse_button_pressed(mq::MouseButton::Left) {
+        Some(mq::mouse_position())
+    } else {
+        None
+    }
+}
+
+fn pointer_hover(rect: UiRect) -> bool {
+    rect.contains(mq::mouse_position())
+}
+
+fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
+    let width = 560.0;
+    let height = 330.0;
+    let x = (screen.x - width) / 2.0;
+    let y = (screen.y - height) / 2.0;
+    [
+        UiRect {
+            x: x + 20.0,
+            y: y + 98.0,
+            w: width - 40.0,
+            h: 30.0,
+        },
+        UiRect {
+            x: x + 20.0,
+            y: y + 130.0,
+            w: width - 40.0,
+            h: 30.0,
+        },
+        UiRect {
+            x: x + 20.0,
+            y: y + 162.0,
+            w: width - 40.0,
+            h: 30.0,
+        },
+        UiRect {
+            x: x + 20.0,
+            y: y + 194.0,
+            w: width - 40.0,
+            h: 30.0,
+        },
+    ]
+}
+
+fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
+    let width = 156.0;
+    let height = 40.0;
+    let gap = 16.0;
+    let total = width * 3.0 + gap * 2.0;
+    let x = (screen.x - total) / 2.0;
+    let y = screen.y * 0.38 + 200.0;
+    (
+        UiRect {
+            x,
+            y,
+            w: width,
+            h: height,
+        },
+        UiRect {
+            x: x + width + gap,
+            y,
+            w: width,
+            h: height,
+        },
+        UiRect {
+            x: x + (width + gap) * 2.0,
+            y,
+            w: width,
+            h: height,
+        },
+    )
+}
+
+fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
+    let hover = hot || pointer_hover(rect);
+    mq::draw_rectangle(
+        rect.x,
+        rect.y,
+        rect.w,
+        rect.h,
+        if hover {
+            mq::Color::new(0.10, 0.22, 0.24, 0.98)
+        } else {
+            mq::Color::new(0.06, 0.09, 0.13, 0.95)
+        },
+    );
+    mq::draw_rectangle_lines(
+        rect.x,
+        rect.y,
+        rect.w,
+        rect.h,
+        if hover { 2.0 } else { 1.2 },
+        if hover {
+            accent
+        } else {
+            mq::Color::new(0.30, 0.40, 0.48, 1.0)
+        },
+    );
+    if hover {
+        glow(
+            Vec2::new(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5),
+            rect.w * 0.5,
+            fade(accent, 0.10),
+            2,
+        );
+    }
+    let measured = mq::measure_text(label, None, 16, 1.0);
+    mq::draw_text(
+        label,
+        rect.x + (rect.w - measured.width) / 2.0,
+        rect.y + 26.0,
+        16.0,
+        if hover {
+            mq::WHITE
+        } else {
+            mq::Color::new(0.78, 0.86, 0.92, 1.0)
+        },
+    );
+}
+
 fn draw_pause_screen(screen: mq::Vec2) {
     mq::draw_rectangle(
         0.0,
@@ -2263,35 +2758,26 @@ fn draw_pause_screen(screen: mq::Vec2) {
         14.0,
         mq::Color::new(0.58, 0.68, 0.76, 1.0),
     );
-    let lines = [
-        ("Esc / P", "продолжить"),
-        ("R", "начать заново"),
-        ("Q", "выйти в профиль игрока"),
-        ("E", "выйти в главное меню"),
-        ("M", "звук вкл/выкл"),
-        ("F11", "полный экран"),
+    let buttons = pause_action_rects(screen);
+    let entries = [
+        ("ПРОДОЛЖИТЬ", "Esc / P"),
+        ("ЗАНОВО", "R"),
+        ("В ПРОФИЛЬ ИГРОКА", "Q"),
+        ("В ГЛАВНОЕ МЕНЮ", "E"),
     ];
-    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
-    for (index, (key, label)) in lines.iter().enumerate() {
-        let line_y = y + 116.0 + index as f32 * 32.0;
-        mq::draw_rectangle(
-            x + 24.0,
-            line_y - 19.0,
-            72.0,
-            26.0,
-            mq::Color::new(0.10, 0.16, 0.20, 1.0),
-        );
-        mq::draw_text(*key, x + 34.0, line_y, 15.0, accent);
+    for (index, (label, key)) in entries.iter().enumerate() {
+        let rect = buttons[index];
+        draw_action_button(rect, label, mq::Color::new(0.35, 0.92, 0.82, 1.0), false);
         mq::draw_text(
-            *label,
-            x + 112.0,
-            line_y,
-            17.0,
-            mq::Color::new(0.80, 0.86, 0.92, 1.0),
+            *key,
+            rect.x + rect.w - 64.0,
+            rect.y + 26.0,
+            13.0,
+            mq::Color::new(0.55, 0.72, 0.72, 1.0),
         );
     }
     mq::draw_text(
-        "золото забега и трофеи сохранятся при любом выходе",
+        "M — звук | F11 — полный экран | клик мышью тоже работает",
         x + 24.0,
         y + height - 22.0,
         13.0,
@@ -4538,23 +5024,23 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         mq::Color::new(0.72, 0.80, 0.66, 1.0),
         screen,
     );
-    if victory {
-        text_center(
-            "C - бесконечный режим | R - в меню",
-            screen.y * 0.38 + 172.0,
-            21.0,
-            mq::Color::new(0.75, 0.85, 0.90, 1.0),
-            screen,
-        );
-    } else {
-        text_center(
-            "R - в меню",
-            screen.y * 0.38 + 172.0,
-            21.0,
-            mq::Color::new(0.70, 0.75, 0.85, 1.0),
-            screen,
-        );
-    }
+    let (menu, profile, again) = end_action_rects(screen);
+    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
+    draw_action_button(menu, "В МЕНЮ", accent, false);
+    draw_action_button(profile, "В ПРОФИЛЬ", accent, false);
+    draw_action_button(
+        again,
+        "ЕЩЁ РАЗ",
+        mq::Color::new(1.0, 0.78, 0.35, 1.0),
+        false,
+    );
+    text_center(
+        "R — в меню | P — в профиль | ENTER — ещё раз | C — бесконечный режим",
+        screen.y * 0.38 + 258.0,
+        14.0,
+        mq::Color::new(0.66, 0.72, 0.80, 1.0),
+        screen,
+    );
 }
 
 #[cfg(test)]
