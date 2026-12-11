@@ -608,6 +608,15 @@ async fn main() {
                             });
                         }
                         Some(4) => {
+                            next_screen = Some(Screen::Loadout {
+                                selected: *selected,
+                                slot: 0,
+                                page: 0,
+                                gear_cursor: 0,
+                                origin: MenuOrigin::Title,
+                            });
+                        }
+                        Some(5) => {
                             next_screen = Some(Screen::MainMenu { selected: 0 });
                         }
                         _ => {}
@@ -635,6 +644,94 @@ async fn main() {
                         checkpoint_saved_wave = None;
                         if let Some(path) = run_save_path.as_ref() {
                             RunCheckpoint::clear(path);
+                        }
+                    }
+                }
+            }
+            Screen::Loadout {
+                selected,
+                slot,
+                page,
+                gear_cursor,
+                origin,
+            } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    screen = match *origin {
+                        MenuOrigin::Main => Screen::MainMenu { selected: 1 },
+                        MenuOrigin::Title => Screen::Title {
+                            selected: *selected,
+                            difficulty: saved_difficulty,
+                        },
+                    };
+                } else {
+                    if let Some(digit) = pressed_digit() {
+                        if digit < CharacterKind::ALL.len() {
+                            *selected = digit;
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Q) {
+                        *slot = 0;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::E) {
+                        *slot = 1;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Tab) {
+                        *page = (*page + 1) % 2;
+                        *gear_cursor = 0;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Left) {
+                        *gear_cursor = (*gear_cursor + 19) % 20;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Right) {
+                        *gear_cursor = (*gear_cursor + 1) % 20;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Up) {
+                        *gear_cursor = (*gear_cursor + 16) % 20;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Down) {
+                        *gear_cursor = (*gear_cursor + 4) % 20;
+                    }
+                    let character = CharacterKind::ALL[*selected];
+                    if mq::is_key_pressed(mq::KeyCode::Backspace) {
+                        match meta.set_loadout_slot(character, *slot, None) {
+                            Ok(()) => save_meta(&meta, save_path.as_deref()),
+                            Err(error) => toasts.push((error.to_string(), 2.0)),
+                        }
+                    }
+                    if pressed_enter() {
+                        let item = GearKind::ALL[*page * 20 + *gear_cursor];
+                        match meta.set_loadout_slot(character, *slot, Some(item)) {
+                            Ok(()) => {
+                                save_meta(&meta, save_path.as_deref());
+                                toasts.push((format!("Надето: {}", item.name()), 1.8));
+                            }
+                            Err(error) => toasts.push((error.to_string(), 2.0)),
+                        }
+                    }
+                    if let Some(pointer) = pointer_click() {
+                        for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) {
+                                *selected = index;
+                            }
+                        }
+                        for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) {
+                                *slot = index;
+                            }
+                        }
+                        for (index, rect) in loadout_gear_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) {
+                                *gear_cursor = index;
+                                let hero = CharacterKind::ALL[*selected];
+                                let item = GearKind::ALL[*page * 20 + index];
+                                match meta.set_loadout_slot(hero, *slot, Some(item)) {
+                                    Ok(()) => {
+                                        save_meta(&meta, save_path.as_deref());
+                                        toasts.push((format!("Надето: {}", item.name()), 1.8));
+                                    }
+                                    Err(error) => toasts.push((error.to_string(), 2.0)),
+                                }
+                            }
                         }
                     }
                 }
@@ -1128,6 +1225,9 @@ async fn main() {
                     difficulty,
                 } => draw_title(&meta, *selected, *difficulty, saved_mutator, screen_size),
                 Screen::MetaShop { message, .. } => draw_meta_shop(&meta, message, screen_size),
+                Screen::Loadout { selected, slot, page, gear_cursor, .. } => {
+                    draw_loadout(&meta, *selected, *slot, *page, *gear_cursor, screen_size)
+                }
                 Screen::Profile { .. } => draw_profile(
                     &meta,
                     profile_tab,
