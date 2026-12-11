@@ -3278,11 +3278,19 @@ fn draw_loadout(
             rect.x + 10.0 * scale,
             rect.y + 24.0 * scale,
             14.0 * scale,
-            if unlocked { mq::WHITE } else { mq::Color::new(0.42, 0.48, 0.58, 1.0) },
+            if unlocked {
+                mq::WHITE
+            } else {
+                mq::Color::new(0.42, 0.48, 0.58, 1.0)
+            },
             rect.w - 20.0 * scale,
         );
         draw_text_clipped(
-            if unlocked { item.description() } else { "Откройте предмет, найдя его в забеге" },
+            if unlocked {
+                item.description()
+            } else {
+                "Откройте предмет, найдя его в забеге"
+            },
             rect.x + 10.0 * scale,
             rect.y + 48.0 * scale,
             11.0 * scale,
