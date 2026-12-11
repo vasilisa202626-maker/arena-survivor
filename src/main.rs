@@ -1902,7 +1902,7 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         info_x,
         info_y,
         info_w,
-        250.0,
+        250.0 * scale,
         mq::Color::new(0.30, 0.42, 0.50, 1.0),
     );
     mq::draw_text(
@@ -6913,6 +6913,7 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
 }
 
 fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let tint = if victory {
         mq::Color::new(0.03, 0.10, 0.06, 0.82)
     } else {
@@ -6924,7 +6925,7 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
     } else {
         "ИГРА ОКОНЧЕНА"
     };
-    text_center(title, screen.y * 0.38, 56.0, mq::WHITE, screen);
+    text_center(title, screen.y * 0.38, 56.0 * scale, mq::WHITE, screen);
     let progress = if game.endless {
         format!("волна {} (бесконечно)", game.wave)
     } else {
@@ -6935,15 +6936,15 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             "{} | убийств {} | {:.0} с | уровень {}",
             progress, game.kills, game.elapsed, game.level
         ),
-        screen.y * 0.38 + 50.0,
-        23.0,
+        screen.y * 0.38 + 50.0 * scale,
+        23.0 * scale,
         mq::Color::new(0.85, 0.88, 0.95, 1.0),
         screen,
     );
     text_center(
         &format!("золота заработано: {}", game.gold_earned()),
-        screen.y * 0.38 + 88.0,
-        25.0,
+        screen.y * 0.38 + 88.0 * scale,
+        25.0 * scale,
         color(COLOR_COIN),
         screen,
     );
@@ -6952,8 +6953,8 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             "урон нанесён: {:.0} | получено: {:.0} | собрано золота: {}",
             game.damage_dealt, game.damage_taken, game.gold_collected
         ),
-        screen.y * 0.38 + 116.0,
-        16.0,
+        screen.y * 0.38 + 116.0 * scale,
+        16.0 * scale,
         mq::Color::new(0.66, 0.72, 0.82, 1.0),
         screen,
     );
@@ -6967,8 +6968,8 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             "DPS: {:.0} | потрачено в магазинах: {}",
             dps, game.gold_spent
         ),
-        screen.y * 0.38 + 136.0,
-        16.0,
+        screen.y * 0.38 + 136.0 * scale,
+        16.0 * scale,
         mq::Color::new(0.72, 0.80, 0.66, 1.0),
         screen,
     );
@@ -6998,25 +6999,25 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         };
         text_center(
             &format!("ТОП ОРУЖИЯ: {}", summary),
-            screen.y * 0.38 + 158.0,
-            14.5,
+            screen.y * 0.38 + 158.0 * scale,
+            14.5 * scale,
             mq::Color::new(0.84, 0.88, 0.96, 1.0),
             screen,
         );
-        let bar_w = 340.0;
+        let bar_w = 340.0 * scale;
         let bar_x = (screen.x - bar_w) / 2.0;
         let mut cursor_x = bar_x;
-        let bar_y = screen.y * 0.38 + 174.0;
+        let bar_y = screen.y * 0.38 + 174.0 * scale;
         mq::draw_rectangle(
             bar_x,
             bar_y,
             bar_w,
-            8.0,
+            8.0 * scale,
             mq::Color::new(0.10, 0.13, 0.19, 1.0),
         );
         for (kind, dmg) in top_weapons.iter().take(3) {
             let seg_w = ((dmg / game.damage_dealt) as f32).clamp(0.0, 1.0) * bar_w;
-            mq::draw_rectangle(cursor_x, bar_y, seg_w, 8.0, color(kind.color()));
+            mq::draw_rectangle(cursor_x, bar_y, seg_w, 8.0 * scale, color(kind.color()));
             cursor_x += seg_w;
         }
         if other_dmg > 1.0 {
@@ -7025,7 +7026,7 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
                 cursor_x,
                 bar_y,
                 rem_w,
-                8.0,
+                8.0 * scale,
                 mq::Color::new(0.45, 0.52, 0.65, 1.0),
             );
         }
@@ -7038,8 +7039,8 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             game.curse_stacks,
             game.boss_kills
         ),
-        screen.y * 0.38 + 198.0,
-        14.0,
+        screen.y * 0.38 + 198.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.78, 0.86, 0.92, 1.0),
         screen,
     );
@@ -7060,8 +7061,8 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
     };
     text_center(
         hint,
-        screen.y * 0.38 + 282.0,
-        14.0,
+        screen.y * 0.38 + 282.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.66, 0.72, 0.80, 1.0),
         screen,
     );
