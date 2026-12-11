@@ -1287,6 +1287,7 @@ impl Game {
         self.gear = loadout.slots.iter().flatten().copied().collect();
         self.gear_quality = vec![0; self.gear.len()];
         self.recompute_stats(meta);
+        self.stats.luck += self.difficulty.gold_mult() - 1.0;
         self.player.hp = self.player.max_hp;
     }
 
