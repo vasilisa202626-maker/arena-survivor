@@ -821,9 +821,12 @@ impl MetaProgress {
             if !self.is_gear_discovered(item) {
                 return Err("Сначала найди этот предмет в забеге".to_string());
             }
-            if self.loadout_gear.iter().enumerate().any(|(index, equipped)| {
-                index != slot && *equipped == Some(item)
-            }) {
+            if self
+                .loadout_gear
+                .iter()
+                .enumerate()
+                .any(|(index, equipped)| index != slot && *equipped == Some(item))
+            {
                 return Err("Этот предмет уже надет в другом слоте".to_string());
             }
         }
@@ -1115,7 +1118,8 @@ impl MetaProgress {
                 "codex_gear" => progress.codex_gear = value.parse().unwrap_or(0),
                 "loadout_gear_0" | "loadout_gear_1" => {
                     let slot = if key.trim() == "loadout_gear_0" { 0 } else { 1 };
-                    progress.loadout_gear[slot] = value.parse::<usize>().ok().and_then(GearKind::from_index);
+                    progress.loadout_gear[slot] =
+                        value.parse::<usize>().ok().and_then(GearKind::from_index);
                 }
                 "tutorial_seen" => progress.tutorial_seen = value.parse::<u8>().unwrap_or(0) != 0,
                 other => {
