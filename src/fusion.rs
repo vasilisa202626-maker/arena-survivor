@@ -3,6 +3,7 @@
 use crate::game::{Stats, Weapon};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
 pub enum FusionKind {
     StormCircuit,
     SiegeEngine,
@@ -35,6 +36,41 @@ pub enum FusionKind {
 }
 
 impl FusionKind {
+    pub const ALL: [Self; 28] = [
+        Self::StormCircuit,
+        Self::SiegeEngine,
+        Self::SolarBastion,
+        Self::PhantomProtocol,
+        Self::AegisArray,
+        Self::Thunderclap,
+        Self::Nightfall,
+        Self::SiegeHunter,
+        Self::CrystalTempest,
+        Self::TemporalVortex,
+        Self::VoltaicNova,
+        Self::Singularity,
+        Self::BallisticStorm,
+        Self::TacticalGrid,
+        Self::ShockwaveBastion,
+        Self::ArcBlade,
+        Self::CycloneSanctuary,
+        Self::RicochetBarrage,
+        Self::OrbitalSalvo,
+        Self::GaleVolley,
+        Self::TwinFang,
+        Self::ShrapnelHalo,
+        Self::RendingFlurry,
+        Self::ThunderBore,
+        Self::BladeSanctum,
+        Self::BlastWard,
+        Self::AmbushMatrix,
+        Self::TempestArc,
+    ];
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::StormCircuit => "Штормовой контур",
@@ -329,6 +365,16 @@ pub fn apply_fusions(weapons: &[Weapon], stats: &mut Stats) {
 mod tests {
     use super::*;
     use crate::game::{Weapon, WeaponKind};
+    #[test]
+    fn fusion_catalog_is_complete_and_indexes_are_stable() {
+        assert_eq!(FusionKind::ALL.len(), 28);
+        for (index, fusion) in FusionKind::ALL.iter().copied().enumerate() {
+            assert_eq!(fusion.index(), index);
+            assert!(!fusion.name().is_empty());
+            assert!(!fusion.description().is_empty());
+        }
+    }
+
     #[test]
     fn fusion_requires_both_evolved_weapons() {
         let mut pistol = Weapon::new(WeaponKind::Pistol);
