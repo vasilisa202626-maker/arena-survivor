@@ -8,7 +8,8 @@ use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::codex::{self, CodexTab};
 use arena::game::{
-    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, RunMutator,
+    Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
+    RunMutator,
     State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
@@ -25,6 +26,7 @@ use arena::tutorial::TutorialState;
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
 use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
+use std::io::Write;
 
 const STEP: f32 = 1.0 / 60.0;
 
@@ -278,12 +280,38 @@ async fn main() {
     let mut pending_edges = InputState::default();
     let mut profiler_update_ms = 0.0f32;
     let mut profiler_draw_ms = 0.0f32;
+    let demo_mode = parse_demo();
+    let perf_mode = demo_mode.as_deref() == Some("perf");
+    let mut perf_elapsed = 0.0f32;
+    let mut perf_bucket_elapsed = 0.0f32;
+    let mut perf_bucket_sum = 0.0f64;
+    let mut perf_bucket_min = f32::INFINITY;
+    let mut perf_bucket_max = 0.0f32;
+    let mut perf_bucket_frames = 0u32;
+    let mut perf_log = if perf_mode {
+        let path = std::env::var("ARENA_PERF_LOG")
+            .unwrap_or_else(|_| "arena-performance.csv".to_string());
+        std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .open(path)
+            .ok()
+    } else {
+        None
+    };
+    if let Some(log) = perf_log.as_mut() {
+        let _ = writeln!(
+            log,
+            "elapsed_seconds,fps_avg,fps_min,fps_max,frame_ms_avg,update_ms,draw_ms,enemies,bosses,quality,width,height"
+        );
+    }
     let mut music_on = true;
     let mut frozen_demo = false;
     bank.start_music(muted, music_on);
 
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
-    if let Some(demo) = parse_demo() {
+    if let Some(demo) = demo_mode.clone() {
         match demo.as_str() {
             "menu" => {
                 screen = Screen::MainMenu { selected: 0 };
@@ -307,6 +335,68 @@ async fn main() {
                     selected: 0,
                     difficulty: saved_difficulty,
                 };
+            }
+            "loadout" => {
+                screen = Screen::Loadout {
+                    selected: 0,
+                    slot: 0,
+                    page: 0,
+                    gear_cursor: 0,
+                    origin: MenuOrigin::Title,
+                };
+            }
+            "perf" => {
+                let mut game = Game::new_with_difficulty(
+                    CharacterKind::ALL[0],
+                    &meta,
+                    Difficulty::Normal,
+                    0x8_0F1_A11,
+                );
+                game.wave = 48;
+                game.wave_timer = 60.0;
+                game.player.hp = 1_000_000.0;
+                game.player.max_hp = 1_000_000.0;
+                let kinds = [
+                    EnemyKind::Chaser,
+                    EnemyKind::Runner,
+                    EnemyKind::Tank,
+                    EnemyKind::Elite,
+                    EnemyKind::EmberHound,
+                    EnemyKind::BriarGuard,
+                    EnemyKind::FrostWisp,
+                    EnemyKind::RiftStalker,
+                    EnemyKind::ArchiveSentinel,
+                    EnemyKind::CrimsonDuelist,
+                ];
+                for index in 0..110 {
+                    let angle = index as f32 * std::f32::consts::TAU / 110.0;
+                    let radius = 220.0 + (index % 5) as f32 * 34.0;
+                    let position = Vec2::new(angle.cos() * radius, angle.sin() * radius);
+                    let kind = kinds[index % kinds.len()];
+                    let mut enemy = Enemy::new(kind, position, 1.0, 0.15, 1.0);
+                    enemy.hp = 1_000_000.0;
+                    enemy.max_hp = 1_000_000.0;
+                    game.enemies.insert(enemy);
+                }
+                let boss_id = game.enemies.insert(Enemy::new(
+                    EnemyKind::Boss,
+                    Vec2::new(0.0, -380.0),
+                    1.0,
+                    0.0,
+                    1.0,
+                ));
+                if let Some(boss) = game.enemies.get_mut(boss_id) {
+                    boss.boss_archetype = Some(arena::bosses::BossArchetype::ALL[0]);
+                    boss.boss_phase = 3;
+                    boss.enraged = true;
+                    boss.hp = 450.0;
+                }
+                game.boss = Some(boss_id);
+                game.final_boss = true;
+                run = Some(game);
+                run_banked = true;
+                visual_quality = arena::visual::Quality::Ultra;
+                meta.visual_quality = visual_quality.index() as u8;
             }
             "curse" => {
                 let character = CharacterKind::ALL[0];
@@ -1285,6 +1375,62 @@ async fn main() {
                 profiler_draw_ms,
                 run.as_ref(),
             );
+        }
+
+        if perf_mode {
+            let frame_fps = if frame_dt > 0.0 {
+                (1.0 / frame_dt) as f32
+            } else {
+                0.0
+            };
+            perf_elapsed += frame_dt as f32;
+            perf_bucket_elapsed += frame_dt as f32;
+            perf_bucket_sum += frame_fps as f64;
+            perf_bucket_min = perf_bucket_min.min(frame_fps);
+            perf_bucket_max = perf_bucket_max.max(frame_fps);
+            perf_bucket_frames += 1;
+            if perf_bucket_elapsed >= 1.0 {
+                let average_fps = perf_bucket_sum / perf_bucket_frames.max(1) as f64;
+                let frame_ms = if average_fps > 0.0 {
+                    1000.0 / average_fps
+                } else {
+                    0.0
+                };
+                let enemy_count = run.as_ref().map(|game| game.enemies.len()).unwrap_or(0);
+                let boss_count = run
+                    .as_ref()
+                    .map(|game| {
+                        game.enemies
+                            .iter()
+                            .filter(|(_, enemy)| enemy.kind == EnemyKind::Boss)
+                            .count()
+                    })
+                    .unwrap_or(0);
+                if let Some(log) = perf_log.as_mut() {
+                    let _ = writeln!(
+                        log,
+                        "{:.1},{:.2},{:.2},{:.2},{:.3},{:.3},{:.3},{},{},{},{:.0},{:.0}",
+                        perf_elapsed,
+                        average_fps,
+                        perf_bucket_min,
+                        perf_bucket_max,
+                        frame_ms,
+                        profiler_update_ms,
+                        profiler_draw_ms,
+                        enemy_count,
+                        boss_count,
+                        visual_quality.label(),
+                        screen_size.x,
+                        screen_size.y,
+                    );
+                    let _ = log.flush();
+                }
+                perf_bucket_elapsed = 0.0;
+                perf_bucket_sum = 0.0;
+                perf_bucket_min = f32::INFINITY;
+                perf_bucket_max = 0.0;
+                perf_bucket_frames = 0;
+            }
         }
 
         mq::next_frame().await;
