@@ -263,6 +263,7 @@ async fn main() {
     let bank = SoundBank::load().await;
     let mut muted = meta.muted;
     let mut visual_quality = arena::visual::Quality::from_index(meta.visual_quality as usize);
+    let mut run_target: Option<(u32, u32, mq::RenderTarget)> = None;
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
@@ -403,6 +404,20 @@ async fn main() {
         let frame_dt = (now - last).max(0.0);
         last = now;
         let screen_size = mq::vec2(mq::screen_width(), mq::screen_height());
+        if visual_quality.render_scale() < 0.999 {
+            let width = (screen_size.x * visual_quality.render_scale()).round().max(1.0) as u32;
+            let height = (screen_size.y * visual_quality.render_scale()).round().max(1.0) as u32;
+            let recreate = run_target
+                .as_ref()
+                .is_none_or(|(current_w, current_h, _)| *current_w != width || *current_h != height);
+            if recreate {
+                let target = mq::render_target(width, height);
+                target.texture.set_filter(mq::FilterMode::Linear);
+                run_target = Some((width, height, target));
+            }
+        } else {
+            run_target = None;
+        }
         let frame_start = mq::get_time();
         // Забег, начатый в этом кадре (пробелом на титуле), не получает то же нажатие как рывок.
         let had_run = run.is_some();
@@ -1193,7 +1208,13 @@ async fn main() {
         let draw_start = mq::get_time();
 
         if let Some(game) = run.as_ref() {
-            draw_run(game, screen_size, muted, visual_quality);
+            draw_run(
+                game,
+                screen_size,
+                muted,
+                visual_quality,
+                run_target.as_ref().map(|(_, _, target)| target),
+            );
             if matches!(game.state, State::Playing) && !tutorial.is_done() {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
@@ -3523,7 +3544,37 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: arena::visual::Qu
     let _ = base_y;
 }
 
-fn draw_run(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::visual::Quality) {
+fn draw_run(
+    game: &Game,
+    screen: mq::Vec2,
+    muted: bool,
+    quality: arena::visual::Quality,
+    target: Option<&mq::RenderTarget>,
+) {
+    if let Some(target) = target {
+        let mut camera = mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, screen.x, screen.y));
+        camera.render_target = Some(target.clone());
+        mq::set_camera(&camera);
+        draw_run_scene(game, screen, muted, quality);
+        mq::set_default_camera();
+        mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
+        mq::draw_texture_ex(
+            &target.texture,
+            0.0,
+            0.0,
+            mq::WHITE,
+            mq::DrawTextureParams {
+                dest_size: Some(screen),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+    } else {
+        draw_run_scene(game, screen, muted, quality);
+    }
+}
+
+fn draw_run_scene(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::visual::Quality) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
     draw_run_backdrop(screen_size, mq::get_time() as f32);
@@ -3538,7 +3589,7 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::visual::
     draw_hazards(game, screen_size);
     draw_boss_beams(game, screen_size);
     draw_orbs(game, screen_size);
-    draw_player(game, screen_size);
+    draw_player(game, screen_size, quality);
     draw_float_texts(game, screen_size);
     draw_weather(game, screen_size, mq::get_time() as f32, quality);
     draw_vignette(screen_size);
@@ -5060,7 +5111,7 @@ fn draw_orbs(game: &Game, screen: Vec2) {
     }
 }
 
-fn draw_player(game: &Game, screen: Vec2) {
+fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let scale = game.camera.scale(screen);
     let pos = screen_pos(&game.camera, game.player.pos, screen);
     let blink = if game.player.invuln > 0.0 {
@@ -5486,7 +5537,13 @@ fn draw_player(game: &Game, screen: Vec2) {
     }
     if game.muzzle_flash > 0.0 {
         let vfx = arena::visual::weapon_vfx_profile(weapon);
-        for ring in 0..vfx.rings {
+        let ring_budget = match quality {
+            arena::visual::Quality::Low => 1,
+            arena::visual::Quality::Medium => vfx.rings.min(2),
+            arena::visual::Quality::High => vfx.rings.min(3),
+            arena::visual::Quality::Ultra => vfx.rings,
+        };
+        for ring in 0..ring_budget {
             let ring_radius = (5.0 + ring as f32 * 7.0 + (1.0 - game.muzzle_flash) * 5.0) * scale;
             mq::draw_circle_lines(
                 muzzle.x,
@@ -5496,7 +5553,13 @@ fn draw_player(game: &Game, screen: Vec2) {
                 fade(accent, game.muzzle_flash * (0.42 / (ring as f32 + 1.0))),
             );
         }
-        for ray in 0..vfx.rays {
+        let ray_budget = match quality {
+            arena::visual::Quality::Low => vfx.rays.min(3),
+            arena::visual::Quality::Medium => vfx.rays.min(5),
+            arena::visual::Quality::High => vfx.rays.min(8),
+            arena::visual::Quality::Ultra => vfx.rays,
+        };
+        for ray in 0..ray_budget {
             let angle = time * 2.0 + ray as f32 * std::f32::consts::TAU / vfx.rays as f32;
             let direction = Vec2::from_angle(angle);
             let start = Vec2::new(muzzle.x, muzzle.y) + direction * radius * 0.2;
