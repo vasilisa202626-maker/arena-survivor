@@ -115,20 +115,24 @@ if (@($rows | Where-Object { [int]$_.enemies -lt 100 -or [int]$_.bosses -lt 1 })
 
 $fps = @($rows | ForEach-Object { [double]$_.fps_avg })
 $fpsSorted = @($fps | Sort-Object)
-$fpsAverage = ($fps | Measure-Object -Average).Average
+$totalFrames = ($rows | ForEach-Object { [long]$_.frame_count } | Measure-Object -Sum).Sum
+$totalSampleSeconds = ($rows | ForEach-Object { [double]$_.bucket_seconds } | Measure-Object -Sum).Sum
+if ($totalFrames -le 0 -or $totalSampleSeconds -le 0) {
+    throw "Invalid frame count or elapsed sample duration in runtime CSV."
+}
+$fpsAverage = $totalFrames / $totalSampleSeconds
 $fpsMinimum = ($rows | ForEach-Object { [double]$_.fps_min } | Measure-Object -Minimum).Minimum
 $fpsMaximum = ($rows | ForEach-Object { [double]$_.fps_max } | Measure-Object -Maximum).Maximum
 $medianIndex = [math]::Floor(($fpsSorted.Count - 1) / 2)
 $fpsMedian = $fpsSorted[$medianIndex]
-$frameMs = @($rows | ForEach-Object { [double]$_.frame_ms_avg })
-$frameAverage = ($frameMs | Measure-Object -Average).Average
+$frameAverage = ($totalSampleSeconds * 1000.0) / $totalFrames
 $updateAverage = ($rows | ForEach-Object { [double]$_.update_ms } | Measure-Object -Average).Average
 $drawAverage = ($rows | ForEach-Object { [double]$_.draw_ms } | Measure-Object -Average).Average
 $peakEnemies = ($rows | ForEach-Object { [int]$_.enemies } | Measure-Object -Maximum).Maximum
 $minimumEnemies = ($rows | ForEach-Object { [int]$_.enemies } | Measure-Object -Minimum).Minimum
 
 $table = $rows | ForEach-Object {
-    "| $($_.elapsed_seconds) | $($_.fps_avg) | $($_.fps_min) | $($_.fps_max) | $($_.frame_ms_avg) | $($_.update_ms) | $($_.draw_ms) | $($_.enemies) | $($_.bosses) |"
+    "| $($_.elapsed_seconds) | $($_.bucket_seconds) | $($_.frame_count) | $($_.fps_avg) | $($_.fps_min) | $($_.fps_max) | $($_.frame_ms_avg) | $($_.update_ms) | $($_.draw_ms) | $($_.enemies) | $($_.bosses) |"
 }
 
 $body = @"
@@ -139,7 +143,7 @@ $body = @"
 - Дата/время: $(Get-Date -Format "yyyy-MM-dd HH:mm:ss K")
 - Бинарник: $exe
 - Сценарий: --demo perf — 110 рядовых врагов и 1 босс, качество Ultra.
-- Длительность: $Seconds секунд; получено $($rows.Count) секундных корзин.
+- Длительность: $Seconds секунд; получено $($rows.Count) секундных корзин и $totalFrames кадров за $([math]::Round($totalSampleSeconds, 3)) секунд измерения.
 - Фактическое разрешение, сообщённое игрой: $($observedSizes[0]).
 - Дисплей Windows: $($screen.Width)x$($screen.Height).
 - System DPI: $dpiValue DPI ($dpiScale%).
@@ -153,7 +157,7 @@ $body = @"
 
 | Метрика | Значение |
 |---|---:|
-| Средний FPS (среднее секундных корзин) | $([math]::Round($fpsAverage, 2)) |
+| Средний FPS (все кадры / всё время измерения) | $([math]::Round($fpsAverage, 2)) |
 | Медианный FPS | $([math]::Round($fpsMedian, 2)) |
 | Минимальный секундный FPS | $([math]::Round($fpsMinimum, 2)) |
 | Максимальный секундный FPS | $([math]::Round($fpsMaximum, 2)) |
@@ -165,7 +169,7 @@ $body = @"
 
 ## Секундные измерения
 
-| Секунда | FPS avg | FPS min | FPS max | Frame ms | Update ms | Draw ms | Enemies | Bosses |
+| Время | Длительность корзины | Кадров | FPS avg | FPS min | FPS max | Frame ms | Update ms | Draw ms | Enemies | Bosses |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 $($table -join [Environment]::NewLine)
 
