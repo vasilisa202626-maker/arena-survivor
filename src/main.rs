@@ -1424,12 +1424,14 @@ fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
     })
 }
 
-fn hero_card_size() -> (f32, f32, f32) {
-    (205.0, 168.0, 12.0)
+fn hero_card_size(screen: mq::Vec2) -> (f32, f32, f32) {
+    // Масштабируем карточки по высоте окна, сохраняя читаемую сетку на 720p–4K.
+    let scale = (screen.y / 1080.0).clamp(0.85, 1.5);
+    (205.0 * scale, 168.0 * scale, 12.0 * scale)
 }
 
 fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
-    let (card_width, card_height, gap) = hero_card_size();
+    let (card_width, card_height, gap) = hero_card_size(screen);
     let start_y = screen.y * 0.17;
     std::array::from_fn(|index| {
         let col = index % 4;
@@ -1447,12 +1449,16 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
 }
 
 fn title_action_rects(screen: mq::Vec2) -> [UiRect; 5] {
-    let width = 122.0;
-    let height = 26.0;
-    let gap = 10.0;
+    let scale = (screen.y / 1080.0).clamp(0.85, 1.5);
+    let width = 142.0 * scale;
+    let height = 38.0 * scale;
+    let gap = 10.0 * scale;
     let total = width * 5.0 + gap * 4.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y - 46.0;
+    // Кнопки идут сразу за блоком сложности/ежедневного забега, а не у нижней кромки.
+    let cards = hero_card_rects(screen);
+    let diff_y = cards[6].y + cards[6].h + 22.0 * scale;
+    let y = diff_y + 128.0 * scale;
     std::array::from_fn(|index| UiRect {
         x: x + index as f32 * (width + gap),
         y,
@@ -2562,9 +2568,10 @@ fn draw_title(
         screen,
     );
 
-    let (card_width, card_height, _gap) = hero_card_size();
+    let (card_width, card_height, gap) = hero_card_size(screen);
     let card_rects = hero_card_rects(screen);
-    let start_y = screen.y * 0.17;
+    let start_y = card_rects[0].y;
+    let ui_scale = (screen.y / 1080.0).clamp(0.85, 1.5);
 
     for (index, character) in CharacterKind::ALL.iter().enumerate() {
         let x = card_rects[index].x;
@@ -2689,7 +2696,7 @@ fn draw_title(
         }
     }
 
-    let diff_y = start_y + card_height * 2.0 + 10.0 + 22.0;
+    let diff_y = card_rects[6].y + card_height + 22.0 * ui_scale;
     let diff_color = match difficulty {
         Difficulty::Normal => mq::Color::new(0.30, 0.85, 0.80, 1.0),
         Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
@@ -2722,8 +2729,8 @@ fn draw_title(
             daily_diff.name(),
             daily_status
         ),
-        diff_y + 30.0,
-        17.0,
+        diff_y + 30.0 * ui_scale,
+        (17.0 * ui_scale) as u16,
         mq::WHITE,
         screen,
     );
@@ -2734,8 +2741,8 @@ fn draw_title(
             meta.unlocked_count(),
             Achievement::ALL.len()
         ),
-        diff_y + 58.0,
-        17.0,
+        diff_y + 58.0 * ui_scale,
+        (17.0 * ui_scale) as u16,
         color(COLOR_COIN),
         screen,
     );
@@ -2745,16 +2752,16 @@ fn draw_title(
                 "рекорд: волна {} | убийств {} | забегов {}",
                 meta.records.best_wave, meta.records.best_kills, meta.records.runs
             ),
-            diff_y + 82.0,
-            15.0,
+            diff_y + 82.0 * ui_scale,
+            (15.0 * ui_scale) as u16,
             mq::Color::new(0.62, 0.68, 0.78, 1.0),
             screen,
         );
     }
     text_center(
         "долгие цели: слияния • легендарные находки • Кошмар • 10 забегов",
-        diff_y + 105.0,
-        13.0,
+        diff_y + 105.0 * ui_scale,
+        (13.0 * ui_scale) as u16,
         mq::Color::new(0.72, 0.62, 0.88, 1.0),
         screen,
     );
@@ -2772,8 +2779,8 @@ fn draw_title(
     }
     text_center(
         "1-7 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
-        screen.y - 10.0,
-        11.0,
+        screen.y - 10.0 * ui_scale,
+        (11.0 * ui_scale) as u16,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),
         screen,
     );
@@ -6178,6 +6185,26 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn title_layout_fits_common_desktop_viewports() {
+        for screen in [
+            mq::vec2(1280.0, 720.0),
+            mq::vec2(1920.0, 1080.0),
+            mq::vec2(2560.0, 1440.0),
+            mq::vec2(3840.0, 2160.0),
+        ] {
+            let cards = hero_card_rects(screen);
+            let actions = title_action_rects(screen);
+            for rect in cards.iter().chain(actions.iter()) {
+                assert!(rect.x >= 0.0 && rect.y >= 0.0);
+                assert!(rect.x + rect.w <= screen.x + 0.1);
+                assert!(rect.y + rect.h <= screen.y - 24.0);
+            }
+            assert!(actions[0].y >= cards[6].y + cards[6].h);
+            assert!(actions[4].x + actions[4].w <= screen.x);
+        }
+    }
 
     #[test]
     fn merge_edges_accumulates_single_frame_presses() {
