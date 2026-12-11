@@ -1428,7 +1428,7 @@ fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
     let buttons_y = screen.y * 0.36;
     std::array::from_fn(|index| UiRect {
         x: card_x,
-        y: buttons_y + 16.0 + index as f32 * (button_h + gap),
+        y: buttons_y + 16.0 * scale + index as f32 * (button_h + gap),
         w: card_w,
         h: button_h,
     })
@@ -1490,7 +1490,7 @@ fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
         h: height,
     };
     let shop = UiRect {
-        x: back.x - width - 12.0,
+        x: back.x - width - 12.0 * scale,
         y: back.y,
         w: width,
         h: height,
@@ -1507,16 +1507,16 @@ fn profile_weapon_rects(screen: mq::Vec2) -> [UiRect; 8] {
     let trophy_y = top + summary_h + 16.0 * scale;
     let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
     let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
-    let column_w = (left_w - 36.0) / 2.0;
-    let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
+    let column_w = (left_w - 36.0 * scale) / 2.0;
+    let row_height = ((arms_h - 44.0 * scale) / 4.0).clamp(18.0 * scale, 30.0 * scale);
     std::array::from_fn(|index| {
         let col = index % 2;
         let row = index / 2;
         UiRect {
-            x: left_x + 12.0 + col as f32 * column_w,
-            y: arms_y + 36.0 + row as f32 * row_height,
-            w: column_w - 6.0,
-            h: row_height - 2.0,
+            x: left_x + 12.0 * scale + col as f32 * column_w,
+            y: arms_y + 36.0 * scale + row as f32 * row_height,
+            w: column_w - 6.0 * scale,
+            h: row_height - 2.0 * scale,
         }
     })
 }
@@ -1566,6 +1566,7 @@ fn draw_menu_background(screen: mq::Vec2, time: f32) {
 }
 
 fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let time = mq::get_time() as f32;
     draw_menu_background(screen, time);
     let summary = ProfileSummary::from_meta(meta);
@@ -2567,6 +2568,7 @@ fn draw_title(
     mutator: RunMutator,
     screen: mq::Vec2,
 ) {
+    let scale = ui_scale(screen);
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
     text_center(
@@ -3176,25 +3178,25 @@ fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
     let y = (screen.y - height) / 2.0;
     [
         UiRect {
-            x: x + 20.0,
+            x: x + 20.0 * scale,
             y: y + 98.0 * scale,
             w: width - 40.0 * scale,
             h: 36.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
+            x: x + 20.0 * scale,
             y: y + 138.0 * scale,
             w: width - 40.0 * scale,
             h: 36.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
+            x: x + 20.0 * scale,
             y: y + 178.0 * scale,
             w: width - 40.0 * scale,
             h: 36.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
+            x: x + 20.0 * scale,
             y: y + 218.0 * scale,
             w: width - 40.0 * scale,
             h: 36.0 * scale,
@@ -3213,7 +3215,7 @@ fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
             x: left,
             y: start_y + index as f32 * row_height,
             w: width,
-            h: row_height - 6.0,
+            h: row_height - 6.0 * scale,
         })
         .collect()
 }
