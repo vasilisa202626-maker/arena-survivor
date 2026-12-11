@@ -1104,6 +1104,9 @@ pub struct Game {
     pub dash_dir: Vec2,
     /// Сколько золота забега потрачено в магазинах.
     pub gold_spent: u64,
+    /// Presentation-only movement input used by the hero run animation.
+    /// It never participates in simulation, damage, collision, or RNG.
+    pub visual_move: Vec2,
     /// Фактическое направление последнего выстрела (для поворота оружия).
     pub aim_dir: Vec2,
     /// ЛКМ удерживается (для лазера прицела).
@@ -1211,6 +1214,7 @@ impl Game {
             dash_timer: 0.0,
             dash_dir: Vec2::new(1.0, 0.0),
             gold_spent: 0,
+            visual_move: Vec2::ZERO,
             aim_dir: Vec2::new(1.0, 0.0),
             shooting: false,
             weapon_mastery: meta.weapon_levels,
@@ -1472,17 +1476,20 @@ impl Game {
         self.events.clear();
         match self.state.clone() {
             State::GameOver | State::Victory => {
+                self.visual_move = Vec2::ZERO;
                 // Рестарт/выход после забега обрабатывает main.rs: R ведёт в меню,
                 // Enter — новый забег, кнопки на экране итогов кликабельны.
                 return;
             }
             State::Paused => {
+                self.visual_move = Vec2::ZERO;
                 if input.toggle_pause {
                     self.state = State::Playing;
                 }
                 return;
             }
             State::Shop => {
+                self.visual_move = Vec2::ZERO;
                 if input.reroll {
                     if let Some(shop) = self.shop.as_mut() {
                         let cost = shop.reroll_cost(self.stats.reroll_discount);
@@ -1520,6 +1527,7 @@ impl Game {
                 return;
             }
             State::LevelUp(choices) => {
+                self.visual_move = Vec2::ZERO;
                 if input.reroll && self.rerolls > 0 {
                     self.rerolls -= 1;
                     self.state = State::LevelUp(self.roll_choices(meta));
@@ -1542,7 +1550,9 @@ impl Game {
             State::Playing => {}
         }
 
+        self.visual_move = input.move_dir;
         if input.toggle_pause {
+            self.visual_move = Vec2::ZERO;
             self.state = State::Paused;
             return;
         }
