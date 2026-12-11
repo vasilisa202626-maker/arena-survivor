@@ -262,6 +262,7 @@ async fn main() {
     let mut last = mq::get_time();
     let bank = SoundBank::load().await;
     let mut muted = meta.muted;
+    let mut visual_quality = arena::visual::Quality::from_index(meta.visual_quality as usize);
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
@@ -412,6 +413,12 @@ async fn main() {
         }
         if mq::is_key_pressed(mq::KeyCode::F3) {
             profiler_on = !profiler_on;
+        }
+        if mq::is_key_pressed(mq::KeyCode::F6) {
+            visual_quality = arena::visual::Quality::from_index((visual_quality.index() + 1) % 4);
+            meta.visual_quality = visual_quality.index() as u8;
+            save_meta(&meta, save_path.as_deref());
+            toasts.push((format!("Качество графики: {}", visual_quality.label()), 2.0));
         }
         if mq::is_key_pressed(mq::KeyCode::N) {
             music_on = !music_on;
@@ -1186,7 +1193,7 @@ async fn main() {
         let draw_start = mq::get_time();
 
         if let Some(game) = run.as_ref() {
-            draw_run(game, screen_size, muted);
+            draw_run(game, screen_size, muted, visual_quality);
             if matches!(game.state, State::Playing) && !tutorial.is_done() {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
@@ -3248,12 +3255,18 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 // ------------------------------------------------------------------- забег
 
-fn draw_weather(game: &Game, screen: Vec2, time: f32) {
+fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: arena::visual::Quality) {
     let biome = biomes::for_wave(game.wave);
     let width = screen.x;
     let height = screen.y;
     let base_y = screen.y * 0.18;
-    for index in 0..72 {
+    let weather_particles = match quality {
+        arena::visual::Quality::Low => 18,
+        arena::visual::Quality::Medium => 36,
+        arena::visual::Quality::High => 54,
+        arena::visual::Quality::Ultra => 72,
+    };
+    for index in 0..weather_particles {
         let seed = index as f32;
         let depth = 0.35 + (seed % 4.0) * 0.16;
         match biome.kind {
@@ -3371,14 +3384,14 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
     let _ = base_y;
 }
 
-fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
+fn draw_run(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::visual::Quality) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
     draw_run_backdrop(screen_size, mq::get_time() as f32);
     draw_arena(game, screen_size);
     draw_aura(game, screen_size);
     draw_pickups(game, screen_size);
-    draw_particles(game, screen_size);
+    draw_particles(game, screen_size, quality);
     draw_bullets(game, screen_size);
     draw_enemies(game, screen_size);
     draw_enemy_bullets(game, screen_size);
@@ -3388,7 +3401,7 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
-    draw_weather(game, screen_size, mq::get_time() as f32);
+    draw_weather(game, screen_size, mq::get_time() as f32, quality);
     draw_vignette(screen_size);
 
     draw_hud(game, screen);
@@ -4604,9 +4617,9 @@ fn draw_minimap(game: &Game, screen: mq::Vec2) {
     );
 }
 
-fn draw_particles(game: &Game, screen: Vec2) {
+fn draw_particles(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let scale = game.camera.scale(screen);
-    for particle in &game.particles.list {
+    for particle in game.particles.list.iter().take(quality.particle_budget()) {
         let pos = screen_pos(&game.camera, particle.pos, screen);
         let life = (particle.life / particle.max_life).clamp(0.0, 1.0);
         mq::draw_circle(
@@ -4935,15 +4948,25 @@ fn draw_player(game: &Game, screen: Vec2) {
     draw_shadow(pos, radius, 0.30);
     glow(pos, radius * 3.0, color_alpha(COLOR_PLAYER, 0.12), 4);
     // Покачивание корпуса и развевающийся плащ.
-    let motion = arena::visual::hero_motion(
-        game.character,
-        time,
-        game.dash_timer > 0.0,
-        game.muzzle_flash > 0.05,
-    );
+    let action = if game.player.hp <= 0.0 {
+        arena::visual::HeroAction::Death
+    } else if game.dash_timer > 0.0 {
+        arena::visual::HeroAction::Dash
+    } else if game.player.invuln > 0.04 {
+        arena::visual::HeroAction::Hurt
+    } else if game.shooting || game.muzzle_flash > 0.05 {
+        arena::visual::HeroAction::Attack
+    } else if game.visual_move.len_sq() > 0.01 {
+        arena::visual::HeroAction::Run
+    } else {
+        arena::visual::HeroAction::Idle
+    };
+    let motion = arena::visual::hero_animation(game.character, action, time);
+    let blink = blink * motion.alpha;
     let bob = motion.bob * radius;
     let sway = (time * 6.0).sin() * radius * 0.18 + motion.cloak * radius * 0.18;
     let pos = pos + Vec2::new(aim.x * motion.lean * radius, bob);
+    let radius = radius * motion.squash;
 
     if game.dash_timer > 0.0 {
         let dash_dir = safe_dir(Vec2::new(game.dash_dir.x, game.dash_dir.y));
@@ -5197,7 +5220,12 @@ fn draw_player(game: &Game, screen: Vec2) {
         .first()
         .map(|weapon| weapon.kind)
         .unwrap_or(WeaponKind::Pistol);
-    let kick = game.muzzle_flash.min(1.0) * radius * 0.28;
+    let weapon_pose = arena::visual::weapon_motion(
+        weapon,
+        time,
+        game.shooting || game.muzzle_flash > 0.05,
+    );
+    let kick = game.muzzle_flash.min(1.0) * radius * 0.28 + weapon_pose.recoil * radius * 0.35;
     let hand = pos + aim * radius * 0.25 + perp * radius * 0.66 - aim * kick;
     let muzzle = hand + aim * radius * 1.05;
     match weapon {
@@ -5321,6 +5349,24 @@ fn draw_player(game: &Game, screen: Vec2) {
         );
     }
     if game.muzzle_flash > 0.0 {
+        let vfx = arena::visual::weapon_vfx_profile(weapon);
+        for ring in 0..vfx.rings {
+            let ring_radius = (5.0 + ring as f32 * 7.0 + (1.0 - game.muzzle_flash) * 5.0) * scale;
+            mq::draw_circle_lines(
+                muzzle.x,
+                muzzle.y,
+                ring_radius,
+                (1.0 + vfx.intensity) * scale,
+                fade(accent, game.muzzle_flash * (0.42 / (ring as f32 + 1.0))),
+            );
+        }
+        for ray in 0..vfx.rays {
+            let angle = time * 2.0 + ray as f32 * std::f32::consts::TAU / vfx.rays as f32;
+            let direction = Vec2::from_angle(angle);
+            let start = Vec2::new(muzzle.x, muzzle.y) + direction * radius * 0.2;
+            let end = Vec2::new(muzzle.x, muzzle.y) + direction * radius * (0.7 + vfx.intensity * 0.4);
+            glow_line(start, end, fade(accent, game.muzzle_flash * 0.32), 1.0 * scale);
+        }
         mq::draw_circle(
             muzzle.x,
             muzzle.y,
