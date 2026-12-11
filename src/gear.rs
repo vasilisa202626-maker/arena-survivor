@@ -625,7 +625,7 @@ impl GearLoadoutPresets {
         let Some(preset) = self.presets.get_mut(index) else {
             return Err("Неизвестный пресет экипировки".to_string());
         };
-        *preset = loadout.clone();
+        *preset = *loadout;
         Ok(())
     }
 
