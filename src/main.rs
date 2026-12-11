@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 7.2.5: Mutator Cleanup".to_owned(),
+        window_title: "Arena Survivor 7.3.0: Milestone M1".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -2610,7 +2610,7 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
         let seed = index as f32;
         let depth = 0.35 + (seed % 4.0) * 0.16;
         match biome.kind {
-            biomes::BiomeKind::FrozenSanctum => {
+            biomes::BiomeKind::FrozenSanctum | biomes::BiomeKind::FrostPeak => {
                 let x = (seed * 173.0 + time * 14.0 * depth) % width;
                 let y = (seed * 71.0 + time * 34.0 * depth) % height;
                 mq::draw_circle(
@@ -2620,7 +2620,12 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                     mq::Color::new(0.85, 0.95, 1.0, 0.20 + depth * 0.30),
                 );
             }
-            biomes::BiomeKind::AshenFoundry | biomes::BiomeKind::CrimsonCitadel => {
+            biomes::BiomeKind::AshenFoundry
+            | biomes::BiomeKind::CrimsonCitadel
+            | biomes::BiomeKind::ObsidianForge
+            | biomes::BiomeKind::SolarBastion
+            | biomes::BiomeKind::IronCitadel
+            | biomes::BiomeKind::DawnCitadel => {
                 let x = (seed * 151.0 + (time * 9.0 + seed).sin() * 24.0) % width;
                 let y = height - ((seed * 61.0 + time * (22.0 + depth * 20.0)) % height);
                 let tint = if biome.kind == biomes::BiomeKind::AshenFoundry {
@@ -2630,7 +2635,10 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                 };
                 mq::draw_circle(x, y, 1.2 + depth * 1.3, tint);
             }
-            biomes::BiomeKind::VerdantRift => {
+            biomes::BiomeKind::VerdantRift
+            | biomes::BiomeKind::CrimsonMarsh
+            | biomes::BiomeKind::StarlightGlade
+            | biomes::BiomeKind::VenomHollow => {
                 let x = (seed * 197.0 + (time * 12.0 + seed * 0.8).sin() * 30.0) % width;
                 let y = (seed * 83.0 + (time * 8.0 + seed).cos() * 26.0) % height;
                 mq::draw_circle(
@@ -2640,7 +2648,10 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                     mq::Color::new(0.45, 0.95, 0.55, 0.16 + depth * 0.22),
                 );
             }
-            biomes::BiomeKind::SunkenArchive => {
+            biomes::BiomeKind::SunkenArchive
+            | biomes::BiomeKind::AstralVault
+            | biomes::BiomeKind::RunicSanctuary
+            | biomes::BiomeKind::AstralNexus => {
                 let x = (seed * 139.0 + (time * 10.0 + seed).sin() * 18.0) % width;
                 let y = height - ((seed * 47.0 + time * (18.0 + depth * 16.0)) % height);
                 mq::draw_circle_lines(
@@ -2651,7 +2662,10 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                     mq::Color::new(0.55, 0.90, 1.0, 0.18 + depth * 0.24),
                 );
             }
-            biomes::BiomeKind::VoidCore => {
+            biomes::BiomeKind::VoidCore
+            | biomes::BiomeKind::AbyssalRift
+            | biomes::BiomeKind::ShadowCatacomb
+            | biomes::BiomeKind::DuskHollow => {
                 let angle = seed * 2.3 + time * (0.25 + depth * 0.2);
                 let radius = 120.0 + (seed * 37.0) % 420.0;
                 let x = width * 0.5 + angle.cos() * radius;
@@ -2663,8 +2677,14 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                     mq::Color::new(0.72, 0.45, 1.0, 0.14 + depth * 0.22),
                 );
             }
-            biomes::BiomeKind::CrystalAbyss | biomes::BiomeKind::StormSpire => {
-                if biome.kind == biomes::BiomeKind::StormSpire {
+            biomes::BiomeKind::CrystalAbyss
+            | biomes::BiomeKind::StormSpire
+            | biomes::BiomeKind::AetherSpire
+            | biomes::BiomeKind::ThunderPlateau => {
+                if matches!(
+                    biome.kind,
+                    biomes::BiomeKind::StormSpire | biomes::BiomeKind::ThunderPlateau
+                ) {
                     let x = (seed * 167.0 + time * 60.0 * depth) % width;
                     let y = (seed * 59.0 + time * 130.0 * depth) % height;
                     mq::draw_line(
@@ -2686,12 +2706,6 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
                         mq::Color::new(0.65, 0.90, 1.0, 0.12 + shimmer * 0.20),
                     );
                 }
-            }
-            _ => {
-                let x = (seed * 149.0 + (time * 7.0 + seed).sin() * 17.0) % width;
-                let y = (seed * 53.0 + time * (18.0 + depth * 22.0)) % height;
-                let accent = color(biome.accent);
-                mq::draw_circle(x, y, 1.1 + depth * 1.4, fade(accent, 0.08 + depth * 0.12));
             }
         }
     }
@@ -4062,43 +4076,6 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::SolarisAffix1) => mq::Color::new(0.98, 0.75, 0.14, 0.95),
                 Some(EliteAffix::VoidbornAffix2) => mq::Color::new(0.55, 0.36, 0.96, 0.95),
                 Some(EliteAffix::ChronoAffix3) => mq::Color::new(0.22, 0.74, 0.97, 0.95),
-                Some(EliteAffix::StormAffix4) => mq::Color::new(0.98, 0.80, 0.08, 0.95),
-                Some(EliteAffix::FrostAffix5) => mq::Color::new(0.49, 0.83, 0.99, 0.95),
-                Some(EliteAffix::EmberAffix6) => mq::Color::new(0.98, 0.45, 0.09, 0.95),
-                Some(EliteAffix::VerdantAffix7) => mq::Color::new(0.13, 0.77, 0.37, 0.95),
-                Some(EliteAffix::ObsidianAffix8) => mq::Color::new(0.58, 0.64, 0.72, 0.95),
-                Some(EliteAffix::AstralAffix9) => mq::Color::new(0.75, 0.52, 0.99, 0.95),
-                Some(EliteAffix::AetherAffix10) => mq::Color::new(0.38, 0.65, 0.98, 0.95),
-                Some(EliteAffix::AbyssalAffix11) => mq::Color::new(0.49, 0.23, 0.93, 0.95),
-                Some(EliteAffix::RadiantAffix12) => mq::Color::new(0.99, 0.88, 0.28, 0.95),
-                Some(EliteAffix::RunicAffix13) => mq::Color::new(0.40, 0.91, 0.98, 0.95),
-                Some(EliteAffix::PrimalAffix14) => mq::Color::new(0.29, 0.87, 0.50, 0.95),
-                Some(EliteAffix::ApexAffix15) => mq::Color::new(0.96, 0.25, 0.37, 0.95),
-                Some(EliteAffix::CrimsonAffix16) => mq::Color::new(0.94, 0.27, 0.27, 0.95),
-                Some(EliteAffix::LunarAffix17) => mq::Color::new(0.65, 0.71, 0.99, 0.95),
-                Some(EliteAffix::SpectralAffix18) => mq::Color::new(0.18, 0.83, 0.75, 0.95),
-                Some(EliteAffix::TitanAffix19) => mq::Color::new(0.85, 0.47, 0.02, 0.95),
-                Some(EliteAffix::NexusAffix20) => mq::Color::new(0.66, 0.33, 0.97, 0.95),
-                Some(EliteAffix::SolarisAffix21) => mq::Color::new(0.98, 0.75, 0.14, 0.95),
-                Some(EliteAffix::VoidbornAffix22) => mq::Color::new(0.55, 0.36, 0.96, 0.95),
-                Some(EliteAffix::ChronoAffix23) => mq::Color::new(0.22, 0.74, 0.97, 0.95),
-                Some(EliteAffix::StormAffix24) => mq::Color::new(0.98, 0.80, 0.08, 0.95),
-                Some(EliteAffix::FrostAffix25) => mq::Color::new(0.49, 0.83, 0.99, 0.95),
-                Some(EliteAffix::EmberAffix26) => mq::Color::new(0.98, 0.45, 0.09, 0.95),
-                Some(EliteAffix::VerdantAffix27) => mq::Color::new(0.13, 0.77, 0.37, 0.95),
-                Some(EliteAffix::ObsidianAffix28) => mq::Color::new(0.58, 0.64, 0.72, 0.95),
-                Some(EliteAffix::AstralAffix29) => mq::Color::new(0.75, 0.52, 0.99, 0.95),
-                Some(EliteAffix::AetherAffix30) => mq::Color::new(0.38, 0.65, 0.98, 0.95),
-                Some(EliteAffix::AbyssalAffix31) => mq::Color::new(0.49, 0.23, 0.93, 0.95),
-                Some(EliteAffix::RadiantAffix32) => mq::Color::new(0.99, 0.88, 0.28, 0.95),
-                Some(EliteAffix::RunicAffix33) => mq::Color::new(0.40, 0.91, 0.98, 0.95),
-                Some(EliteAffix::PrimalAffix34) => mq::Color::new(0.29, 0.87, 0.50, 0.95),
-                Some(EliteAffix::ApexAffix35) => mq::Color::new(0.96, 0.25, 0.37, 0.95),
-                Some(EliteAffix::CrimsonAffix36) => mq::Color::new(0.94, 0.27, 0.27, 0.95),
-                Some(EliteAffix::LunarAffix37) => mq::Color::new(0.65, 0.71, 0.99, 0.95),
-                Some(EliteAffix::SpectralAffix38) => mq::Color::new(0.18, 0.83, 0.75, 0.95),
-                Some(EliteAffix::TitanAffix39) => mq::Color::new(0.85, 0.47, 0.02, 0.95),
-                Some(EliteAffix::NexusAffix40) => mq::Color::new(0.66, 0.33, 0.97, 0.95),
                 None => mq::Color::new(1.0, 0.65, 0.2, 0.7),
             };
             mq::draw_circle_lines(pos.x, pos.y, radius * 1.5, 2.5, affix_color);
@@ -4127,43 +4104,6 @@ fn draw_enemies(game: &Game, screen: Vec2) {
                 Some(EliteAffix::SolarisAffix1) => 24,
                 Some(EliteAffix::VoidbornAffix2) => 25,
                 Some(EliteAffix::ChronoAffix3) => 26,
-                Some(EliteAffix::StormAffix4) => 27,
-                Some(EliteAffix::FrostAffix5) => 28,
-                Some(EliteAffix::EmberAffix6) => 29,
-                Some(EliteAffix::VerdantAffix7) => 30,
-                Some(EliteAffix::ObsidianAffix8) => 31,
-                Some(EliteAffix::AstralAffix9) => 32,
-                Some(EliteAffix::AetherAffix10) => 33,
-                Some(EliteAffix::AbyssalAffix11) => 34,
-                Some(EliteAffix::RadiantAffix12) => 35,
-                Some(EliteAffix::RunicAffix13) => 36,
-                Some(EliteAffix::PrimalAffix14) => 37,
-                Some(EliteAffix::ApexAffix15) => 38,
-                Some(EliteAffix::CrimsonAffix16) => 39,
-                Some(EliteAffix::LunarAffix17) => 40,
-                Some(EliteAffix::SpectralAffix18) => 41,
-                Some(EliteAffix::TitanAffix19) => 42,
-                Some(EliteAffix::NexusAffix20) => 43,
-                Some(EliteAffix::SolarisAffix21) => 44,
-                Some(EliteAffix::VoidbornAffix22) => 45,
-                Some(EliteAffix::ChronoAffix23) => 46,
-                Some(EliteAffix::StormAffix24) => 47,
-                Some(EliteAffix::FrostAffix25) => 48,
-                Some(EliteAffix::EmberAffix26) => 49,
-                Some(EliteAffix::VerdantAffix27) => 50,
-                Some(EliteAffix::ObsidianAffix28) => 51,
-                Some(EliteAffix::AstralAffix29) => 52,
-                Some(EliteAffix::AetherAffix30) => 53,
-                Some(EliteAffix::AbyssalAffix31) => 54,
-                Some(EliteAffix::RadiantAffix32) => 55,
-                Some(EliteAffix::RunicAffix33) => 56,
-                Some(EliteAffix::PrimalAffix34) => 57,
-                Some(EliteAffix::ApexAffix35) => 58,
-                Some(EliteAffix::CrimsonAffix36) => 59,
-                Some(EliteAffix::LunarAffix37) => 60,
-                Some(EliteAffix::SpectralAffix38) => 61,
-                Some(EliteAffix::TitanAffix39) => 62,
-                Some(EliteAffix::NexusAffix40) => 63,
                 None => 2,
             };
             mq::draw_poly(

@@ -1,4 +1,4 @@
-﻿# AGENTS.md — инструкции для агента (Codex / любой coding agent)
+# AGENTS.md — инструкции для агента (Codex / любой coding agent)
 
 Этот файл читается автоматически. Он короткий и обязательный. Подробности — в
 [HANDOFF.md](HANDOFF.md), план — в [PLAN_7.3-8.0.md](PLAN_7.3-8.0.md), правила сдачи патчей — в [GEMINI_LESSONS.md](GEMINI_LESSONS.md).
@@ -6,7 +6,7 @@
 ## Проект
 
 `arena` — мини-движок и законченная survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 203 теста, ~27 400 строк, UI на русском, ассетов нет:
+(Windows, gnu-тулчейн). 205 тестов, ~27 400 строк, UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,7 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 203 теста, должны быть зелёными
+cargo test                # 205 тестов, должны быть зелёными
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
@@ -89,6 +89,6 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 
 ## Git
 
-История линейная, тег `v7.2.5`. Сообщения коммитов: `arena <версия>: <что сделано>`
+История линейная, тег `v7.3.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
 (примеры: `arena 4.0: procedural music, ...`). Работай в `main` и коммить по завершении
 каждой задачи, чтобы изменения можно было ревьюить.

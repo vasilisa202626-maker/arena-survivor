@@ -1,6 +1,18 @@
-# Arena Survivor 7.2.5 — Mutator Cleanup
+# Arena Survivor 7.3.0 — Content & Balance Milestone (M1)
 
 Репозиторий: <https://github.com/vasilisa202626-maker/arena-survivor>
+
+## Что нового в 7.3.0 — Milestone M1
+
+- **M1.1**: Элитные аффиксы `EliteAffix` **61 → 24** (`src/game.rs`, `src/main.rs`).
+- **M1.2**: События арены `ArenaEventKind` **142 → 44** с уникальными числовыми профилями (`src/arena_events.rs`).
+- **M1.3**: Биомы `BiomeKind` **142 → 24** (`BiomeKind::ALL: [Self; 24]`); для всех 24 биомов заданы уникальные испытания, тайные комнаты, стражи, смещения событий, спавны и погода (`src/biomes.rs`, `src/trials.rs`, `src/secret_rooms.rs`, `src/bosses.rs`, `src/arena_events.rs`, `src/game.rs`, `src/main.rs`).
+- **M1.4**: Боссы `BossArchetype` **145 → 30** (28 обычных + 2 тайных `EclipseMonarch`/`AbyssalTwin`) (`src/bosses.rs`).
+- **M1.5**: Баланс героев (`Ranger`/`Juggernaut`/`Chronomancer` чуть ослаблены, `Oracle`/`Vanguard`/`Engineer` усилены) и калибровка `Difficulty::Cursed` + `BALANCE_RATIONALE.md`.
+- **M1.6**: Декларативные проверки `ALL` и тесты уникальности имён/описаний/покрытия биомов.
+- **M1.7**: Обновление версии до `7.3.0`, `SAVE_COMPATIBILITY.md`, `MILESTONE_REPORT.md`.
+
+Статус `cargo fmt`/`build`/`test`/`clippy` и 54-batch баланса: **не проверено** (в среде подготовки отсутствует Rust/Cargo).
 
 ## Что нового в 7.2.5 — Mutator Cleanup (P0.2.5)
 

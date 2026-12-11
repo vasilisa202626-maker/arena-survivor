@@ -12,6 +12,17 @@
 - 5.6.0 — Riftstorm
 - 5.5.0 — Dominion Reforged
 
+## 7.3.0 — Milestone M1 (Content & Balance)
+
+- `EliteAffix` 61 → 24, `ArenaEventKind` 142 → 44, `BiomeKind` 142 → 24, `BossArchetype` 145 → 30.
+- Полное покрытие всех 24 биомов в `trials.rs`, `secret_rooms.rs`, `bosses.rs`, `arena_events.rs`, `game.rs`, `main.rs`.
+- Баланс героев (`characters.rs`) и `Difficulty::Cursed` (`game.rs`), добавлен `BALANCE_RATIONALE.md`.
+- Декларативные тесты `ALL` и уникальности, `SAVE_COMPATIBILITY.md`, `MILESTONE_REPORT.md`.
+- Приёмка на Windows: 205 тестов, fmt/clippy/release зелёные; матрица 54 батча —
+  Обычная 26.7%, Проклятие 8.7%, Кошмар 0.9% (цели достигнуты).
+- Доводка после поставки: Oracle/Vanguard/Engineer, Normal damage 1.05,
+  Cursed HP 1.55; исправлены дубли описаний событий и недостижимый `_` в погоде.
+
 ## 7.2.5 — Mutator Cleanup
 
 - RunMutator 60 → 24 (20 базовых + 4 Trial), ALL: [Self; 24].

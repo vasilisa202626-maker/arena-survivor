@@ -26,7 +26,29 @@ impl SecretRoom {
             BiomeKind::CrimsonCitadel => ("Зал алой короны", "Победите охрану цитадели", 15, 140),
             BiomeKind::CrystalAbyss => ("Кристальный грот", "Разбейте стражей-кристаллов", 13, 125),
             BiomeKind::StormSpire => ("Зал громов", "Выдержите натиск бури", 14, 130),
-            _ => ("Запретный чертог", "Победите элиту сектора", 15, 145),
+            BiomeKind::ObsidianForge => (
+                "Плавильня титанов",
+                "Разбейте обсидиановых стражей",
+                15,
+                145,
+            ),
+            BiomeKind::AstralVault => ("Хранилище звёзд", "Зачистите астральный сейф", 16, 150),
+            BiomeKind::SolarBastion => {
+                ("Святилище рассвета", "Победите солнечный гарнизон", 15, 148)
+            }
+            BiomeKind::AbyssalRift => ("Дно разлома", "Одолейте глубинных хищников", 16, 155),
+            BiomeKind::AetherSpire => ("Шпиль эфира", "Подавите эфирных часовых", 14, 142),
+            BiomeKind::CrimsonMarsh => ("Кровавое болото", "Очистите трясину от элиты", 13, 132),
+            BiomeKind::RunicSanctuary => ("Рунная палата", "Сломите руническую охрану", 14, 138),
+            BiomeKind::StarlightGlade => ("Роща светил", "Усмирите стражей рощи", 11, 118),
+            BiomeKind::ShadowCatacomb => ("Склеп теней", "Зачистите катакомбы", 15, 146),
+            BiomeKind::VenomHollow => ("Гнездо яда", "Уничтожьте ядовитый выводок", 13, 134),
+            BiomeKind::IronCitadel => ("Стальной бастион", "Прорвите железный заслон", 17, 160),
+            BiomeKind::FrostPeak => ("Ледяная вершина", "Одолейте горных стражей", 12, 124),
+            BiomeKind::ThunderPlateau => ("Грозовой алтарь", "Победите штормовую гвардию", 15, 152),
+            BiomeKind::AstralNexus => ("Сердце нексуса", "Удержите центр схождения", 18, 170),
+            BiomeKind::DawnCitadel => ("Цитадель зари", "Разбейте авангард рассвета", 14, 144),
+            BiomeKind::DuskHollow => ("Лощина заката", "Истребите ночных охотников", 14, 140),
         };
         Self {
             name,
@@ -73,17 +95,11 @@ mod tests {
 
     #[test]
     fn all_biomes_have_distinct_room_challenges() {
-        let biomes = [
-            BiomeKind::AshenFoundry,
-            BiomeKind::VerdantRift,
-            BiomeKind::FrozenSanctum,
-            BiomeKind::VoidCore,
-            BiomeKind::SunkenArchive,
-            BiomeKind::CrimsonCitadel,
-            BiomeKind::CrystalAbyss,
-            BiomeKind::StormSpire,
-        ];
-        let rooms: Vec<_> = biomes.into_iter().map(SecretRoom::for_biome).collect();
+        let rooms: Vec<_> = BiomeKind::ALL
+            .into_iter()
+            .map(SecretRoom::for_biome)
+            .collect();
+        assert_eq!(rooms.len(), 24);
         for (index, room) in rooms.iter().enumerate() {
             assert!(room.target >= 9 && room.reward >= 90);
             assert!(!rooms[index + 1..]

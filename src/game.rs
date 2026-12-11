@@ -78,7 +78,7 @@ impl Difficulty {
     pub fn description(self) -> &'static str {
         match self {
             Difficulty::Normal => "стандартные враги и награды",
-            Difficulty::Cursed => "+45% HP, +18% скорости и +30% урона врагов, +25% золота",
+            Difficulty::Cursed => "+50% HP, +14% скорости и +34% урона врагов, +25% золота",
             Difficulty::Nightmare => "+50% HP и скорости врагов, +50% золота",
         }
     }
@@ -86,7 +86,7 @@ impl Difficulty {
     pub fn hp_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.15,
-            Difficulty::Cursed => 1.45,
+            Difficulty::Cursed => 1.55,
             Difficulty::Nightmare => 2.40,
         }
     }
@@ -94,15 +94,15 @@ impl Difficulty {
     pub fn speed_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.10,
-            Difficulty::Cursed => 1.08,
+            Difficulty::Cursed => 1.14,
             Difficulty::Nightmare => 1.25,
         }
     }
 
     pub fn damage_mult(self) -> f32 {
         match self {
-            Difficulty::Normal => 1.08,
-            Difficulty::Cursed => 1.30,
+            Difficulty::Normal => 1.05,
+            Difficulty::Cursed => 1.34,
             Difficulty::Nightmare => 1.90,
         }
     }
@@ -790,43 +790,6 @@ pub enum EliteAffix {
     SolarisAffix1,
     VoidbornAffix2,
     ChronoAffix3,
-    StormAffix4,
-    FrostAffix5,
-    EmberAffix6,
-    VerdantAffix7,
-    ObsidianAffix8,
-    AstralAffix9,
-    AetherAffix10,
-    AbyssalAffix11,
-    RadiantAffix12,
-    RunicAffix13,
-    PrimalAffix14,
-    ApexAffix15,
-    CrimsonAffix16,
-    LunarAffix17,
-    SpectralAffix18,
-    TitanAffix19,
-    NexusAffix20,
-    SolarisAffix21,
-    VoidbornAffix22,
-    ChronoAffix23,
-    StormAffix24,
-    FrostAffix25,
-    EmberAffix26,
-    VerdantAffix27,
-    ObsidianAffix28,
-    AstralAffix29,
-    AetherAffix30,
-    AbyssalAffix31,
-    RadiantAffix32,
-    RunicAffix33,
-    PrimalAffix34,
-    ApexAffix35,
-    CrimsonAffix36,
-    LunarAffix37,
-    SpectralAffix38,
-    TitanAffix39,
-    NexusAffix40,
 }
 
 impl EliteAffix {
@@ -856,43 +819,6 @@ impl EliteAffix {
             Self::SolarisAffix1 => "Солярис #1",
             Self::VoidbornAffix2 => "Пустотный #2",
             Self::ChronoAffix3 => "Хроно #3",
-            Self::StormAffix4 => "Грозовой #4",
-            Self::FrostAffix5 => "Ледяной #5",
-            Self::EmberAffix6 => "Пылающий #6",
-            Self::VerdantAffix7 => "Изумрудный #7",
-            Self::ObsidianAffix8 => "Обсидиановый #8",
-            Self::AstralAffix9 => "Астральный #9",
-            Self::AetherAffix10 => "Эфирный #10",
-            Self::AbyssalAffix11 => "Бездны #11",
-            Self::RadiantAffix12 => "Лучистый #12",
-            Self::RunicAffix13 => "Рунический #13",
-            Self::PrimalAffix14 => "Первородный #14",
-            Self::ApexAffix15 => "Вершинный #15",
-            Self::CrimsonAffix16 => "Багровый #16",
-            Self::LunarAffix17 => "Лунный #17",
-            Self::SpectralAffix18 => "Призрачный #18",
-            Self::TitanAffix19 => "Титанический #19",
-            Self::NexusAffix20 => "Нексусный #20",
-            Self::SolarisAffix21 => "Солярис #21",
-            Self::VoidbornAffix22 => "Пустотный #22",
-            Self::ChronoAffix23 => "Хроно #23",
-            Self::StormAffix24 => "Грозовой #24",
-            Self::FrostAffix25 => "Ледяной #25",
-            Self::EmberAffix26 => "Пылающий #26",
-            Self::VerdantAffix27 => "Изумрудный #27",
-            Self::ObsidianAffix28 => "Обсидиановый #28",
-            Self::AstralAffix29 => "Астральный #29",
-            Self::AetherAffix30 => "Эфирный #30",
-            Self::AbyssalAffix31 => "Бездны #31",
-            Self::RadiantAffix32 => "Лучистый #32",
-            Self::RunicAffix33 => "Рунический #33",
-            Self::PrimalAffix34 => "Первородный #34",
-            Self::ApexAffix35 => "Вершинный #35",
-            Self::CrimsonAffix36 => "Багровый #36",
-            Self::LunarAffix37 => "Лунный #37",
-            Self::SpectralAffix38 => "Призрачный #38",
-            Self::TitanAffix39 => "Титанический #39",
-            Self::NexusAffix40 => "Нексусный #40",
         }
     }
 }
@@ -3563,14 +3489,22 @@ impl Game {
                 crate::biomes::BiomeKind::CrimsonCitadel => EnemyKind::CrimsonDuelist,
                 crate::biomes::BiomeKind::CrystalAbyss => EnemyKind::FrostWisp,
                 crate::biomes::BiomeKind::StormSpire => EnemyKind::RiftStalker,
-                _ => match (wave as usize / 4) % 6 {
-                    0 => EnemyKind::EmberHound,
-                    1 => EnemyKind::BriarGuard,
-                    2 => EnemyKind::FrostWisp,
-                    3 => EnemyKind::RiftStalker,
-                    4 => EnemyKind::ArchiveSentinel,
-                    _ => EnemyKind::CrimsonDuelist,
-                },
+                crate::biomes::BiomeKind::ObsidianForge => EnemyKind::EmberHound,
+                crate::biomes::BiomeKind::AstralVault => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::SolarBastion => EnemyKind::CrimsonDuelist,
+                crate::biomes::BiomeKind::AbyssalRift => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::AetherSpire => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::CrimsonMarsh => EnemyKind::BriarGuard,
+                crate::biomes::BiomeKind::RunicSanctuary => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::StarlightGlade => EnemyKind::BriarGuard,
+                crate::biomes::BiomeKind::ShadowCatacomb => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::VenomHollow => EnemyKind::BriarGuard,
+                crate::biomes::BiomeKind::IronCitadel => EnemyKind::CrimsonDuelist,
+                crate::biomes::BiomeKind::FrostPeak => EnemyKind::FrostWisp,
+                crate::biomes::BiomeKind::ThunderPlateau => EnemyKind::RiftStalker,
+                crate::biomes::BiomeKind::AstralNexus => EnemyKind::ArchiveSentinel,
+                crate::biomes::BiomeKind::DawnCitadel => EnemyKind::EmberHound,
+                crate::biomes::BiomeKind::DuskHollow => EnemyKind::CrimsonDuelist,
             };
             let special_chance = if wave >= 3 { 0.14 } else { 0.0 };
             let tank_chance_end = special_chance + if wave >= 4 { tank_chance } else { 0.0 };
@@ -3600,7 +3534,7 @@ impl Game {
             (1.0 + self.wave as f32 * 0.04) * self.difficulty.damage_mult(),
         );
         let biome_kind = crate::biomes::for_wave(self.wave.max(1)).kind;
-        let roll = self.rng.next_u64() % 61;
+        let roll = self.rng.next_u64() % 24;
         let affix = if biome_kind == crate::biomes::BiomeKind::CrystalAbyss && roll < 2 {
             EliteAffix::Crystalline
         } else if biome_kind == crate::biomes::BiomeKind::StormSpire && roll < 2 {
@@ -3630,44 +3564,7 @@ impl Game {
                 20 => EliteAffix::Astral,
                 21 => EliteAffix::SolarisAffix1,
                 22 => EliteAffix::VoidbornAffix2,
-                23 => EliteAffix::ChronoAffix3,
-                24 => EliteAffix::StormAffix4,
-                25 => EliteAffix::FrostAffix5,
-                26 => EliteAffix::EmberAffix6,
-                27 => EliteAffix::VerdantAffix7,
-                28 => EliteAffix::ObsidianAffix8,
-                29 => EliteAffix::AstralAffix9,
-                30 => EliteAffix::AetherAffix10,
-                31 => EliteAffix::AbyssalAffix11,
-                32 => EliteAffix::RadiantAffix12,
-                33 => EliteAffix::RunicAffix13,
-                34 => EliteAffix::PrimalAffix14,
-                35 => EliteAffix::ApexAffix15,
-                36 => EliteAffix::CrimsonAffix16,
-                37 => EliteAffix::LunarAffix17,
-                38 => EliteAffix::SpectralAffix18,
-                39 => EliteAffix::TitanAffix19,
-                40 => EliteAffix::NexusAffix20,
-                41 => EliteAffix::SolarisAffix21,
-                42 => EliteAffix::VoidbornAffix22,
-                43 => EliteAffix::ChronoAffix23,
-                44 => EliteAffix::StormAffix24,
-                45 => EliteAffix::FrostAffix25,
-                46 => EliteAffix::EmberAffix26,
-                47 => EliteAffix::VerdantAffix27,
-                48 => EliteAffix::ObsidianAffix28,
-                49 => EliteAffix::AstralAffix29,
-                50 => EliteAffix::AetherAffix30,
-                51 => EliteAffix::AbyssalAffix31,
-                52 => EliteAffix::RadiantAffix32,
-                53 => EliteAffix::RunicAffix33,
-                54 => EliteAffix::PrimalAffix34,
-                55 => EliteAffix::ApexAffix35,
-                56 => EliteAffix::CrimsonAffix36,
-                57 => EliteAffix::LunarAffix37,
-                58 => EliteAffix::SpectralAffix38,
-                59 => EliteAffix::TitanAffix39,
-                _ => EliteAffix::NexusAffix40,
+                _ => EliteAffix::ChronoAffix3,
             }
         };
         elite.affix = Some(affix);
@@ -3761,191 +3658,6 @@ impl Game {
                 elite.damage *= 1.15;
             }
             EliteAffix::ChronoAffix3 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::StormAffix4 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::FrostAffix5 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::EmberAffix6 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::VerdantAffix7 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::ObsidianAffix8 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::AstralAffix9 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::AetherAffix10 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::AbyssalAffix11 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::RadiantAffix12 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::RunicAffix13 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::PrimalAffix14 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::ApexAffix15 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::CrimsonAffix16 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::LunarAffix17 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::SpectralAffix18 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::TitanAffix19 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::NexusAffix20 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::SolarisAffix21 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::VoidbornAffix22 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::ChronoAffix23 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::StormAffix24 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::FrostAffix25 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::EmberAffix26 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::VerdantAffix27 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::ObsidianAffix28 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::AstralAffix29 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::AetherAffix30 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::AbyssalAffix31 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::RadiantAffix32 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::RunicAffix33 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::PrimalAffix34 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::ApexAffix35 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::CrimsonAffix36 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::LunarAffix37 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::SpectralAffix38 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::TitanAffix39 => {
-                elite.hp *= 1.25;
-                elite.max_hp *= 1.25;
-                elite.damage *= 1.15;
-            }
-            EliteAffix::NexusAffix40 => {
                 elite.hp *= 1.25;
                 elite.max_hp *= 1.25;
                 elite.damage *= 1.15;

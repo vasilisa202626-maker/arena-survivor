@@ -65,20 +65,21 @@ impl CharacterKind {
     pub fn apply(self, stats: &mut Stats) {
         match self {
             CharacterKind::Ranger => {
-                stats.move_speed += 18.0;
-                stats.crit_chance += 0.03;
+                stats.move_speed += 14.0;
+                stats.crit_chance += 0.02;
             }
             CharacterKind::Juggernaut => {
-                stats.max_hp += 36.0;
-                stats.armor += 2.5;
-                stats.move_speed -= 8.0;
+                stats.max_hp += 28.0;
+                stats.armor += 2.0;
+                stats.move_speed -= 10.0;
             }
             CharacterKind::Oracle => {
                 // Орбиты требуют близкой дистанции: устойчивость и площадь
                 // компенсируют риск ближнего боя, не превращая героя в танка.
-                stats.might += 0.18;
-                stats.regen += 0.8;
-                stats.area += 0.16;
+                stats.might += 0.28;
+                stats.regen += 1.35;
+                stats.area += 0.22;
+                stats.max_hp += 24.0;
             }
             CharacterKind::Arcanist => {
                 stats.cooldown -= 0.10;
@@ -88,21 +89,24 @@ impl CharacterKind {
             CharacterKind::Vanguard => {
                 // Аура должна наносить урон в гуще врагов; усиливаем её
                 // выживаемость и убираем чрезмерный штраф к мобильности.
-                stats.max_hp += 48.0;
-                stats.armor += 2.5;
-                stats.regen += 0.45;
-                stats.move_speed -= 6.0;
+                stats.max_hp += 68.0;
+                stats.armor += 3.0;
+                stats.regen += 0.65;
+                stats.might += 0.10;
+                stats.move_speed -= 4.0;
             }
             CharacterKind::Engineer => {
-                stats.area += 0.22;
-                stats.magnet += 0.30;
-                stats.regen += 0.2;
-                stats.move_speed -= 5.0;
+                stats.area += 0.26;
+                stats.magnet += 0.35;
+                stats.regen += 0.60;
+                stats.might += 0.08;
+                stats.max_hp += 14.0;
+                stats.move_speed -= 4.0;
             }
             CharacterKind::Chronomancer => {
-                stats.cooldown -= 0.12;
-                stats.move_speed += 12.0;
-                stats.max_hp -= 6.0;
+                stats.cooldown -= 0.08;
+                stats.move_speed += 8.0;
+                stats.max_hp -= 8.0;
             }
         }
     }

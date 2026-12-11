@@ -23,7 +23,22 @@ impl RealmTrial {
             BiomeKind::CrimsonCitadel => ("Кровавый поход", "Наберите 32 очка охоты", 32, 100),
             BiomeKind::CrystalAbyss => ("Эхо бездны", "Наберите 29 очков охоты", 29, 95),
             BiomeKind::StormSpire => ("Гроза шпиля", "Наберите 33 очка охоты", 33, 105),
-            _ => ("Испытание сектора", "Наберите 35 очков охоты", 35, 110),
+            BiomeKind::ObsidianForge => ("Жар обсидиана", "Наберите 34 очка охоты", 34, 110),
+            BiomeKind::AstralVault => ("Астральный дозор", "Наберите 35 очков охоты", 35, 115),
+            BiomeKind::SolarBastion => ("Солнечный рубеж", "Наберите 36 очков охоты", 36, 120),
+            BiomeKind::AbyssalRift => ("Глубинная охота", "Наберите 37 очков охоты", 37, 125),
+            BiomeKind::AetherSpire => ("Эфирный натиск", "Наберите 38 очков охоты", 38, 130),
+            BiomeKind::CrimsonMarsh => ("Багровая топь", "Наберите 31 очко охоты", 31, 102),
+            BiomeKind::RunicSanctuary => ("Рунный обет", "Наберите 32 очка охоты", 32, 108),
+            BiomeKind::StarlightGlade => ("Звёздная поляна", "Наберите 27 очков охоты", 27, 88),
+            BiomeKind::ShadowCatacomb => ("Теневой лабиринт", "Наберите 34 очка охоты", 34, 112),
+            BiomeKind::VenomHollow => ("Ядовитое ущелье", "Наберите 30 очков охоты", 30, 98),
+            BiomeKind::IronCitadel => ("Железная осада", "Наберите 39 очков охоты", 39, 135),
+            BiomeKind::FrostPeak => ("Хребет бурана", "Наберите 25 очков охоты", 25, 82),
+            BiomeKind::ThunderPlateau => ("Громовое плато", "Наберите 36 очков охоты", 36, 122),
+            BiomeKind::AstralNexus => ("Схождение узлов", "Наберите 40 очков охоты", 40, 140),
+            BiomeKind::DawnCitadel => ("Рассветный марш", "Наберите 35 очков охоты", 35, 118),
+            BiomeKind::DuskHollow => ("Сумеречный рейд", "Наберите 33 очка охоты", 33, 114),
         };
         Self {
             name,
@@ -74,17 +89,11 @@ mod tests {
 
     #[test]
     fn each_realm_has_a_distinct_trial_and_reward() {
-        let trials: Vec<_> = [
-            BiomeKind::AshenFoundry,
-            BiomeKind::VerdantRift,
-            BiomeKind::FrozenSanctum,
-            BiomeKind::VoidCore,
-            BiomeKind::SunkenArchive,
-            BiomeKind::CrimsonCitadel,
-        ]
-        .into_iter()
-        .map(RealmTrial::for_biome)
-        .collect();
+        let trials: Vec<_> = BiomeKind::ALL
+            .into_iter()
+            .map(RealmTrial::for_biome)
+            .collect();
+        assert_eq!(trials.len(), 24);
         for (index, trial) in trials.iter().enumerate() {
             assert!(!trial.name.is_empty() && !trial.description.is_empty());
             assert!(trial.target >= 20 && trial.reward >= 60);
