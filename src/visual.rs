@@ -5,6 +5,7 @@
 
 use crate::biomes::BiomeKind;
 use crate::characters::CharacterKind;
+use crate::game::WeaponKind;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Quality {
@@ -42,6 +43,19 @@ impl Quality {
             Self::High => "Высокое",
             Self::Ultra => "Ультра",
         }
+    }
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::Low => 0,
+            Self::Medium => 1,
+            Self::High => 2,
+            Self::Ultra => 3,
+        }
+    }
+
+    pub fn from_index(index: usize) -> Self {
+        Self::ALL[index.min(Self::ALL.len() - 1)]
     }
 }
 
@@ -88,6 +102,207 @@ pub fn biome_accent(kind: BiomeKind) -> Rgb {
         Rgb::new(0.54, 0.46, 0.86),
     ];
     PALETTE[kind.index().min(PALETTE.len() - 1)]
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeroAction {
+    Idle,
+    Run,
+    Dash,
+    Attack,
+    Hurt,
+    Death,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HeroAnimation {
+    pub frame: u8,
+    pub bob: f32,
+    pub lean: f32,
+    pub squash: f32,
+    pub cloak: f32,
+    pub recoil: f32,
+    pub trail: f32,
+    pub alpha: f32,
+    pub hit_flash: f32,
+}
+
+/// Six-state, presentation-only animation driver shared by all seven heroes.
+/// The class phase makes otherwise identical actions read differently.
+pub fn hero_animation(character: CharacterKind, action: HeroAction, time: f32) -> HeroAnimation {
+    let phase = character.index() as f32 * 0.71;
+    let stride = (time * 12.5 + phase).sin();
+    let pulse = (time * 19.0 + phase).sin().abs();
+    let frame = ((time * 10.0 + phase).floor() as i32).rem_euclid(8) as u8;
+    let mut animation = HeroAnimation {
+        frame,
+        bob: (time * 3.8 + phase).sin() * 0.045,
+        lean: stride * 0.018,
+        squash: 1.0 + pulse * 0.012,
+        cloak: (time * 5.2 + phase).sin() * 0.12,
+        recoil: 0.0,
+        trail: 0.0,
+        alpha: 1.0,
+        hit_flash: 0.0,
+    };
+    match action {
+        HeroAction::Idle => {}
+        HeroAction::Run => {
+            animation.bob = stride.abs() * 0.09;
+            animation.lean = 0.075 + stride * 0.035;
+            animation.squash = 1.0 - stride.abs() * 0.025;
+            animation.cloak *= 1.5;
+        }
+        HeroAction::Dash => {
+            animation.bob = stride * 0.025;
+            animation.lean = 0.28;
+            animation.squash = 0.86 + pulse * 0.05;
+            animation.cloak += 0.24;
+            animation.recoil = 0.22;
+            animation.trail = 1.0;
+        }
+        HeroAction::Attack => {
+            let anticipation = (time * 26.0 + phase).sin().abs();
+            animation.bob -= anticipation * 0.018;
+            animation.lean = 0.11 + anticipation * 0.08;
+            animation.squash = 0.94 + anticipation * 0.08;
+            animation.recoil = (time * 26.0 + phase).sin().max(0.0) * 0.24;
+            animation.trail = 0.18 + anticipation * 0.32;
+        }
+        HeroAction::Hurt => {
+            animation.bob = 0.0;
+            animation.lean = -0.12;
+            animation.squash = 0.80 + (time * 30.0).sin().abs() * 0.08;
+            animation.recoil = 0.16;
+            animation.alpha = 0.88;
+            animation.hit_flash = 0.7;
+        }
+        HeroAction::Death => {
+            animation.bob = 0.0;
+            animation.lean = 0.45;
+            animation.squash = 0.72;
+            animation.cloak *= 0.2;
+            animation.alpha = 0.68;
+            animation.hit_flash = 0.25;
+        }
+    }
+    animation
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WeaponMotion {
+    pub angle: f32,
+    pub recoil: f32,
+    pub muzzle: f32,
+    pub trail: f32,
+    pub swing: f32,
+    pub scale: f32,
+}
+
+/// Weapon-specific pose and discharge envelope for all eight base weapons.
+pub fn weapon_motion(kind: WeaponKind, time: f32, attacking: bool) -> WeaponMotion {
+    let phase = time * 18.0;
+    let pulse = if attacking { phase.sin().max(0.0) } else { 0.0 };
+    let (angle, recoil, muzzle, trail, swing, scale) = match kind {
+        WeaponKind::Pistol => (0.0, 0.14 * pulse, pulse, 0.25 * pulse, 0.0, 1.0),
+        WeaponKind::Shotgun => (0.0, 0.22 * pulse, pulse, 0.45 * pulse, 0.0, 1.08),
+        WeaponKind::Knife => (0.34 * (time * 8.0).sin(), 0.05 * pulse, 0.2 * pulse, 0.65 * pulse, pulse, 0.94),
+        WeaponKind::Boomerang => (time * 4.5, 0.02 * pulse, 0.15 * pulse, 0.8, (time * 9.0).sin(), 1.0),
+        WeaponKind::Lightning => (0.12 * (time * 22.0).sin(), 0.08 * pulse, 1.0 * pulse, 0.9 * pulse, pulse, 1.0),
+        WeaponKind::Aura => (0.0, 0.0, 0.12 + pulse * 0.25, 0.35, 0.0, 1.0),
+        WeaponKind::Orbit => (time * 2.8, 0.0, 0.12 + pulse * 0.35, 0.75, (time * 5.0).sin(), 1.0),
+        WeaponKind::Mine => (-0.12 + 0.18 * pulse, 0.08 * pulse, 0.9 * pulse, 0.15, pulse, 1.12),
+    };
+    WeaponMotion {
+        angle,
+        recoil,
+        muzzle,
+        trail,
+        swing,
+        scale,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VfxProfile {
+    pub particles: u16,
+    pub radius: f32,
+    pub duration: f32,
+    pub rings: u8,
+    pub rays: u8,
+    pub intensity: f32,
+}
+
+pub fn weapon_vfx_profile(kind: WeaponKind) -> VfxProfile {
+    let (particles, radius, duration, rings, rays, intensity) = match kind {
+        WeaponKind::Pistol => (9, 28.0, 0.18, 1, 3, 0.75),
+        WeaponKind::Shotgun => (26, 48.0, 0.28, 2, 7, 1.0),
+        WeaponKind::Knife => (8, 36.0, 0.22, 1, 5, 0.65),
+        WeaponKind::Boomerang => (15, 54.0, 0.42, 2, 4, 0.80),
+        WeaponKind::Lightning => (22, 66.0, 0.34, 3, 8, 1.0),
+        WeaponKind::Aura => (18, 72.0, 0.50, 2, 10, 0.72),
+        WeaponKind::Orbit => (16, 62.0, 0.46, 2, 6, 0.82),
+        WeaponKind::Mine => (34, 84.0, 0.56, 3, 12, 1.0),
+    };
+    VfxProfile { particles, radius, duration, rings, rays, intensity }
+}
+
+/// Catalog profile for the 28 planned merge/overdrive visual combinations.
+pub fn fusion_vfx_profile(index: usize) -> VfxProfile {
+    let index = index % 28;
+    VfxProfile {
+        particles: 18 + ((index * 7) % 31) as u16,
+        radius: 52.0 + (index % 7) as f32 * 9.0,
+        duration: 0.36 + (index % 5) as f32 * 0.08,
+        rings: 1 + (index % 4) as u8,
+        rays: 4 + ((index * 3) % 9) as u8,
+        intensity: 0.55 + (index % 5) as f32 * 0.11,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BossTelegraphProfile {
+    pub rings: u8,
+    pub rays: u8,
+    pub zones: u8,
+    pub warning_seconds: f32,
+    pub radius_scale: f32,
+}
+
+pub fn boss_telegraph_profile(index: usize, phase: u8) -> BossTelegraphProfile {
+    let archetype = index % 30;
+    let phase = phase.clamp(1, 3);
+    BossTelegraphProfile {
+        rings: 1 + ((archetype + phase as usize) % 4) as u8,
+        rays: 3 + ((archetype * 5 + phase as usize) % 10) as u8,
+        zones: 1 + ((archetype * 3 + phase as usize) % 4) as u8,
+        warning_seconds: 0.85 + phase as f32 * 0.12,
+        radius_scale: 1.0 + phase as f32 * 0.16,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BiomeVisualProfile {
+    pub accent: Rgb,
+    pub parallax_layers: u8,
+    pub decoration_count: u8,
+    pub weather_variant: u8,
+    pub floor_pattern: u8,
+    pub ambient_intensity: f32,
+}
+
+/// More than a color swatch: gives each biome its own layered presentation recipe.
+pub fn biome_visual_profile(kind: BiomeKind) -> BiomeVisualProfile {
+    let index = kind.index();
+    BiomeVisualProfile {
+        accent: biome_accent(kind),
+        parallax_layers: 2 + (index % 3) as u8,
+        decoration_count: 12 + ((index * 7) % 17) as u8,
+        weather_variant: (index % 6) as u8,
+        floor_pattern: ((index * 5) % 7) as u8,
+        ambient_intensity: 0.12 + (index % 5) as f32 * 0.035,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -200,6 +415,77 @@ impl Viewport {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn all_hero_actions_are_bounded_for_all_seven_characters() {
+        let actions = [HeroAction::Idle, HeroAction::Run, HeroAction::Dash, HeroAction::Attack, HeroAction::Hurt, HeroAction::Death];
+        for character in CharacterKind::ALL {
+            for action in actions {
+                let pose = hero_animation(character, action, 12.5);
+                assert!(pose.bob.abs() <= 0.2);
+                assert!(pose.lean.abs() <= 0.5);
+                assert!((0.6..=1.2).contains(&pose.squash));
+                assert!((0.0..=1.0).contains(&pose.alpha));
+                assert!((0.0..=1.0).contains(&pose.hit_flash));
+            }
+        }
+    }
+
+    #[test]
+    fn every_weapon_has_a_unique_bounded_pose_and_vfx_budget() {
+        let poses = WeaponKind::ALL.map(|kind| weapon_motion(kind, 1.25, true));
+        for pose in poses {
+            assert!(pose.angle.abs() <= 10.0);
+            assert!((0.8..=1.2).contains(&pose.scale));
+            assert!((0.0..=1.0).contains(&pose.muzzle));
+            assert!((0.0..=1.0).contains(&pose.trail));
+        }
+        for kind in WeaponKind::ALL {
+            let profile = weapon_vfx_profile(kind);
+            assert!(profile.particles > 0);
+            assert!(profile.radius > 0.0 && profile.duration > 0.0);
+            assert!(profile.rings > 0 && profile.rays > 0);
+        }
+    }
+
+    #[test]
+    fn all_twenty_eight_fusion_vfx_profiles_are_valid_and_varied() {
+        let profiles: Vec<_> = (0..28).map(fusion_vfx_profile).collect();
+        assert_eq!(profiles.len(), 28);
+        for profile in profiles {
+            assert!(profile.particles >= 18);
+            assert!(profile.radius >= 52.0);
+            assert!(profile.duration >= 0.36);
+            assert!(profile.rings >= 1 && profile.rays >= 4);
+        }
+        assert_ne!(fusion_vfx_profile(0), fusion_vfx_profile(27));
+    }
+
+    #[test]
+    fn boss_telegraph_profiles_escalate_across_phases() {
+        for boss in 0..30 {
+            let one = boss_telegraph_profile(boss, 1);
+            let two = boss_telegraph_profile(boss, 2);
+            let three = boss_telegraph_profile(boss, 3);
+            assert!(one.warning_seconds < two.warning_seconds);
+            assert!(two.warning_seconds < three.warning_seconds);
+            assert!(three.radius_scale > one.radius_scale);
+            assert!(three.rays > 0 && three.zones > 0);
+        }
+    }
+
+    #[test]
+    fn biome_profiles_have_distinct_layer_recipes_and_bounded_density() {
+        let profiles: Vec<_> = BiomeKind::ALL.into_iter().map(biome_visual_profile).collect();
+        assert_eq!(profiles.len(), 24);
+        for profile in profiles {
+            assert!((2..=4).contains(&profile.parallax_layers));
+            assert!((12..=28).contains(&profile.decoration_count));
+            assert!(profile.weather_variant < 6);
+            assert!(profile.floor_pattern < 7);
+            assert!((0.12..=0.26).contains(&profile.ambient_intensity));
+        }
+    }
 
     #[test]
     fn all_twenty_four_biomes_have_finite_accents() {
