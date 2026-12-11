@@ -10,8 +10,8 @@ use arena::characters::CharacterKind;
 use arena::codex::{self, CodexTab};
 use arena::game::{
     Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
-    RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM,
-    COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
+    RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
+    PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
@@ -19,11 +19,11 @@ use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
 use arena::particles::Burst;
 use arena::profile::{ProfileSummary, TROPHY_NAMES};
-use arena::visual::{self, Quality};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 use arena::tutorial::TutorialState;
+use arena::visual::{self, Quality};
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
@@ -202,9 +202,7 @@ impl PerfRecorder {
                 update_ms,
                 draw_ms,
                 enemies: game.map_or(0, |game| game.enemies.len()),
-                projectiles: game.map_or(0, |game| {
-                    game.bullets.len() + game.enemy_bullets.len()
-                }),
+                projectiles: game.map_or(0, |game| game.bullets.len() + game.enemy_bullets.len()),
                 particles: game.map_or(0, |game| game.particles.len()),
                 hazards: game.map_or(0, |game| game.hazards.len()),
                 boss: game.is_some_and(|game| game.boss.is_some()),
@@ -213,7 +211,10 @@ impl PerfRecorder {
         false
     }
 
-    fn finish(&self, quality: Quality) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
+    fn finish(
+        &self,
+        quality: Quality,
+    ) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
         use std::io::{Error, ErrorKind};
         if self.samples.is_empty() {
             return Err(Error::new(
@@ -250,7 +251,12 @@ impl PerfRecorder {
         let p99 = percentile(&frame_ms, 0.99);
         let average_fps = 1000.0 / mean_frame_ms.max(0.001);
         let one_percent_low = 1000.0 / p99.max(0.001);
-        let max_enemies = self.samples.iter().map(|sample| sample.enemies).max().unwrap_or(0);
+        let max_enemies = self
+            .samples
+            .iter()
+            .map(|sample| sample.enemies)
+            .max()
+            .unwrap_or(0);
         let max_projectiles = self
             .samples
             .iter()
@@ -263,7 +269,12 @@ impl PerfRecorder {
             .map(|sample| sample.particles)
             .max()
             .unwrap_or(0);
-        let max_hazards = self.samples.iter().map(|sample| sample.hazards).max().unwrap_or(0);
+        let max_hazards = self
+            .samples
+            .iter()
+            .map(|sample| sample.hazards)
+            .max()
+            .unwrap_or(0);
         let boss_seen = self.samples.iter().any(|sample| sample.boss);
         let (render_width, render_height) =
             visual::render_dimensions(self.last_size.0, self.last_size.1, quality);
@@ -3561,12 +3572,8 @@ fn draw_run(
         let (target_width, target_height) =
             visual::render_dimensions(screen.x.round() as u32, screen.y.round() as u32, quality);
         let target = render_target_cache.ensure(target_width, target_height);
-        let base_camera = mq::Camera2D::from_display_rect(mq::Rect::new(
-            0.0,
-            0.0,
-            screen.x,
-            screen.y,
-        ));
+        let base_camera =
+            mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, screen.x, screen.y));
         let camera = mq::Camera2D {
             render_target: Some(target.clone()),
             ..base_camera
@@ -5599,7 +5606,11 @@ fn draw_profiler(
         mq::Color::new(0.70, 0.86, 0.70, 1.0),
     );
     mq::draw_text(
-        format!("{} · render {:.0}%", quality.label(), quality.render_scale() * 100.0),
+        format!(
+            "{} · render {:.0}%",
+            quality.label(),
+            quality.render_scale() * 100.0
+        ),
         x + 12.0 * scale,
         y + 127.0 * scale,
         12.0 * scale,
@@ -5717,7 +5728,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     let biome = biomes::for_wave(game.wave);
-    mq::draw_text(biome.name, safe, 84.0 * scale, 16.0 * scale, color(biome.accent));
+    mq::draw_text(
+        biome.name,
+        safe,
+        84.0 * scale,
+        16.0 * scale,
+        color(biome.accent),
+    );
     let (biome_eff, _) = biome.effect_info();
     mq::draw_text(
         format!("ЭФФЕКТ: {}", biome_eff),
@@ -5959,7 +5976,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::Color::new(0.98, 0.42, 0.38, 1.0),
         mq::Color::new(0.72, 0.14, 0.20, 1.0),
     );
-    mq::draw_rectangle(safe, 20.0 * scale, hp_fill, 4.0 * scale, fade(mq::WHITE, 0.22));
+    mq::draw_rectangle(
+        safe,
+        20.0 * scale,
+        hp_fill,
+        4.0 * scale,
+        fade(mq::WHITE, 0.22),
+    );
     if hp_fill > 0.0 {
         mq::draw_circle(
             safe + hp_fill,
@@ -5970,7 +5993,14 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     }
     for tick in 1..5 {
         let tx = safe + hp_width * tick as f32 / 5.0;
-        mq::draw_line(tx, 20.0 * scale, tx, 36.0 * scale, 1.0 * scale, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+        mq::draw_line(
+            tx,
+            20.0 * scale,
+            tx,
+            36.0 * scale,
+            1.0 * scale,
+            mq::Color::new(0.0, 0.0, 0.0, 0.35),
+        );
     }
     mq::draw_text(
         format!("HP {:.0}/{:.0}", game.player.hp.ceil(), game.player.max_hp),
@@ -6032,7 +6062,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(1.0, 0.35, 0.35, 1.0),
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
-        mq::draw_rectangle(x, 76.0 * scale, bar_width * fraction, 3.0 * scale, fade(mq::WHITE, 0.25));
+        mq::draw_rectangle(
+            x,
+            76.0 * scale,
+            bar_width * fraction,
+            3.0 * scale,
+            fade(mq::WHITE, 0.25),
+        );
         let boss_profile = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
@@ -6104,7 +6140,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
     let fps = format!("{} fps", mq::get_fps());
     let fps_size = mq::measure_text(&fps, None, (15.0 * scale) as u16, 1.0);
-    mq::draw_text(&fps, screen.x - fps_size.width - safe, 56.0 * scale, 15.0 * scale, dim);
+    mq::draw_text(
+        &fps,
+        screen.x - fps_size.width - safe,
+        56.0 * scale,
+        15.0 * scale,
+        dim,
+    );
 
     // Оружие и пассивки: две строки чипов.
     let mut wx = safe;
@@ -6129,7 +6171,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.08, 0.10, 0.14, 0.9),
         );
         mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0 * scale, 1.5 * scale, border);
-        mq::draw_text(&text, wx + 9.0 * scale, weapons_y + 17.0 * scale, 15.0 * scale, mq::WHITE);
+        mq::draw_text(
+            &text,
+            wx + 9.0 * scale,
+            weapons_y + 17.0 * scale,
+            15.0 * scale,
+            mq::WHITE,
+        );
         wx += chip_width + 7.0 * scale;
     }
 
