@@ -1,7 +1,7 @@
 ﻿# AGENTS.md — инструкции для агента (Codex / любой coding agent)
 
 Этот файл читается автоматически. Он короткий и обязательный. Подробности — в
-[HANDOFF.md](HANDOFF.md), бэклог — в [NEXT_TASKS.md](NEXT_TASKS.md).
+[HANDOFF.md](HANDOFF.md), план — в [PLAN_7.3-8.0.md](PLAN_7.3-8.0.md).
 
 ## Проект
 
@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 | `src/balance.rs`, `src/bin/balance.rs` | прогон забегов бота, агрегаты, таблица/JSON; CLI-харнесс баланса (без macroquad) |
 | `src/audio.rs` | синтез WAV (осцилляторы/шум/огибающие) + музыкальный луп и звуки |
 | `src/meta.rs` | золото, постоянные улучшения, рекорды, достижения, сейв |
-| `src/characters.rs` | шесть персонажей, три открываются достижениями |
+| `src/characters.rs` | семь героев, часть открывается достижениями |
 | `src/ecs.rs`, `src/spatial.rs`, `src/time.rs` | сущности, grid, фиксированный шаг |
 | `src/camera.rs`, `src/particles.rs`, `src/floating.rs`, `src/math.rs`, `src/rng.rs` | камера/тряска, частицы, текст урона, математика, сид |
 | `src/profile.rs`, `src/menu.rs` | сводка профиля, арсенал и навигация главного меню (headless-тесты) |

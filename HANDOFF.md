@@ -73,7 +73,7 @@
   переименованы в `.yml`; release-workflow валидирует тег против `Cargo.toml`.
 - Детерминизм: отчёт и состояние через 600 шагов сравниваются побитово; `HashMap`
   в `spatial.rs` — только lookup; `SystemTime::now()` — только выбор сида в `main.rs`.
-- Подробности — `CHANGELOG.md`, `docs/` и `VALIDATION_STATUS_5.14.1.md`.
+- Подробности — `CHANGELOG.md`, `docs/` и `VALIDATION_STATUS_7.2.0.md`.
 
 
 ## Изменения 5.8.0
@@ -234,4 +234,4 @@ cargo build --release
 шагах), `had_run` для стартового `Space`, HUD рывка ниже строк momentum, рероллы в
 `gold_spent`, сохранение `gold_spent`/`ability_cooldown` в чекпоинте (необязательные
 ключи, версия не менялась), Issue-шаблоны `.yml`, валидация тега в release-workflow.
-Баланс и матрица — `VALIDATION_STATUS_5.14.1.md`.
+Баланс и матрица — `VALIDATION_STATUS_7.2.0.md`.

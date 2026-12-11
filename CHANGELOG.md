@@ -2,15 +2,15 @@
 
 Полные changelog'и по версиям лежат отдельными файлами:
 
-- [5.13.0 — Boss Dominion](CHANGELOG-5.13.0.md)
-- [5.12.0 — Biome Bestiary](CHANGELOG-5.12.0.md)
-- [5.11.0 — Hidden Dominion](CHANGELOG-5.11.0.md)
-- [5.10.0 — World Dominion](CHANGELOG-5.10.0.md)
-- [5.9.0 — Forgotten Realms](CHANGELOG-5.9.0.md)
-- [5.8.0 — Heroic Ascension](CHANGELOG-5.8.0.md)
-- [5.7.0 — Convergence Ascendant](CHANGELOG-5.7.0.md)
-- [5.6.0 — Riftstorm](CHANGELOG-5.6.0.md)
-- [5.5.0 — Dominion Reforged](CHANGELOG-5.5.0.md)
+- 5.13.0 — Boss Dominion
+- 5.12.0 — Biome Bestiary
+- 5.11.0 — Hidden Dominion
+- 5.10.0 — World Dominion
+- 5.9.0 — Forgotten Realms
+- 5.8.0 — Heroic Ascension
+- 5.7.0 — Convergence Ascendant
+- 5.6.0 — Riftstorm
+- 5.5.0 — Dominion Reforged
 
 ## 7.2.0 — Clean Century
 
