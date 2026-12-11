@@ -3339,7 +3339,7 @@ fn draw_title(
     }
     text_center(
         "1-7 / клик — герой | Enter — старт | C — продолжить | Esc — назад",
-        screen.y - 12.0 * scale,
+        actions[0].y + actions[0].h + 22.0 * scale,
         11.0 * scale,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),
         screen,
