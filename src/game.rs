@@ -4154,6 +4154,8 @@ mod tests {
     #[test]
     fn new_game_applies_saved_loadout_as_common_gear() {
         let mut meta = MetaProgress::default();
+        meta.discover_gear(crate::gear::GearKind::AegisCoil);
+        meta.discover_gear(crate::gear::GearKind::PhaseBoots);
         meta.set_loadout_slot(
             CharacterKind::Ranger,
             0,
