@@ -4,19 +4,22 @@
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
 use arena::biomes;
+use arena::bosses::BossArchetype;
 use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::codex::{self, CodexTab};
 use arena::game::{
-    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, RunMutator,
-    State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
-    PLAYER_RADIUS, WAVES_TO_WIN,
+    Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
+    RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM,
+    COLOR_PLAYER, PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::gear::ItemRarity;
 use arena::math::{Rgba, Vec2};
 use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
+use arena::particles::Burst;
 use arena::profile::{ProfileSummary, TROPHY_NAMES};
+use arena::visual::{self, Quality};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
@@ -28,14 +31,42 @@ use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
 
 const STEP: f32 = 1.0 / 60.0;
 
+fn command_line_value(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let index = args.iter().position(|arg| arg == name)?;
+    args.get(index + 1).cloned()
+}
+
+fn command_line_flag(name: &str) -> bool {
+    std::env::args().any(|arg| arg == name)
+}
+
+fn parse_quality() -> Quality {
+    match command_line_value("--quality").as_deref() {
+        Some("low") => Quality::Low,
+        Some("medium") => Quality::Medium,
+        Some("ultra") => Quality::Ultra,
+        Some("high") | None => Quality::High,
+        Some(_) => Quality::High,
+    }
+}
+
 fn window_conf() -> mq::Conf {
+    let width = command_line_value("--width")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1920)
+        .clamp(1280, 7680);
+    let height = command_line_value("--height")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1080)
+        .clamp(720, 4320);
     mq::Conf {
-        window_title: "Arena Survivor 8.0.0-alpha.1: V8 Foundation".to_owned(),
-        // Помещается на десктоп 1536x960 при масштабе Windows 125%.
-        window_width: 1920,
-        window_height: 1080,
+        window_title: "Arena Survivor 8.0.0".to_owned(),
+        window_width: width,
+        window_height: height,
         high_dpi: true,
         window_resizable: true,
+        fullscreen: command_line_flag("--fullscreen"),
         ..Default::default()
     }
 }
