@@ -1215,6 +1215,15 @@ impl Game {
             shooting: false,
             weapon_mastery: meta.weapon_levels,
         };
+        // Persistent pre-run gear is copied into the run as common-quality items.
+        // No RNG is consumed here, so the deterministic spawn/combat stream is unchanged.
+        for item in meta.loadout(character).into_iter().flatten() {
+            game.gear.push(item);
+            game.gear_quality.push(0);
+        }
+        if !game.gear.is_empty() {
+            game.recompute_stats(meta);
+        }
         if meta.weapon_level(character.starting_weapon()) >= 5 {
             game.weapons[0].level = 2;
         }
@@ -4130,6 +4139,58 @@ mod tests {
         ));
         arcanist.kill_enemy(boss, Vec2::ZERO, EnemyKind::Boss);
         assert!(arcanist.earned_gold >= gold + 25);
+    }
+
+    #[test]
+    fn new_game_applies_saved_loadout_as_common_gear() {
+        let mut meta = MetaProgress::default();
+        meta.set_loadout_slot(
+            CharacterKind::Ranger,
+            0,
+            Some(crate::gear::GearKind::AegisCoil),
+        )
+        .unwrap();
+        meta.set_loadout_slot(
+            CharacterKind::Ranger,
+            1,
+            Some(crate::gear::GearKind::PhaseBoots),
+        )
+        .unwrap();
+
+        let game = Game::new_with_difficulty(
+            CharacterKind::Ranger,
+            &meta,
+            Difficulty::Normal,
+            0x1234,
+        );
+        assert_eq!(
+            game.gear,
+            vec![
+                crate::gear::GearKind::AegisCoil,
+                crate::gear::GearKind::PhaseBoots
+            ]
+        );
+        assert_eq!(game.gear_quality, vec![0, 0]);
+        assert!(game.stats.armor >= 1.0);
+        assert!(game.stats.move_speed > Stats::default().move_speed);
+    }
+
+    #[test]
+    fn empty_legacy_loadout_does_not_change_base_stats() {
+        let meta = MetaProgress::from_text("save_version=2\ngold=100\n");
+        let game = Game::new_with_difficulty(
+            CharacterKind::Ranger,
+            &meta,
+            Difficulty::Normal,
+            0x1234,
+        );
+        let mut expected = Stats::default();
+        meta.apply(&mut expected);
+        CharacterKind::Ranger.apply(&mut expected);
+        crate::hero_traits::HeroTrait::for_character(CharacterKind::Ranger).apply(&mut expected);
+        assert_eq!(game.gear.len(), 0);
+        assert_eq!(game.stats.max_hp, expected.max_hp);
+        assert_eq!(game.stats.move_speed, expected.move_speed);
     }
 
     #[test]
