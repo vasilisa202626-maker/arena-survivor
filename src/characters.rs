@@ -65,8 +65,8 @@ impl CharacterKind {
     pub fn apply(self, stats: &mut Stats) {
         match self {
             CharacterKind::Ranger => {
-                stats.move_speed += 14.0;
-                stats.crit_chance += 0.02;
+                stats.max_hp -= 10.0;
+                stats.cooldown += 0.08;
             }
             CharacterKind::Juggernaut => {
                 stats.max_hp += 28.0;
@@ -89,9 +89,9 @@ impl CharacterKind {
             CharacterKind::Vanguard => {
                 // Аура должна наносить урон в гуще врагов; усиливаем её
                 // выживаемость и убираем чрезмерный штраф к мобильности.
-                stats.max_hp += 68.0;
+                stats.max_hp += 84.0;
                 stats.armor += 3.0;
-                stats.regen += 0.65;
+                stats.regen += 0.85;
                 stats.might += 0.10;
                 stats.move_speed -= 4.0;
             }

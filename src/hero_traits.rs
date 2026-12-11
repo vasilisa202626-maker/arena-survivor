@@ -23,16 +23,16 @@ impl HeroTrait {
         match character {
             CharacterKind::Ranger => Self {
                 name: "Быстрый выстрел",
-                description: "+4% крит. шанса и +10 скорости",
+                description: "+1% крит. шанса и +2 скорости",
                 boss_reward: "лечение на 20% максимального HP",
                 might: 0.0,
                 armor: 0.0,
                 regen: 0.0,
-                move_speed: 10.0,
+                move_speed: 2.0,
                 area: 0.0,
                 cooldown: 0.0,
                 magnet: 0.0,
-                crit_chance: 0.04,
+                crit_chance: 0.01,
                 luck: 0.0,
             },
             CharacterKind::Juggernaut => Self {

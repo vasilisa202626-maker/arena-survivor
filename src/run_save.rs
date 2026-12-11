@@ -84,6 +84,11 @@ pub struct RunCheckpoint {
 }
 
 impl RunCheckpoint {
+    /// Совместимый алиас для старых тестов/вызовов.
+    pub fn from_game(game: &Game) -> Self {
+        Self::capture(game)
+    }
+
     pub fn capture(game: &Game) -> Self {
         Self {
             version: RUN_SAVE_VERSION,
@@ -1102,5 +1107,86 @@ mod p0_2_5_mutator_migration_tests {
             let restored = RunCheckpoint::from_text(&raw).expect("v9 сейв должен мигрировать");
             assert_eq!(restored.mutator, expected);
         }
+    }
+
+    #[test]
+    fn run_checkpoint_preserves_curse_stacks_and_daily_day() {
+        let meta = MetaProgress::default();
+        let mut game = Game::new_daily(20_555, &meta);
+        game.curse_stacks = 4;
+        let cp = RunCheckpoint::from_game(&game);
+        let parsed = RunCheckpoint::from_text(&cp.to_text()).expect("checkpoint should parse");
+        assert_eq!(parsed.curse_stacks, 4);
+        assert_eq!(parsed.daily_day, Some(20_555));
+    }
+
+    #[test]
+    fn run_checkpoint_loads_legacy_save_without_curse_or_daily_keys() {
+        let raw = "run_version=10
+character=0
+difficulty=0
+seed=7
+wave=3
+wave_timer=4
+level=4
+xp=2
+xp_next=30
+hp=80
+max_hp=100
+player_x=0
+player_y=0
+elapsed=40
+kills=12
+earned_gold=9
+gold_collected=5
+shop_might_bonus=0
+shop_magnet_bonus=0
+shop_max_hp_bonus=0
+elite_kills=1
+boss_kills=0
+damage_dealt=120
+damage_taken=20
+xp_collected=40
+rerolls=1
+contract_kind=0
+contract_progress=0
+contract_target=2
+contract_reward=50
+contract_completed=0
+momentum_streak=2
+momentum_best_streak=4
+momentum_grace=1
+momentum_overdrive=0
+momentum_tier=0
+elite_timer=10
+endless=0
+shop_rerolls=0
+weapon=0,8,1
+";
+        let restored = RunCheckpoint::from_text(raw).expect("v10 legacy load");
+        assert_eq!(restored.curse_stacks, 0);
+        assert_eq!(restored.daily_day, None);
+    }
+
+    #[test]
+    fn run_checkpoint_preserves_relics_and_gear_counts() {
+        let meta = MetaProgress::default();
+        let mut game = Game::new(crate::characters::CharacterKind::Ranger, &meta, 11);
+        game.relics.push(crate::relics::RelicKind::ALL[0]);
+        game.gear.push(crate::gear::GearKind::ALL[0]);
+        game.gear_quality.push(2);
+        let cp = RunCheckpoint::from_game(&game);
+        let parsed = RunCheckpoint::from_text(&cp.to_text()).expect("checkpoint roundtrip");
+        assert_eq!(parsed.relics.len(), 1);
+        assert_eq!(parsed.gear.len(), 1);
+    }
+
+    #[test]
+    fn run_checkpoint_rejects_corrupted_header() {
+        assert!(RunCheckpoint::from_text(
+            "invalid_data=1
+"
+        )
+        .is_err());
     }
 }

@@ -85,25 +85,25 @@ impl Difficulty {
 
     pub fn hp_mult(self) -> f32 {
         match self {
-            Difficulty::Normal => 1.15,
-            Difficulty::Cursed => 1.55,
-            Difficulty::Nightmare => 2.40,
+            Difficulty::Normal => 1.40,
+            Difficulty::Cursed => 1.90,
+            Difficulty::Nightmare => 3.10,
         }
     }
 
     pub fn speed_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.10,
-            Difficulty::Cursed => 1.14,
+            Difficulty::Cursed => 1.18,
             Difficulty::Nightmare => 1.25,
         }
     }
 
     pub fn damage_mult(self) -> f32 {
         match self {
-            Difficulty::Normal => 1.05,
-            Difficulty::Cursed => 1.34,
-            Difficulty::Nightmare => 1.90,
+            Difficulty::Normal => 1.18,
+            Difficulty::Cursed => 1.60,
+            Difficulty::Nightmare => 2.30,
         }
     }
 
@@ -1069,6 +1069,8 @@ pub struct Game {
     pub hazards: Vec<Hazard>,
     /// Timer for deterministic, biome-specific arena hazard pulses.
     pub biome_hazard_timer: f32,
+    /// Кратковременное замедление от биомной опасности (зоны/погода).
+    pub environment_slow: f32,
     pub boss_beams: Vec<BossBeam>,
     pub events: Vec<GameEvent>,
     /// Статистика забега.
@@ -1183,6 +1185,7 @@ impl Game {
             mines: Vec::new(),
             hazards: Vec::new(),
             biome_hazard_timer: 8.0,
+            environment_slow: 0.0,
             boss_beams: Vec::new(),
             events: Vec::new(),
             damage_dealt: 0.0,
@@ -1542,6 +1545,7 @@ impl Game {
         self.camera.shake.update(dt);
         self.muzzle_flash = (self.muzzle_flash - dt * 6.0).max(0.0);
         self.flash = (self.flash - dt * 3.5).max(0.0);
+        self.environment_slow = (self.environment_slow - dt).max(0.0);
         let orbit_speed = if self.weapon_mastery[WeaponKind::Orbit.index()] >= 3 {
             2.42
         } else {
@@ -1623,7 +1627,13 @@ impl Game {
     }
 
     fn move_player(&mut self, dt: f32, input: &InputState) {
-        let speed = self.stats.move_speed.max(60.0);
+        let biome_speed = crate::biomes::for_wave(self.wave).combat_modifiers().0;
+        let slow = if self.environment_slow > 0.0 {
+            0.75
+        } else {
+            1.0
+        };
+        let speed = (self.stats.move_speed * biome_speed * slow).max(60.0);
         self.player.pos += input.move_dir.normalized() * speed * dt;
         if self.dash_timer > 0.0 {
             self.player.pos += self.dash_dir * DASH_SPEED * dt;
@@ -1760,11 +1770,15 @@ impl Game {
             let phase_plan = boss_profile.phase_plan(enemy.boss_phase);
             let phase_attacks = phase_plan.attacks;
             let attack_warning = phase_plan.warning_seconds as f32 / 1000.0;
-            let can_charge = phase_attacks.contains(&BossAttack::Charge);
+            let can_charge = phase_attacks.contains(&BossAttack::Charge)
+                || phase_attacks.contains(&BossAttack::BlinkStrike);
             let can_summon = phase_attacks.contains(&BossAttack::Summon);
-            let can_volley = phase_attacks.contains(&BossAttack::Volley);
+            let can_volley = phase_attacks.contains(&BossAttack::Volley)
+                || phase_attacks.contains(&BossAttack::NovaRing);
             let can_hazard = phase_attacks.contains(&BossAttack::GroundRupture)
-                || phase_attacks.contains(&BossAttack::Minefield);
+                || phase_attacks.contains(&BossAttack::Minefield)
+                || phase_attacks.contains(&BossAttack::Barricade)
+                || phase_attacks.contains(&BossAttack::GravityPulse);
             let can_beam = phase_attacks.contains(&BossAttack::BeamSweep);
             if can_charge && charge_cooldown <= 0.0 && charge_time <= 0.0 {
                 new_charge_dir = (player_pos - enemy.pos).normalized();
@@ -1887,6 +1901,25 @@ impl Game {
                             damage: 15.0 * self.difficulty.damage_mult(),
                         });
                     }
+                } else if phase_attacks.contains(&BossAttack::Barricade) {
+                    let dir = (player_pos - enemy.pos).normalized();
+                    let perp = Vec2::new(-dir.y, dir.x);
+                    let center = arena_rect().clamp_point(player_pos + dir * 45.0, 90.0);
+                    for offset in [-110.0_f32, 0.0, 110.0] {
+                        self.hazards.push(Hazard {
+                            pos: arena_rect().clamp_point(center + perp * offset, 70.0),
+                            radius: if enemy.boss_phase >= 3 { 64.0 } else { 56.0 },
+                            warn: attack_warning,
+                            damage: 16.0 * self.difficulty.damage_mult(),
+                        });
+                    }
+                } else if phase_attacks.contains(&BossAttack::GravityPulse) {
+                    self.hazards.push(Hazard {
+                        pos: arena_rect().clamp_point(player_pos, 96.0),
+                        radius: if enemy.boss_phase >= 3 { 148.0 } else { 122.0 },
+                        warn: attack_warning,
+                        damage: 15.0 * self.difficulty.damage_mult(),
+                    });
                 } else {
                     let count = if enemy.enraged { 3 } else { 2 };
                     for _ in 0..count {
@@ -2022,6 +2055,7 @@ impl Game {
         };
         self.aim_dir = aim_dir;
 
+        let biome_cooldown = crate::biomes::for_wave(self.wave).combat_modifiers().1;
         let mut hits: Vec<Hit> = Vec::new();
         let mut new_bullets: Vec<Bullet> = Vec::new();
         let fusions = crate::fusion::active_fusions(&self.weapons);
@@ -2043,7 +2077,7 @@ impl Game {
                 * self.stats.cooldown
                 * self.momentum.cooldown_multiplier())
             .max(0.05);
-            self.weapons[weapon_index].timer -= dt;
+            self.weapons[weapon_index].timer -= dt * biome_cooldown;
             if self.weapons[weapon_index].timer > 0.0 {
                 continue;
             }
@@ -2576,14 +2610,15 @@ impl Game {
                     .unwrap_or(BossArchetype::Warden)
                     .profile();
                 let hp_fraction = enemy.hp / enemy.max_hp;
-                if enemy.boss_phase == 1 && hp_fraction <= profile.phase_two_at {
-                    enemy.boss_phase = 2;
-                    enemy.enraged = true;
-                    enraged.push((enemy.pos, enemy.boss_phase));
-                } else if enemy.boss_phase == 2 && hp_fraction <= profile.phase_three_at {
-                    enemy.boss_phase = 3;
-                    enemy.speed *= 1.18;
-                    enemy.damage *= 1.15;
+                let next_phase = profile.archetype.phase_for(hp_fraction, enemy.boss_phase);
+                if next_phase > enemy.boss_phase {
+                    enemy.boss_phase = next_phase;
+                    if next_phase == 2 {
+                        enemy.enraged = true;
+                    } else {
+                        enemy.speed *= 1.18;
+                        enemy.damage *= 1.15;
+                    }
                     enraged.push((enemy.pos, enemy.boss_phase));
                 }
             }
@@ -2949,6 +2984,7 @@ impl Game {
             self.player.hp -= damage_taken;
             self.player.invuln = 0.45;
             self.damage_taken += damage_taken as f64;
+            self.environment_slow = self.environment_slow.max(1.2);
             self.flash = 0.45;
             self.events.push(GameEvent::Hurt);
             self.float_texts.spawn(
@@ -3676,11 +3712,7 @@ impl Game {
     fn spawn_boss(&mut self) {
         let pos = self.spawn_position();
         let wave_scale = boss_hp_scale(self.wave, self.difficulty);
-        let archetype = if matches!(self.wave, 24 | 30) {
-            BossArchetype::for_wave(self.wave)
-        } else {
-            BossArchetype::for_biome(crate::biomes::for_wave(self.wave).kind)
-        };
+        let archetype = BossArchetype::encounter(self.wave);
         let profile = archetype.profile();
         let mut boss = Enemy::new(
             EnemyKind::Boss,
@@ -3781,6 +3813,23 @@ impl Game {
     pub fn time_left(&self) -> f32 {
         let total = WAVES_TO_WIN as f32 * WAVE_INTERVAL;
         (total - self.elapsed).max(0.0)
+    }
+
+    pub const MAX_CURSE_STACKS: u8 = 5;
+
+    /// (stacks, enemy_hp_bonus_pct, xp_bonus_pct, gold_bonus_pct).
+    pub fn curse_summary(&self) -> (u8, u32, u32, u32) {
+        let s = self.curse_stacks.min(Self::MAX_CURSE_STACKS) as u32;
+        (s as u8, s * 12, s * 15, s * 20)
+    }
+
+    pub fn add_curse_stack(&mut self) -> bool {
+        if self.curse_stacks < Self::MAX_CURSE_STACKS {
+            self.curse_stacks += 1;
+            true
+        } else {
+            false
+        }
     }
 
     pub fn gold_earned(&self) -> u64 {
@@ -5043,5 +5092,60 @@ mod tests {
         );
         assert!(matches!(game.state, State::GameOver));
         assert_eq!(game.wave, wave, "R обрабатывает main: выход в меню");
+    }
+
+    #[test]
+    fn curse_stacks_cap_at_five_and_daily_params_are_deterministic() {
+        let meta = MetaProgress::default();
+        let mut game = Game::new(CharacterKind::Ranger, &meta, 7);
+        for _ in 0..8 {
+            game.add_curse_stack();
+        }
+        assert_eq!(game.curse_summary(), (5, 60, 75, 100));
+
+        let d1 = Game::daily_params(20_500);
+        let d2 = Game::daily_params(20_500);
+        let d3 = Game::daily_params(20_501);
+        assert_eq!(d1, d2);
+        assert_ne!(d1.2, d3.2);
+    }
+
+    #[test]
+    fn curse_summary_scales_linearly_per_stack() {
+        let meta = MetaProgress::default();
+        let mut game = Game::new(CharacterKind::Ranger, &meta, 1);
+        assert_eq!(game.curse_summary(), (0, 0, 0, 0));
+        assert!(game.add_curse_stack());
+        assert_eq!(game.curse_summary(), (1, 12, 15, 20));
+    }
+
+    #[test]
+    fn add_curse_stack_returns_false_after_five() {
+        let meta = MetaProgress::default();
+        let mut game = Game::new(CharacterKind::Ranger, &meta, 2);
+        for _ in 0..5 {
+            assert!(game.add_curse_stack());
+        }
+        assert!(!game.add_curse_stack());
+        assert_eq!(game.curse_stacks, 5);
+    }
+
+    #[test]
+    fn boss_blink_and_barricade_attacks_exist_in_roster() {
+        let has_barricade = crate::bosses::BossArchetype::ALL
+            .iter()
+            .any(|b| b.phase_plan(3).attacks.contains(&BossAttack::Barricade));
+        let has_blink = crate::bosses::BossArchetype::ALL
+            .iter()
+            .any(|b| b.phase_plan(3).attacks.contains(&BossAttack::BlinkStrike));
+        assert!(has_barricade && has_blink);
+    }
+
+    #[test]
+    fn biome_combat_modifiers_keep_player_speed_above_floor() {
+        for (i, _) in crate::biomes::BiomeKind::ALL.iter().enumerate() {
+            let (ps, _) = crate::biomes::for_wave((i as u32) * 4 + 1).combat_modifiers();
+            assert!(Stats::default().move_speed * ps > 150.0);
+        }
     }
 }

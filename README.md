@@ -1,6 +1,17 @@
-# Arena Survivor 7.3.0 — Content & Balance Milestone (M1)
+# Arena Survivor 7.4.0 — Depth & UX Milestone (M2) — Content & Balance Milestone (M1)
 
 Репозиторий: <https://github.com/vasilisa202626-maker/arena-survivor>
+
+## Что нового в 7.4.0 — Milestone M2 (Depth & UX)
+
+- **M2.1**: Все 30 боссов получили уникальные 3-фазные планы атак без клонов `*_FINAL`, `BossMechanic` и пороги фаз на HUD (`src/bosses.rs`, `src/game.rs`, `src/main.rs`).
+- **M2.2**: Все 24 биома получили декларативный `BIOME_CATALOG`, уникальные `hazard_profile`, `effect_info()` и сбалансированные `combat_modifiers()` (`src/biomes.rs`, `src/game.rs`, `src/main.rs`).
+- **M2.3**: Раздел **КОДЕКС** в профиле (Биомы 24 / Боссы 30 / Реликвии 48 / Снаряжение 40) с сохранением открытий в `meta.sav` (`src/codex.rs`, `src/meta.rs`, `src/main.rs`).
+- **M2.4**: Туториал первого забега (`src/tutorial.rs`), тултипы карточек левелапа и магазина, читаемый экран итогов (`src/main.rs`).
+- **M2.5**: Глубина проклятий (до 5 стаков, `curse_summary`), ежедневный забег (UTC-сид, серия, награда) и исправление `/24` в профиле.
+- **M2.6**: +40 модульных тестов (итого **250** `#[test]` в `src/`).
+
+Статус `cargo fmt`/`build`/`test`/`clippy` и 54-batch баланса: **не проверено** (в среде подготовки отсутствует Rust/Cargo).
 
 ## Что нового в 7.3.0 — Milestone M1
 

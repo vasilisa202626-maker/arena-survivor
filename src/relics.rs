@@ -106,6 +106,10 @@ impl RelicKind {
         Self::AstralHeart,
     ];
     pub const MAX_SLOTS: usize = 3;
+    pub fn index(self) -> usize {
+        Self::ALL.iter().position(|r| *r == self).unwrap_or(0)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::EmberCore => "Угольное сердце",

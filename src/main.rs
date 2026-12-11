@@ -6,6 +6,7 @@
 use arena::biomes;
 use arena::bot::Bot;
 use arena::characters::CharacterKind;
+use arena::codex::{self, CodexTab};
 use arena::game::{
     Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, RunMutator,
     State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
@@ -19,6 +20,7 @@ use arena::profile::{ProfileSummary, TROPHY_NAMES};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
+use arena::tutorial::TutorialState;
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
@@ -28,7 +30,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 7.3.0: Milestone M1".to_owned(),
+        window_title: "Arena Survivor 7.4.0: Milestone M2".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -257,6 +259,11 @@ async fn main() {
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
     let mut profiler_on = false;
+    let mut profile_tab: usize = 0;
+    let mut tutorial = TutorialState::new(meta.tutorial_seen);
+    let mut codex_tab = CodexTab::ALL[0];
+    let mut codex_selected: usize = 0;
+    let mut codex_scroll: usize = 0;
     // Разовые нажатия копятся до первого шага симуляции: на 144 Гц в большинстве
     // кадров 0 шагов, и нажатие иначе просто терялось.
     let mut pending_edges = InputState::default();
@@ -666,9 +673,86 @@ async fn main() {
                 }
             }
             Screen::Profile { origin } => {
+                if mq::is_key_pressed(mq::KeyCode::C) {
+                    profile_tab = 1 - profile_tab;
+                }
+                if profile_tab == 1 {
+                    let entries_len = codex_tab.total_count();
+                    if mq::is_key_pressed(mq::KeyCode::Q) || mq::is_key_pressed(mq::KeyCode::Left) {
+                        let idx = (codex_tab.index() + 3) % 4;
+                        codex_tab = CodexTab::ALL[idx];
+                        codex_selected = 0;
+                        codex_scroll = 0;
+                    } else if mq::is_key_pressed(mq::KeyCode::E)
+                        || mq::is_key_pressed(mq::KeyCode::Right)
+                    {
+                        let idx = (codex_tab.index() + 1) % 4;
+                        codex_tab = CodexTab::ALL[idx];
+                        codex_selected = 0;
+                        codex_scroll = 0;
+                    } else if mq::is_key_pressed(mq::KeyCode::Up)
+                        || mq::is_key_pressed(mq::KeyCode::W)
+                    {
+                        codex_selected = codex_selected.saturating_sub(1);
+                        if codex_selected < codex_scroll {
+                            codex_scroll = codex_selected;
+                        }
+                    } else if mq::is_key_pressed(mq::KeyCode::Down)
+                        || mq::is_key_pressed(mq::KeyCode::S)
+                    {
+                        if codex_selected + 1 < entries_len {
+                            codex_selected += 1;
+                        }
+                        if codex_selected >= codex_scroll + 10 {
+                            codex_scroll = codex_selected.saturating_sub(9);
+                        }
+                    }
+                }
                 if let Some(pointer) = pointer_click() {
+                    let pointer_pos = mq::vec2(pointer.0, pointer.1);
+                    let right_x = screen_size.x * 0.52;
+                    let right_w = screen_size.x * 0.42;
+                    let top = screen_size.y * 0.13;
+                    let tab_w = (right_w - 44.0) * 0.5;
+                    let tab0 = mq::Rect::new(right_x + 18.0, top + 8.0, tab_w, 24.0);
+                    let tab1 = mq::Rect::new(right_x + 26.0 + tab_w, top + 8.0, tab_w, 24.0);
                     let (back, shop) = profile_action_rects(screen_size);
-                    if back.contains(pointer) {
+                    if tab0.contains(pointer_pos) {
+                        profile_tab = 0;
+                    } else if tab1.contains(pointer_pos) {
+                        profile_tab = 1;
+                    } else if profile_tab == 1 {
+                        let sub_w = (right_w - 36.0 - 18.0) / 4.0;
+                        for (idx, tab) in CodexTab::ALL.iter().enumerate() {
+                            let sub_r = mq::Rect::new(
+                                right_x + 18.0 + idx as f32 * (sub_w + 6.0),
+                                top + 40.0,
+                                sub_w,
+                                22.0,
+                            );
+                            if sub_r.contains(pointer_pos) {
+                                codex_tab = *tab;
+                                codex_selected = 0;
+                                codex_scroll = 0;
+                            }
+                        }
+                        let entries_len = codex_tab.total_count();
+                        for row in 0..10 {
+                            let idx = codex_scroll + row;
+                            if idx >= entries_len {
+                                break;
+                            }
+                            let row_r = mq::Rect::new(
+                                right_x + 18.0,
+                                top + 72.0 + row as f32 * 24.0,
+                                right_w - 36.0,
+                                22.0,
+                            );
+                            if row_r.contains(pointer_pos) {
+                                codex_selected = idx;
+                            }
+                        }
+                    } else if back.contains(pointer) {
                         next_screen = Some(match *origin {
                             MenuOrigin::Main => Screen::MainMenu { selected: 1 },
                             MenuOrigin::Title => Screen::Title {
@@ -785,6 +869,17 @@ async fn main() {
             for event in events {
                 bank.handle(event, muted, &mut cooldowns);
             }
+            if matches!(game.state, State::Playing) && !tutorial.is_done() {
+                let moved = input.move_dir.len_sq() > 0.01;
+                let aimed = input.shoot || input.aim.len_sq() > 0.01;
+                let dashed = input.ability || game.dash_timer > 0.0;
+                let paused = input.toggle_pause || mq::is_key_pressed(mq::KeyCode::Escape);
+                let skip = mq::is_key_pressed(mq::KeyCode::F1);
+                if tutorial.update(frame_dt as f32, moved, aimed, dashed, paused, skip) {
+                    meta.tutorial_seen = true;
+                    save_meta(&meta, save_path.as_deref());
+                }
+            }
 
             if matches!(game.state, State::Shop) {
                 if checkpoint_saved_wave != Some(game.wave)
@@ -868,6 +963,23 @@ async fn main() {
                     game.gold_earned(),
                 );
                 meta.record_weapon_damage(&game.weapon_damage);
+                for w in 1..=game.wave.max(1) {
+                    meta.discover_biome(biomes::for_wave(w).kind);
+                }
+                for w in (3..=game.wave).step_by(3) {
+                    let boss = if matches!(w, 24 | 30) {
+                        arena::bosses::BossArchetype::for_wave(w)
+                    } else {
+                        arena::bosses::BossArchetype::for_biome(biomes::for_wave(w).kind)
+                    };
+                    meta.discover_boss(boss);
+                }
+                for &relic in &game.relics {
+                    meta.discover_relic(relic);
+                }
+                for &gear in &game.gear {
+                    meta.discover_gear(gear);
+                }
                 if let Some(day) = game.daily_day {
                     let daily_bonus =
                         meta.complete_daily(day, game.wave, matches!(game.state, State::Victory));
@@ -971,6 +1083,36 @@ async fn main() {
 
         if let Some(game) = run.as_ref() {
             draw_run(game, screen_size, muted);
+            if matches!(game.state, State::Playing) && !tutorial.is_done() {
+                let box_w = (screen_size.x * 0.56).min(640.0);
+                let bx = (screen_size.x - box_w) * 0.5;
+                let by = screen_size.y - 84.0;
+                mq::draw_rectangle(bx, by, box_w, 54.0, mq::Color::new(0.06, 0.09, 0.14, 0.90));
+                mq::draw_rectangle_lines(
+                    bx,
+                    by,
+                    box_w,
+                    54.0,
+                    1.5,
+                    mq::Color::new(0.35, 0.92, 0.82, 0.85),
+                );
+                draw_text_clipped(
+                    tutorial.title(),
+                    bx + 16.0,
+                    by + 20.0,
+                    14.0,
+                    mq::Color::new(0.42, 0.95, 0.85, 1.0),
+                    box_w - 32.0,
+                );
+                draw_text_clipped(
+                    tutorial.hint(),
+                    bx + 16.0,
+                    by + 40.0,
+                    13.0,
+                    mq::Color::new(0.86, 0.90, 0.96, 1.0),
+                    box_w - 32.0,
+                );
+            }
         } else {
             match &screen {
                 Screen::MainMenu { selected } => draw_main_menu(&meta, *selected, screen_size),
@@ -979,7 +1121,14 @@ async fn main() {
                     difficulty,
                 } => draw_title(&meta, *selected, *difficulty, saved_mutator, screen_size),
                 Screen::MetaShop { message, .. } => draw_meta_shop(&meta, message, screen_size),
-                Screen::Profile { .. } => draw_profile(&meta, screen_size),
+                Screen::Profile { .. } => draw_profile(
+                    &meta,
+                    profile_tab,
+                    codex_tab,
+                    codex_selected,
+                    codex_scroll,
+                    screen_size,
+                ),
             }
         }
         draw_toasts(&toasts, screen_size);
@@ -1854,7 +2003,14 @@ fn draw_hero_icon(character: CharacterKind, center: Vec2, size: f32, time: f32) 
     }
 }
 
-fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
+fn draw_profile(
+    meta: &MetaProgress,
+    profile_tab: usize,
+    codex_tab: CodexTab,
+    codex_selected: usize,
+    codex_scroll: usize,
+    screen: mq::Vec2,
+) {
     let time = mq::get_time() as f32;
     draw_menu_background(screen, time);
     let summary = ProfileSummary::from_meta(meta);
@@ -1927,7 +2083,10 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
                 summary.achievement_percent()
             ),
         ),
-        ("биомы открыто", format!("{}/142", summary.biomes_reached)),
+        (
+            "биомы открыто",
+            format!("{}/24", summary.biomes_reached.min(24)),
+        ),
         (
             "ежедневный рекорд",
             if summary.best_daily_wave > 0 {
@@ -2119,13 +2278,160 @@ fn draw_profile(meta: &MetaProgress, screen: mq::Vec2) {
         right_h,
         mq::Color::new(0.30, 0.44, 0.40, 1.0),
     );
-    mq::draw_text(
-        "ДОСТИЖЕНИЯ",
-        right_x + 18.0,
-        top + 26.0,
-        15.0,
-        mq::Color::new(0.75, 0.90, 0.82, 1.0),
-    );
+    let tab_w = (right_w - 44.0) * 0.5;
+    for (idx, label) in ["ДОСТИЖЕНИЯ", "КОДЕКС"].iter().enumerate() {
+        let tx = right_x + 18.0 + idx as f32 * (tab_w + 8.0);
+        let active = profile_tab == idx;
+        mq::draw_rectangle(
+            tx,
+            top + 8.0,
+            tab_w,
+            24.0,
+            if active {
+                mq::Color::new(0.18, 0.34, 0.36, 0.95)
+            } else {
+                mq::Color::new(0.10, 0.14, 0.20, 0.85)
+            },
+        );
+        mq::draw_rectangle_lines(
+            tx,
+            top + 8.0,
+            tab_w,
+            24.0,
+            1.4,
+            if active {
+                mq::Color::new(0.42, 0.92, 0.82, 0.95)
+            } else {
+                mq::Color::new(0.28, 0.36, 0.44, 0.70)
+            },
+        );
+        mq::draw_text(
+            label,
+            tx + 12.0,
+            top + 25.0,
+            13.0,
+            if active {
+                mq::WHITE
+            } else {
+                mq::Color::new(0.62, 0.70, 0.78, 1.0)
+            },
+        );
+    }
+    if profile_tab == 1 {
+        let (cb, cbo, cr, cg) = meta.codex_counts();
+        let sub_w = (right_w - 36.0 - 18.0) / 4.0;
+        let discovered_counts = [cb, cbo, cr, cg];
+        for (idx, tab) in CodexTab::ALL.iter().enumerate() {
+            let sx = right_x + 18.0 + idx as f32 * (sub_w + 6.0);
+            let active = codex_tab == *tab;
+            mq::draw_rectangle(
+                sx,
+                top + 40.0,
+                sub_w,
+                22.0,
+                if active {
+                    mq::Color::new(0.20, 0.28, 0.40, 0.95)
+                } else {
+                    mq::Color::new(0.08, 0.11, 0.16, 0.85)
+                },
+            );
+            let short = match tab {
+                CodexTab::Biomes => format!("Биомы {}/24", discovered_counts[0]),
+                CodexTab::Bosses => format!("Боссы {}/30", discovered_counts[1]),
+                CodexTab::Relics => format!("Рел. {}/48", discovered_counts[2]),
+                CodexTab::Gear => format!("Снар. {}/40", discovered_counts[3]),
+            };
+            draw_text_clipped(
+                &short,
+                sx + 6.0,
+                top + 55.0,
+                11.0,
+                if active {
+                    mq::WHITE
+                } else {
+                    mq::Color::new(0.65, 0.72, 0.80, 1.0)
+                },
+                sub_w - 10.0,
+            );
+        }
+        let entries = codex::entries_for_tab(codex_tab, meta);
+        let sel = codex_selected.min(entries.len().saturating_sub(1));
+        for row in 0..10 {
+            let idx = codex_scroll + row;
+            if idx >= entries.len() {
+                break;
+            }
+            let entry = &entries[idx];
+            let ry = top + 72.0 + row as f32 * 24.0;
+            let is_sel = idx == sel;
+            if is_sel {
+                mq::draw_rectangle(
+                    right_x + 18.0,
+                    ry,
+                    right_w - 36.0,
+                    22.0,
+                    mq::Color::new(0.18, 0.30, 0.38, 0.85),
+                );
+            }
+            let marker = if entry.discovered { "[x]" } else { "[ ]" };
+            let tint = if entry.discovered {
+                mq::Color::new(0.75, 0.96, 0.84, 1.0)
+            } else {
+                mq::Color::new(0.55, 0.62, 0.70, 1.0)
+            };
+            draw_text_clipped(
+                &format!("{} {} — {}", marker, entry.title, entry.subtitle),
+                right_x + 24.0,
+                ry + 15.0,
+                12.0,
+                tint,
+                right_w - 48.0,
+            );
+        }
+        if let Some(entry) = entries.get(sel) {
+            let box_y = top + right_h - 110.0;
+            mq::draw_rectangle(
+                right_x + 18.0,
+                box_y,
+                right_w - 36.0,
+                96.0,
+                mq::Color::new(0.08, 0.11, 0.16, 0.92),
+            );
+            draw_text_clipped(
+                entry.title,
+                right_x + 26.0,
+                box_y + 20.0,
+                14.0,
+                mq::Color::new(0.95, 0.88, 0.55, 1.0),
+                right_w - 52.0,
+            );
+            draw_text_clipped(
+                &entry.subtitle,
+                right_x + 26.0,
+                box_y + 40.0,
+                12.0,
+                mq::Color::new(0.80, 0.88, 0.95, 1.0),
+                right_w - 52.0,
+            );
+            draw_text_clipped(
+                &entry.detail,
+                right_x + 26.0,
+                box_y + 60.0,
+                11.5,
+                mq::Color::new(0.70, 0.78, 0.86, 1.0),
+                right_w - 52.0,
+            );
+            draw_text_clipped(
+                &format!("Источник: {}", entry.source),
+                right_x + 26.0,
+                box_y + 80.0,
+                11.0,
+                mq::Color::new(0.56, 0.74, 0.68, 1.0),
+                right_w - 52.0,
+            );
+        }
+        return;
+    }
     progress_bar(
         right_x + 18.0,
         top + 34.0,
@@ -4799,6 +5105,14 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
 
     let biome = biomes::for_wave(game.wave);
     mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    let (biome_eff, _) = biome.effect_info();
+    mq::draw_text(
+        format!("ЭФФЕКТ: {}", biome_eff),
+        22.0,
+        102.0,
+        13.0,
+        fade(color(biome.accent), 0.88),
+    );
     let mut hud_y = 122.0;
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
@@ -5106,7 +5420,15 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
         mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
-        for marker in [0.30_f32, 0.66_f32] {
+        let boss_profile = game
+            .boss
+            .and_then(|entity| game.enemies.get(entity))
+            .and_then(|enemy| enemy.boss_archetype)
+            .map(|archetype| archetype.profile());
+        let (m3, m2) = boss_profile
+            .map(|p| (p.phase_three_at, p.phase_two_at))
+            .unwrap_or((0.30, 0.66));
+        for marker in [m3, m2] {
             let tx = x + bar_width * marker;
             mq::draw_line(
                 tx,
@@ -5117,19 +5439,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 mq::Color::new(1.0, 0.92, 0.55, 0.72),
             );
         }
-        let (boss_name, boss_title) = game
-            .boss
-            .and_then(|entity| game.enemies.get(entity))
-            .and_then(|enemy| enemy.boss_archetype)
-            .map(|archetype| {
-                let p = archetype.profile();
-                (p.name, p.title)
-            })
-            .unwrap_or(("БОСС", ""));
-        let boss_label = if boss_title.is_empty() {
-            boss_name.to_string()
-        } else {
-            format!("{} — {}", boss_name, boss_title)
+        let boss_label = match boss_profile {
+            Some(p) => format!("{} — {} [{}]", p.name, p.title, p.mechanic.name()),
+            None => "БОСС".to_string(),
         };
         mq::draw_text(
             &boss_label,
@@ -5348,6 +5660,14 @@ fn draw_crosshair() {
 }
 
 fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
+    let shop_rects = intermission_shop_card_rects(
+        screen,
+        game.shop
+            .as_ref()
+            .map(|shop| shop.offers.len())
+            .unwrap_or(0),
+    );
+    let mouse = mq::mouse_position();
     mq::draw_rectangle(
         0.0,
         0.0,
@@ -5467,6 +5787,24 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
             );
             mq::draw_text("нажмите для покупки", x + 14.0, y + 174.0, 13.0, accent);
         }
+        if let Some((_, offer)) = shop
+            .offers
+            .iter()
+            .enumerate()
+            .find(|(idx, _)| shop_rects.get(*idx).is_some_and(|r| r.contains(mouse)))
+        {
+            text_center(
+                &format!(
+                    "ПОДСКАЗКА: {} — {}",
+                    offer.item.name(),
+                    offer.item.description()
+                ),
+                y + card_height + 26.0,
+                14.5,
+                mq::Color::new(0.88, 0.92, 0.98, 1.0),
+                screen,
+            );
+        }
         text_center(
             &format!(
                 "R - обновить товары ({} золота) | S - начать следующую волну",
@@ -5481,6 +5819,8 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
 }
 
 fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
+    let level_rects = level_up_card_rects(screen, choices.len());
+    let mouse = mq::mouse_position();
     mq::draw_rectangle(
         0.0,
         0.0,
@@ -5596,6 +5936,19 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.45, 0.52, 0.62, 1.0)
             },
+        );
+    }
+    if let Some((_, choice)) = choices
+        .iter()
+        .enumerate()
+        .find(|(idx, _)| level_rects.get(*idx).is_some_and(|r| r.contains(mouse)))
+    {
+        text_center(
+            &format!("ПОДСКАЗКА: {} — {}", choice.title(), choice.description()),
+            screen.y * 0.82,
+            15.0,
+            mq::Color::new(0.88, 0.93, 0.98, 1.0),
+            screen,
         );
     }
 }
@@ -5718,6 +6071,19 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
             );
         }
     }
+    text_center(
+        &format!(
+            "Реликвии: {} | Снаряжение: {} | Проклятие: {}/5 | Боссы: {}",
+            game.relics.len(),
+            game.gear.len(),
+            game.curse_stacks,
+            game.boss_kills
+        ),
+        screen.y * 0.38 + 198.0,
+        14.0,
+        mq::Color::new(0.78, 0.86, 0.92, 1.0),
+        screen,
+    );
     let (menu, profile, again) = end_action_rects(screen);
     let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
     draw_action_button(menu, "В МЕНЮ", accent, false);

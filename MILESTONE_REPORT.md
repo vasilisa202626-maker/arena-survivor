@@ -1,49 +1,58 @@
-# Отчёт по Milestone M1 — Arena Survivor 7.3.0
+# Отчёт по Milestone M2 — Arena Survivor 7.4.0 (Depth & UX)
 
-- **Базовый коммит**: `5bb133c` (`baseline 7.2.5 (5360b50)`)
-- **Целевая версия**: `7.3.0` (7 линейных коммитов в `arena-7.3.0.bundle`)
+- **Базовый коммит**: `d5e7689` (`baseline 7.3.0 (f478b87)`)
+- **Целевая версия**: `7.4.0` (7 линейных коммитов в `arena-7.4.0.bundle`)
 
-## Таблица «было / стало» по M1
+## Таблица «было → стало» по M2.1–M2.7
 
-| Категория | Было (7.2.5) | Стало (7.3.0) | Коммит | Файлы |
+| Этап | Было (7.3.0) | Стало (7.4.0) | Коммит | Файлы |
 | --- | --- | --- | --- | --- |
-| `EliteAffix` | 61 | 24 | M1.1 | `src/game.rs`, `src/main.rs` |
-| `ArenaEventKind` | 142 | 44 | M1.2 | `src/arena_events.rs` |
-| `BiomeKind` | 142 | 24 | M1.3 | `src/biomes.rs`, `src/arena_events.rs`, `src/bosses.rs`, `src/trials.rs`, `src/secret_rooms.rs`, `src/game.rs`, `src/main.rs` |
-| `BossArchetype` | 145 | 30 (28 + 2 тайных) | M1.4 | `src/bosses.rs` |
-| Баланс | Normal 23.7% (перекос 10–42%), Cursed 12.3% | Целевая корректировка героев и `Cursed` | M1.5 | `src/characters.rs`, `src/game.rs`, `BALANCE_RATIONALE.md` |
-| Тесты / декларативность | Ручные подмножества | `BiomeKind::ALL` + тесты уникальности | M1.6 | `src/biomes.rs`, `src/trials.rs`, `src/secret_rooms.rs`, `src/bosses.rs`, `src/arena_events.rs` |
-| Документация и релиз | `7.2.5` | `7.3.0` | M1.7 | `Cargo.toml`, `README.md`, `HANDOFF.md`, `AGENTS.md`, `CHANGELOG.md`, `SAVE_COMPATIBILITY.md`, `MILESTONE_REPORT.md` |
+| M2.1 Боссы (30) | Клоны `*_FINAL` у 21 босса | 30 уникальных 3-фазных прогрессий в `BOSS_CATALOG`, 10 `BossMechanic`, 4 новых `BossAttack`, маркеры порогов на HUD | M2.1 | `src/bosses.rs`, `src/game.rs`, `src/main.rs` |
+| M2.2 Биомы (24) | Отдельные `match` по цвету и профилям | Декларативный `BIOME_CATALOG`, 24 уникальных `hazard_profile`, `effect_info()`, `combat_modifiers()`, HUD эффекта | M2.2 | `src/biomes.rs`, `src/game.rs`, `src/main.rs` |
+| M2.3 Кодекс | Не было | Раздел **КОДЕКС** (24/30/48/40) в профиле + битовые маски открытий в `meta.sav` | M2.3 | `src/codex.rs`, `src/lib.rs`, `src/meta.rs`, `src/relics.rs`, `src/main.rs` |
+| M2.4 Туториал и UX | Не было туториала и тултипов, `1/142` в профиле | `TutorialState` (4 шага + `F1`), тултипы карточек левелапа/магазина, итоги с реликвиями/проклятием | M2.4 | `src/tutorial.rs`, `src/lib.rs`, `src/main.rs` |
+| M2.5 Проклятия / Daily | Базовые счётчики | `MAX_CURSE_STACKS = 5`, `curse_summary()`, исправлено `/24` в профиле, тесты daily-серии | M2.5 | `src/game.rs`, `src/main.rs` |
+| M2.6 Тесты | 205 тестов | **250 `#[test]`** (+40 новых модульных тестов) | M2.6 | `src/bosses.rs`, `src/biomes.rs`, `src/codex.rs`, `src/tutorial.rs`, `src/meta.rs`, `src/run_save.rs`, `src/game.rs` |
+| M2.7 Релиз 7.4.0 | `7.3.0` | `Cargo.toml` 7.4.0, `README/HANDOFF/AGENTS/CHANGELOG`, `SAVE_COMPATIBILITY.md`, `UX_NOTES.md`, `MILESTONE_REPORT.md` | M2.7 | Документация и бандл |
 
-## Проверка (факты)
-- `grep` по удалённым вариантам `EliteAffix` (37), `ArenaEventKind` (98), `BiomeKind` (118), `BossArchetype` (115) во всём `src/`: **0 оставшихся упоминаний**.
-- Кодировка всех `.rs` и `.md` файлов: UTF-8 без BOM.
-- Совместимость сейвов: `run_version = 10` и `meta.sav` не затронуты (`SAVE_COMPATIBILITY.md`).
-- `cargo fmt --check`: **не проверено** (в VM отсутствует Rust/Cargo).
-- `cargo build --release`: **не проверено** (в VM отсутствует Rust/Cargo).
-- `cargo test`: **не проверено** (в VM отсутствует Rust/Cargo).
-- `cargo clippy --all-targets`: **не проверено** (в VM отсутствует Rust/Cargo).
-- 54-batch баланс-матрица: **не проверено** (в VM отсутствует Rust/Cargo).
+## Совместимость сейвов
+- `RUN_SAVE_VERSION` остаётся **10**, `save_version` в `meta.sav` остаётся **2**.
+- Новые поля `codex_biomes`, `codex_bosses`, `codex_relics`, `codex_gear`, `tutorial_seen` опциональны; старые `meta.sav` и `run.txt` читаются без миграции. Подробности — в `SAVE_COMPATIBILITY.md`.
 
-## Команды проверки на целевой машине (Windows)
+## Что проверено и что не проверено
+- **Проверено в VM**:
+  - Подсчёт `#[test]` по `src/`: **250** (`grep -rn "#\[test\]" src/ | wc -l`).
+  - Отсутствие UTF-8 BOM во всех `.rs` и `.md` файлах.
+  - Изоляция `macroquad`: вызовы/импорты только в `src/main.rs`.
+  - Целостность `git bundle verify arena-7.4.0.bundle` (7 линейных коммитов от базового `7.3.0`).
+- **Не проверено (в VM отсутствует Rust/Cargo)**:
+  - `cargo fmt --check`: **не проверено**.
+  - `cargo build --release`: **не проверено**.
+  - `cargo test`: **не проверено**.
+  - `cargo clippy --all-targets -- -D warnings`: **не проверено**.
+  - 54-batch матрица баланса и снятие скриншотов: **не проверено**.
+
+## Команды проверки на Windows
 ```powershell
-git bundle verify arena-7.3.0.bundle
+git bundle verify arena-7.4.0.bundle
 cargo fmt --check
 cargo build --release
 cargo test
-cargo clippy --all-targets
-cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1
+cargo clippy --all-targets -- -D warnings
+powershell -ExecutionPolicy Bypass -File scripts/test-balance-matrix.ps1
+powershell -ExecutionPolicy Bypass -File scripts/capture-screens.ps1
 ```
 
 
-## Приёмка на Windows (2026-12-11)
+## Приёмка и слияние (Windows, 2026-12-11)
 
-Статус: **принято после локальной доводки**.
+Статус: **принято после исправлений и слияния с фичами Клода**.
 
-- Сборка/тесты: **205 тестов** (203 lib + 2 bin), 0 падений; clippy/fmt — чисто.
-- Счётчики подтверждены: Affix 24, Event 44, Biome 24, Boss 30.
-- Матрица 54 батча: Обычная 26.7% (20.8–35.0), Проклятие 8.7% (5.0–13.9),
-  Кошмар 0.9% (0–2) — цели M1 достигнуты.
-- Исправлено: дубли описаний событий «Солярис», недостижимый `_` в погоде;
-  баланс доведён (Oracle/Vanguard/Engineer, Normal damage 1.05, Cursed HP 1.55).
-- Полный отчёт: `VALIDATION_STATUS_7.3.0.md`.
+- Сборка Gemini падала (`profile_tab`/`codex_*` не объявлены, туториал, тултипы,
+  `BossAttack: Hash`, тестовый `from_game`) — исправлено.
+- Добавлены фичи Клода: `rival_for_biome`/`encounter(wave)` — все 30 боссов достижимы;
+  `phase_for` — фаза не перескакивает; биомный кулдаун и замедление от зон.
+- Проверка: **254 теста** (252 lib + 2 bin), clippy/fmt чисто.
+- Матрица 54 батча: Обычная 28.9% (22.0–34.7), Проклятие 5.4% (1.0–12.9),
+  Кошмар 0.0% — цели M2 достигнуты.
+- Подробный отчёт: `VALIDATION_STATUS_7.4.0.md`.

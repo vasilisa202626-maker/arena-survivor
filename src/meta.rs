@@ -615,6 +615,16 @@ pub struct MetaProgress {
     pub best_daily_wave: u32,
     /// Серия последовательных побед в ежедневных забегах.
     pub daily_streak: u32,
+    /// Битовая маска открытых биомов (24 бита).
+    pub codex_biomes: u32,
+    /// Битовая маска открытых боссов (30 бит).
+    pub codex_bosses: u32,
+    /// Битовая маска открытых реликвий (48 бит).
+    pub codex_relics: u64,
+    /// Битовая маска открытого снаряжения (40 бит).
+    pub codex_gear: u64,
+    /// Флаг пройденного/пропущенного туториала первого забега.
+    pub tutorial_seen: bool,
 }
 
 /// Максимальный постоянный уровень мастерства оружия.
@@ -635,6 +645,11 @@ impl Default for MetaProgress {
             last_daily_day: 0,
             best_daily_wave: 0,
             daily_streak: 0,
+            codex_biomes: 0,
+            codex_bosses: 0,
+            codex_relics: 0,
+            codex_gear: 0,
+            tutorial_seen: false,
         }
     }
 }
@@ -749,6 +764,59 @@ impl MetaProgress {
     }
 
     /// Persist newly earned hidden-boss trophies; returns the number of new ones.
+    pub fn discover_biome(&mut self, biome: crate::biomes::BiomeKind) {
+        let idx = biome.index();
+        if idx < 32 {
+            self.codex_biomes |= 1_u32 << idx;
+        }
+    }
+
+    pub fn discover_boss(&mut self, boss: crate::bosses::BossArchetype) {
+        let idx = boss.index();
+        if idx < 32 {
+            self.codex_bosses |= 1_u32 << idx;
+        }
+    }
+
+    pub fn discover_relic(&mut self, relic: crate::relics::RelicKind) {
+        let idx = relic.index();
+        if idx < 64 {
+            self.codex_relics |= 1_u64 << idx;
+        }
+    }
+
+    pub fn discover_gear(&mut self, gear: crate::gear::GearKind) {
+        let idx = gear.index();
+        if idx < 64 {
+            self.codex_gear |= 1_u64 << idx;
+        }
+    }
+
+    pub fn is_biome_discovered(&self, biome: crate::biomes::BiomeKind) -> bool {
+        (self.codex_biomes & (1_u32 << biome.index())) != 0
+    }
+
+    pub fn is_boss_discovered(&self, boss: crate::bosses::BossArchetype) -> bool {
+        (self.codex_bosses & (1_u32 << boss.index())) != 0
+    }
+
+    pub fn is_relic_discovered(&self, relic: crate::relics::RelicKind) -> bool {
+        (self.codex_relics & (1_u64 << relic.index())) != 0
+    }
+
+    pub fn is_gear_discovered(&self, gear: crate::gear::GearKind) -> bool {
+        (self.codex_gear & (1_u64 << gear.index())) != 0
+    }
+
+    pub fn codex_counts(&self) -> (usize, usize, usize, usize) {
+        (
+            (self.codex_biomes & ((1_u32 << 24) - 1)).count_ones() as usize,
+            (self.codex_bosses & ((1_u32 << 30) - 1)).count_ones() as usize,
+            (self.codex_relics & ((1_u64 << 48) - 1)).count_ones() as usize,
+            (self.codex_gear & ((1_u64 << 40) - 1)).count_ones() as usize,
+        )
+    }
+
     pub fn unlock_secret_bosses(&mut self, mask: u8) -> u32 {
         let before = self.secret_boss_mask & 0b11;
         self.secret_boss_mask |= mask & 0b11;
@@ -967,6 +1035,21 @@ impl MetaProgress {
         if self.daily_streak > 0 {
             text.push_str(&format!("daily_streak={}\n", self.daily_streak));
         }
+        if self.codex_biomes > 0 {
+            text.push_str(&format!("codex_biomes={}\n", self.codex_biomes));
+        }
+        if self.codex_bosses > 0 {
+            text.push_str(&format!("codex_bosses={}\n", self.codex_bosses));
+        }
+        if self.codex_relics > 0 {
+            text.push_str(&format!("codex_relics={}\n", self.codex_relics));
+        }
+        if self.codex_gear > 0 {
+            text.push_str(&format!("codex_gear={}\n", self.codex_gear));
+        }
+        if self.tutorial_seen {
+            text.push_str("tutorial_seen=1\n");
+        }
         for (index, kills) in self.weapon_kills.iter().enumerate() {
             if *kills > 0 {
                 text.push_str(&format!("weapon_kills_{index}={kills}\n"));
@@ -998,6 +1081,11 @@ impl MetaProgress {
                 "last_daily_day" => progress.last_daily_day = value.parse().unwrap_or(0),
                 "best_daily_wave" => progress.best_daily_wave = value.parse().unwrap_or(0),
                 "daily_streak" => progress.daily_streak = value.parse().unwrap_or(0),
+                "codex_biomes" => progress.codex_biomes = value.parse().unwrap_or(0),
+                "codex_bosses" => progress.codex_bosses = value.parse().unwrap_or(0),
+                "codex_relics" => progress.codex_relics = value.parse().unwrap_or(0),
+                "codex_gear" => progress.codex_gear = value.parse().unwrap_or(0),
+                "tutorial_seen" => progress.tutorial_seen = value.parse::<u8>().unwrap_or(0) != 0,
                 other => {
                     if let Some(index) = other
                         .strip_prefix("weapon_kills_")
@@ -1262,5 +1350,74 @@ mod tests {
 
         meta.weapon_kills[0] = 80;
         assert_eq!(meta.weapon_upgrade_cost(WeaponKind::Pistol), Some(72));
+    }
+
+    #[test]
+    fn tutorial_seen_persists_through_text_roundtrip() {
+        let mut meta = MetaProgress::default();
+        assert!(!meta.tutorial_seen);
+        meta.tutorial_seen = true;
+        let parsed = MetaProgress::from_text(&meta.to_text());
+        assert!(parsed.tutorial_seen);
+    }
+
+    #[test]
+    fn codex_bitmasks_survive_full_roundtrip_with_all_bits_set() {
+        let mut meta = MetaProgress::default();
+        for b in crate::biomes::BiomeKind::ALL {
+            meta.discover_biome(b);
+        }
+        for b in crate::bosses::BossArchetype::ALL {
+            meta.discover_boss(b);
+        }
+        for r in crate::relics::RelicKind::ALL {
+            meta.discover_relic(r);
+        }
+        for g in crate::gear::GearKind::ALL {
+            meta.discover_gear(g);
+        }
+        let parsed = MetaProgress::from_text(&meta.to_text());
+        assert_eq!(parsed.codex_counts(), (24, 30, 48, 40));
+    }
+
+    #[test]
+    fn daily_streak_resets_if_a_day_is_skipped() {
+        let mut meta = MetaProgress::default();
+        meta.complete_daily(20_100, 15, true);
+        assert_eq!(meta.daily_streak, 1);
+        meta.complete_daily(20_102, 15, true);
+        assert_eq!(meta.daily_streak, 1);
+    }
+
+    #[test]
+    fn daily_loss_does_not_grant_first_win_reward() {
+        let mut meta = MetaProgress::default();
+        assert_eq!(meta.complete_daily(20_100, 8, false), 0);
+        assert_eq!(meta.best_daily_wave, 8);
+        assert_eq!(meta.daily_streak, 0);
+    }
+
+    #[test]
+    fn meta_from_text_ignores_unknown_future_keys() {
+        let parsed = MetaProgress::from_text(
+            "save_version=2
+gold=42
+future_feature=999
+",
+        );
+        assert_eq!(parsed.gold, 42);
+    }
+
+    #[test]
+    fn weapon_mastery_caps_at_weapon_max_level() {
+        let mut meta = MetaProgress {
+            gold: 100_000,
+            ..MetaProgress::default()
+        };
+        for _ in 0..WEAPON_MAX_LEVEL {
+            assert!(meta.upgrade_weapon(WeaponKind::Pistol).is_ok());
+        }
+        assert!(meta.upgrade_weapon(WeaponKind::Pistol).is_err());
+        assert_eq!(meta.weapon_level(WeaponKind::Pistol), WEAPON_MAX_LEVEL);
     }
 }
