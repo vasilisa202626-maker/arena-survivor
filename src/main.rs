@@ -3311,25 +3311,26 @@ fn draw_loadout(
 }
 
 fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
 
     text_center(
         "ПОСТОЯННЫЕ УЛУЧШЕНИЯ",
         screen.y * 0.10,
-        40.0,
+        40.0 * scale,
         mq::WHITE,
         screen,
     );
     text_center(
         &format!("золото: {}", meta.gold),
-        screen.y * 0.10 + 40.0,
-        24.0,
+        screen.y * 0.10 + 40.0 * scale,
+        24.0 * scale,
         color(COLOR_COIN),
         screen,
     );
 
-    let row_height = 43.0;
+    let row_height = 43.0 * scale;
     let start_y = screen.y * 0.20;
     let left = screen.x * 0.16;
     let width = screen.x * 0.68;
@@ -3351,39 +3352,51 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
                 left,
                 y,
                 width,
-                row_height - 6.0,
-                1.5,
+                row_height - 6.0 * scale,
+                1.5 * scale,
                 mq::Color::new(0.30, 0.85, 0.80, 0.8),
             );
         }
         mq::draw_text(
             format!("{}", index + 1),
-            left + 12.0,
-            y + 25.0,
-            20.0,
+            left + 12.0 * scale,
+            y + 25.0 * scale,
+            20.0 * scale,
             if affordable {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.35, 0.40, 0.48, 1.0)
             },
         );
-        mq::draw_text(upgrade.name(), left + 44.0, y + 22.0, 19.0, mq::WHITE);
+        mq::draw_text(
+            upgrade.name(),
+            left + 44.0 * scale,
+            y + 22.0 * scale,
+            19.0 * scale,
+            mq::WHITE,
+        );
         mq::draw_text(
             upgrade.description(),
-            left + 44.0,
-            y + 38.0,
-            13.0,
+            left + 44.0 * scale,
+            y + 38.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
 
         for pip in 0..MetaUpgrade::MAX_LEVEL {
-            let pip_x = left + width * 0.52 + pip as f32 * 15.0;
+            let pip_x = left + width * 0.52 + pip as f32 * 15.0 * scale;
             let pip_color = if pip < level {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.18, 0.22, 0.28, 1.0)
             };
-            mq::draw_rectangle(pip_x, y + 11.0, 10.0, 18.0, pip_color);
+            mq::draw_rectangle(
+                pip_x,
+                y + 11.0 * scale,
+                10.0 * scale,
+                18.0 * scale,
+                pip_color,
+            );
         }
 
         let label = if maxed {
@@ -3398,12 +3411,12 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.45, 0.35, 0.30, 1.0)
         };
-        let measured = mq::measure_text(&label, None, 18, 1.0);
+        let measured = mq::measure_text(&label, None, (18.0 * scale) as u16, 1.0);
         mq::draw_text(
             &label,
-            left + width - measured.width - 12.0,
-            y + 27.0,
-            17.0,
+            left + width - measured.width - 12.0 * scale,
+            y + 27.0 * scale,
+            17.0 * scale,
             label_color,
         );
     }
@@ -3411,8 +3424,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
     if !message.is_empty() {
         text_center(
             message,
-            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 16.0,
-            19.0,
+            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 16.0 * scale,
+            19.0 * scale,
             color(COLOR_COIN),
             screen,
         );
@@ -3420,8 +3433,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
 
     text_center(
         "1-0 - купить | TAB / ESC / ENTER - назад",
-        screen.y - 22.0,
-        19.0,
+        screen.y - 22.0 * scale,
+        19.0 * scale,
         mq::Color::new(0.55, 0.62, 0.72, 1.0),
         screen,
     );
@@ -3706,40 +3719,41 @@ fn pointer_hover(rect: UiRect) -> bool {
 }
 
 fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
-    let width = 560.0;
-    let height = 330.0;
+    let scale = ui_scale(screen);
+    let width = 560.0 * scale;
+    let height = 330.0 * scale;
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     [
         UiRect {
-            x: x + 20.0,
-            y: y + 98.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 98.0 * scale,
+            w: width - 40.0 * scale,
+            h: 30.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
-            y: y + 130.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 130.0 * scale,
+            w: width - 40.0 * scale,
+            h: 30.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
-            y: y + 162.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 162.0 * scale,
+            w: width - 40.0 * scale,
+            h: 30.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
-            y: y + 194.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 194.0 * scale,
+            w: width - 40.0 * scale,
+            h: 30.0 * scale,
         },
     ]
 }
 
 fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
-    let row_height = 43.0;
+    let row_height = 43.0 * ui_scale(screen);
     let start_y = screen.y * 0.20;
     let left = screen.x * 0.16;
     let width = screen.x * 0.68;
@@ -3754,9 +3768,10 @@ fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
 }
 
 fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
-    let card_width = 220.0;
-    let card_height = 190.0;
-    let gap = 16.0;
+    let scale = ui_scale(screen);
+    let card_width = 220.0 * scale;
+    let card_height = 190.0 * scale;
+    let gap = 16.0 * scale;
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
     let start_x = (screen.x - total) / 2.0;
     let y = screen.y * 0.36;
@@ -3771,9 +3786,10 @@ fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
 }
 
 fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
-    let card_width = 280.0;
-    let card_height = 170.0;
-    let gap = 24.0;
+    let scale = ui_scale(screen);
+    let card_width = 280.0 * scale;
+    let card_height = 170.0 * scale;
+    let gap = 24.0 * scale;
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
@@ -3788,12 +3804,13 @@ fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
 }
 
 fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
-    let width = 156.0;
-    let height = 40.0;
-    let gap = 16.0;
+    let scale = ui_scale(screen);
+    let width = 156.0 * scale;
+    let height = 40.0 * scale;
+    let gap = 16.0 * scale;
     let total = width * 3.0 + gap * 2.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y * 0.38 + 224.0;
+    let y = screen.y * 0.38 + 224.0 * scale;
     (
         UiRect {
             x,
@@ -3864,6 +3881,7 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
 }
 
 fn draw_pause_screen(screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     mq::draw_rectangle(
         0.0,
         0.0,
@@ -3871,17 +3889,23 @@ fn draw_pause_screen(screen: mq::Vec2) {
         screen.y,
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    let width = 560.0;
-    let height = 330.0;
+    let width = 560.0 * scale;
+    let height = 330.0 * scale;
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     panel(x, y, width, height, mq::Color::new(0.35, 0.85, 0.78, 1.0));
-    mq::draw_text("ПАУЗА", x + 24.0, y + 52.0, 40.0, mq::WHITE);
+    mq::draw_text(
+        "ПАУЗА",
+        x + 24.0 * scale,
+        y + 52.0 * scale,
+        40.0 * scale,
+        mq::WHITE,
+    );
     mq::draw_text(
         "забег сохранён — можно вернуться к охоте",
-        x + 26.0,
-        y + 78.0,
-        14.0,
+        x + 26.0 * scale,
+        y + 78.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.58, 0.68, 0.76, 1.0),
     );
     let buttons = pause_action_rects(screen);
@@ -3896,17 +3920,17 @@ fn draw_pause_screen(screen: mq::Vec2) {
         draw_action_button(rect, label, mq::Color::new(0.35, 0.92, 0.82, 1.0), false);
         mq::draw_text(
             *key,
-            rect.x + rect.w - 64.0,
-            rect.y + 26.0,
-            13.0,
+            rect.x + rect.w - 64.0 * scale,
+            rect.y + 26.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.72, 0.72, 1.0),
         );
     }
     mq::draw_text(
         "M — звук | F11 — полный экран | клик мышью тоже работает",
-        x + 24.0,
-        y + height - 22.0,
-        13.0,
+        x + 24.0 * scale,
+        y + height - 22.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.62, 0.70, 0.78, 1.0),
     );
 }
