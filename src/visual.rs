@@ -225,10 +225,13 @@ impl Viewport {
 /// Internal render target dimensions for the selected quality preset.
 /// UI is rendered separately at the native display resolution.
 pub fn render_dimensions(width: u32, height: u32, quality: Quality) -> (u32, u32) {
-    let scale = quality.render_scale().clamp(0.1, 1.0);
+    let viewport = Viewport::fit(width as f32, height as f32);
+    let quality_scale = quality.render_scale().clamp(0.1, 1.0);
+    let physical_width = viewport.width * viewport.scale * quality_scale;
+    let physical_height = viewport.height * viewport.scale * quality_scale;
     (
-        ((width as f32 * scale).round() as u32).max(1),
-        ((height as f32 * scale).round() as u32).max(1),
+        (physical_width.round() as u32).max(1),
+        (physical_height.round() as u32).max(1),
     )
 }
 
