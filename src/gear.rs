@@ -600,9 +600,6 @@ impl GearKind {
     }
 }
 
-/// Two-slot starter equipment stored independently from the player's game saves.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-
 /// Three independent starter-build presets. Stored outside campaign/run saves.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GearLoadoutPresets {
@@ -697,6 +694,8 @@ impl GearLoadoutPresets {
     }
 }
 
+/// Two-slot starter equipment stored independently from the player's game saves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct GearLoadout {
     pub slots: [Option<GearKind>; GearKind::MAX_SLOTS],
 }
