@@ -13,7 +13,7 @@ use arena::game::{
     RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
-use arena::gear::ItemRarity;
+use arena::gear::{GearKind, ItemRarity};
 use arena::math::{Rgba, Vec2};
 use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
@@ -517,6 +517,7 @@ enum Screen {
     Profile {
         origin: MenuOrigin,
     },
+    Loadout { selected_item: usize, scroll: usize, slot: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -930,6 +931,8 @@ async fn main() {
                             message: String::new(),
                             origin: MenuOrigin::Title,
                         };
+                    } else if mq::is_key_pressed(mq::KeyCode::L) {
+                        next_screen = Some(Screen::Loadout { selected_item: 0, scroll: 0, slot: 0 });
                     } else if pressed_enter() && run.is_none() && next_screen.is_none() {
                         let character = CharacterKind::ALL[*selected];
                         run = Some(Game::new_with_mutator(
@@ -944,6 +947,51 @@ async fn main() {
                         checkpoint_saved_wave = None;
                         if let Some(path) = run_save_path.as_ref() {
                             RunCheckpoint::clear(path);
+                        }
+                    }
+                }
+            }
+            Screen::Loadout { selected_item, scroll, slot } => {
+                let available: Vec<GearKind> = GearKind::ALL.iter().copied()
+                    .filter(|item| meta.is_gear_discovered(*item)).collect();
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(Screen::Title { selected: 0, difficulty: saved_difficulty });
+                } else {
+                    if mq::is_key_pressed(mq::KeyCode::Tab) { *slot = 1 - *slot; }
+                    if mq::is_key_pressed(mq::KeyCode::Key1) { *slot = 0; }
+                    if mq::is_key_pressed(mq::KeyCode::Key2) { *slot = 1; }
+                    if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) { *selected_item = selected_item.saturating_sub(1); }
+                    if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) {
+                        if !available.is_empty() { *selected_item = (*selected_item + 1).min(available.len() - 1); }
+                    }
+                    if *selected_item < *scroll { *scroll = *selected_item; }
+                    if *selected_item >= *scroll + 16 { *scroll = selected_item.saturating_sub(15); }
+                    if mq::is_key_pressed(mq::KeyCode::X) || mq::is_key_pressed(mq::KeyCode::Backspace) {
+                        let _ = meta.set_loadout_gear(*slot, None);
+                        save_meta(&meta, save_path.as_deref());
+                    }
+                    if pressed_enter() {
+                        if let Some(item) = available.get(*selected_item).copied() {
+                            match meta.set_loadout_gear(*slot, Some(item)) {
+                                Ok(()) => { save_meta(&meta, save_path.as_deref()); toasts.push((format!("{} надет в слот {}", item.name(), *slot + 1), 2.0)); }
+                                Err(error) => toasts.push((error, 2.0)),
+                            }
+                        }
+                    }
+                    if let Some(pointer) = pointer_click() {
+                        let p = mq::vec2(pointer.0, pointer.1);
+                        for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate() { if rect.contains(p) { *slot = index; } }
+                        for (visible, rect) in loadout_item_rects(screen_size).iter().enumerate() {
+                            let index = *scroll + visible;
+                            if rect.contains(p) {
+                                if let Some(item) = available.get(index).copied() {
+                                    *selected_item = index;
+                                    match meta.set_loadout_gear(*slot, Some(item)) {
+                                        Ok(()) => { save_meta(&meta, save_path.as_deref()); toasts.push((format!("{} надет в слот {}", item.name(), *slot + 1), 2.0)); }
+                                        Err(error) => toasts.push((error, 2.0)),
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1451,6 +1499,7 @@ async fn main() {
                     codex_scroll,
                     screen_size,
                 ),
+                Screen::Loadout { selected_item, scroll, slot } => draw_loadout(&meta, *selected_item, *scroll, *slot, screen_size),
             }
         }
         draw_toasts(&toasts, screen_size);
@@ -2980,6 +3029,57 @@ fn current_utc_day_key() -> u32 {
     (secs / 86_400) as u32
 }
 
+fn loadout_slot_rects(screen: mq::Vec2) -> [mq::Rect; 2] {
+    let scale = ui_scale(screen);
+    let width = (screen.x * 0.27).min(420.0 * scale);
+    let gap = 18.0 * scale;
+    let start_x = (screen.x - (width * 2.0 + gap)) * 0.5;
+    let y = screen.y * 0.145;
+    [mq::Rect::new(start_x, y, width, 54.0 * scale), mq::Rect::new(start_x + width + gap, y, width, 54.0 * scale)]
+}
+
+fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
+    let scale = ui_scale(screen);
+    let start_x = screen.x * 0.07;
+    let start_y = screen.y * 0.265;
+    let gap_x = 12.0 * scale;
+    let gap_y = 7.0 * scale;
+    let width = (screen.x * 0.415 - gap_x).max(180.0 * scale);
+    let height = 47.0 * scale;
+    (0..16).map(|index| {
+        let column = index % 2;
+        let row = index / 2;
+        mq::Rect::new(start_x + column as f32 * (width + gap_x), start_y + row as f32 * (height + gap_y), width, height)
+    }).collect()
+}
+
+fn draw_loadout(meta: &MetaProgress, selected_item: usize, scroll: usize, slot: usize, screen: mq::Vec2) {
+    mq::clear_background(mq::Color::new(0.025, 0.035, 0.055, 1.0));
+    draw_background_stars(screen);
+    let scale = ui_scale(screen);
+    text_center("СТАРТОВАЯ ЭКИПИРОВКА", screen.y * 0.075, 38.0 * scale, mq::WHITE, screen);
+    text_center("Выбирай найденные предметы из Кодекса. Набор действует в новых забегах.", screen.y * 0.12, 16.0 * scale, mq::Color::new(0.62, 0.72, 0.82, 1.0), screen);
+    for (index, rect) in loadout_slot_rects(screen).iter().enumerate() {
+        let active = index == slot;
+        let label = meta.loadout_gear[index].map_or_else(|| "пусто".to_string(), |gear| gear.name().to_string());
+        mq::draw_rectangle(rect.x, rect.y, rect.w, rect.h, if active { mq::Color::new(0.08, 0.25, 0.25, 1.0) } else { mq::Color::new(0.07, 0.10, 0.15, 1.0) });
+        mq::draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, if active { 2.5 * scale } else { scale }, if active { mq::Color::new(0.35, 0.92, 0.82, 1.0) } else { mq::Color::new(0.28, 0.35, 0.44, 1.0) });
+        mq::draw_text(&format!("СЛОТ {}: {}", index + 1, label), rect.x + 14.0 * scale, rect.y + 33.0 * scale, 18.0 * scale, mq::WHITE);
+    }
+    let available: Vec<GearKind> = GearKind::ALL.iter().copied().filter(|item| meta.is_gear_discovered(*item)).collect();
+    if available.is_empty() { text_center("Пока нет найденного снаряжения. Отыщи предметы в забегах.", screen.y * 0.48, 20.0 * scale, mq::Color::new(0.95, 0.72, 0.38, 1.0), screen); }
+    for (visible, rect) in loadout_item_rects(screen).iter().enumerate() {
+        let index = scroll + visible;
+        let Some(item) = available.get(index).copied() else { continue; };
+        let active = index == selected_item;
+        mq::draw_rectangle(rect.x, rect.y, rect.w, rect.h, if active { mq::Color::new(0.10, 0.19, 0.22, 1.0) } else { mq::Color::new(0.055, 0.075, 0.11, 0.94) });
+        mq::draw_rectangle_lines(rect.x, rect.y, rect.w, rect.h, if active { 2.0 * scale } else { 0.8 * scale }, if active { mq::Color::new(0.35, 0.92, 0.82, 1.0) } else { mq::Color::new(0.20, 0.28, 0.36, 1.0) });
+        mq::draw_text(&format!("{:02}. {}", index + 1, item.name()), rect.x + 12.0 * scale, rect.y + 19.0 * scale, 14.0 * scale, mq::WHITE);
+        draw_text_clipped(item.description(), rect.x + 12.0 * scale, rect.y + 37.0 * scale, 10.5 * scale, mq::Color::new(0.62, 0.70, 0.79, 1.0), rect.w - 24.0 * scale);
+    }
+    text_center(&format!("Найдено: {}/{} | ↑↓ выбрать | 1/2 или Tab — слот | Enter — надеть | X — снять | Esc — назад", available.len(), GearKind::ALL.len()), screen.y - 28.0 * scale, 13.0 * scale, mq::Color::new(0.55, 0.65, 0.75, 1.0), screen);
+}
+
 fn draw_title(
     meta: &MetaProgress,
     selected: usize,
@@ -3221,7 +3321,7 @@ fn draw_title(
         draw_action_button(actions[index], label, tints[index], false);
     }
     text_center(
-        "1-7 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
+        "1-7 / клик — герой | L — стартовая экипировка | C — продолжить | Enter — старт | Esc — назад",
         actions[0].y + actions[0].h + 26.0 * scale,
         12.0 * scale,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),

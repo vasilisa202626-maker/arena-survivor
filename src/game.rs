@@ -1150,8 +1150,8 @@ impl Game {
             weapons: vec![Weapon::new(character.starting_weapon())],
             passives: Vec::new(),
             relics: Vec::new(),
-            gear: Vec::new(),
-            gear_quality: Vec::new(),
+            gear: meta.loadout_gear.iter().flatten().copied().collect(),
+            gear_quality: meta.loadout_gear.iter().flatten().map(|_| 0).collect(),
             shop: None,
             shop_might_bonus: 0.0,
             shop_magnet_bonus: 0.0,
@@ -1218,6 +1218,9 @@ impl Game {
         if meta.weapon_level(character.starting_weapon()) >= 5 {
             game.weapons[0].level = 2;
         }
+        // Стартовый набор применяется при создании нового забега; checkpoint заменит его сохранённой экипировкой.
+        game.recompute_stats(meta);
+        game.player.hp = game.player.max_hp;
         game.wave = 1;
         game.spawn_wave();
         game.wave_timer = WAVE_INTERVAL;
@@ -4304,6 +4307,21 @@ mod tests {
         let weapon = game.weapon(WeaponKind::Pistol).unwrap();
         assert!(weapon.evolved && weapon.evolved_alt);
         assert_eq!(weapon.display_name(), "Ионный пронзатель");
+    }
+
+    #[test]
+    fn persistent_loadout_is_applied_to_new_runs() {
+        let mut meta = MetaProgress::default();
+        meta.discover_gear(GearKind::WarDrum);
+        meta.discover_gear(GearKind::PrismLens);
+        meta.set_loadout_gear(0, Some(GearKind::WarDrum)).unwrap();
+        meta.set_loadout_gear(1, Some(GearKind::PrismLens)).unwrap();
+        let game = Game::new(CharacterKind::Ranger, &meta, 0xF3);
+        assert_eq!(game.gear, vec![GearKind::WarDrum, GearKind::PrismLens]);
+        assert_eq!(game.gear_quality, vec![0, 0]);
+        assert!(game.stats.might > 1.0);
+        assert!(game.stats.crit_chance > 0.0);
+        assert_eq!(game.active_gear_set_name(), Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ"));
     }
 
     #[test]

@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::game::{Stats, WeaponKind};
+use crate::gear::GearKind;
 
 /// Постоянные улучшения и экономика между волнами.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -623,6 +624,8 @@ pub struct MetaProgress {
     pub codex_relics: u64,
     /// Битовая маска открытого снаряжения (40 бит).
     pub codex_gear: u64,
+    /// Два предмета постоянного стартового набора. Старые сейвы не содержат эти ключи.
+    pub loadout_gear: [Option<GearKind>; 2],
     /// Флаг пройденного/пропущенного туториала первого забега.
     pub tutorial_seen: bool,
 }
@@ -649,6 +652,7 @@ impl Default for MetaProgress {
             codex_bosses: 0,
             codex_relics: 0,
             codex_gear: 0,
+            loadout_gear: [None, None],
             tutorial_seen: false,
         }
     }
@@ -806,6 +810,25 @@ impl MetaProgress {
 
     pub fn is_gear_discovered(&self, gear: crate::gear::GearKind) -> bool {
         (self.codex_gear & (1_u64 << gear.index())) != 0
+    }
+
+    /// Выбрать предмет стартового набора. Можно экипировать только найденное снаряжение.
+    pub fn set_loadout_gear(&mut self, slot: usize, gear: Option<GearKind>) -> Result<(), String> {
+        if slot >= self.loadout_gear.len() {
+            return Err("Неизвестный слот экипировки".to_string());
+        }
+        if let Some(item) = gear {
+            if !self.is_gear_discovered(item) {
+                return Err("Сначала найди этот предмет в забеге".to_string());
+            }
+            if self.loadout_gear.iter().enumerate().any(|(index, equipped)| {
+                index != slot && *equipped == Some(item)
+            }) {
+                return Err("Этот предмет уже надет в другом слоте".to_string());
+            }
+        }
+        self.loadout_gear[slot] = gear;
+        Ok(())
     }
 
     pub fn codex_counts(&self) -> (usize, usize, usize, usize) {
@@ -1047,6 +1070,11 @@ impl MetaProgress {
         if self.codex_gear > 0 {
             text.push_str(&format!("codex_gear={}\n", self.codex_gear));
         }
+        for (slot, gear) in self.loadout_gear.iter().enumerate() {
+            if let Some(item) = gear {
+                text.push_str(&format!("loadout_gear_{slot}={}\n", item.index()));
+            }
+        }
         if self.tutorial_seen {
             text.push_str("tutorial_seen=1\n");
         }
@@ -1085,6 +1113,10 @@ impl MetaProgress {
                 "codex_bosses" => progress.codex_bosses = value.parse().unwrap_or(0),
                 "codex_relics" => progress.codex_relics = value.parse().unwrap_or(0),
                 "codex_gear" => progress.codex_gear = value.parse().unwrap_or(0),
+                "loadout_gear_0" | "loadout_gear_1" => {
+                    let slot = if key.trim() == "loadout_gear_0" { 0 } else { 1 };
+                    progress.loadout_gear[slot] = value.parse::<usize>().ok().and_then(GearKind::from_index);
+                }
                 "tutorial_seen" => progress.tutorial_seen = value.parse::<u8>().unwrap_or(0) != 0,
                 other => {
                     if let Some(index) = other
@@ -1378,6 +1410,26 @@ mod tests {
         }
         let parsed = MetaProgress::from_text(&meta.to_text());
         assert_eq!(parsed.codex_counts(), (24, 30, 48, 40));
+    }
+
+    #[test]
+    fn discovered_gear_loadout_is_validated_and_persisted() {
+        let mut meta = MetaProgress::default();
+        assert!(meta.set_loadout_gear(0, Some(GearKind::WarDrum)).is_err());
+        meta.discover_gear(GearKind::WarDrum);
+        meta.discover_gear(GearKind::PrismLens);
+        meta.set_loadout_gear(0, Some(GearKind::WarDrum)).unwrap();
+        meta.set_loadout_gear(1, Some(GearKind::PrismLens)).unwrap();
+        assert!(meta.set_loadout_gear(1, Some(GearKind::WarDrum)).is_err());
+        let restored = MetaProgress::from_text(&meta.to_text());
+        assert_eq!(restored.loadout_gear, meta.loadout_gear);
+    }
+
+    #[test]
+    fn legacy_meta_save_without_loadout_keys_still_loads() {
+        let legacy = MetaProgress::from_text("gold=321\ncodex_gear=3\n");
+        assert_eq!(legacy.gold, 321);
+        assert_eq!(legacy.loadout_gear, [None, None]);
     }
 
     #[test]
