@@ -3421,14 +3421,15 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
     let _ = base_y;
 }
 
-fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
+fn draw_run_scene(game: &Game, screen: mq::Vec2, quality: Quality) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
-    draw_run_backdrop(screen_size, mq::get_time() as f32);
+    let time = mq::get_time() as f32;
+    draw_run_backdrop(screen_size, time);
     draw_arena(game, screen_size);
     draw_aura(game, screen_size);
     draw_pickups(game, screen_size);
-    draw_particles(game, screen_size);
+    draw_particles(game, screen_size, quality);
     draw_bullets(game, screen_size);
     draw_enemies(game, screen_size);
     draw_enemy_bullets(game, screen_size);
@@ -3438,9 +3439,11 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
-    draw_weather(game, screen_size, mq::get_time() as f32);
+    draw_weather(game, screen_size, time, quality);
     draw_vignette(screen_size);
+}
 
+fn draw_run_overlay(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_hud(game, screen);
     draw_ability(game, screen);
     draw_minimap(game, screen);
@@ -3460,9 +3463,9 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
         let size = mq::measure_text(text, None, 15, 1.0);
         mq::draw_text(
             text,
-            screen.x - size.width - 22.0,
-            screen.y - 64.0,
-            15.0,
+            screen.x - size.width - ui_safe_area_pixels(screen),
+            screen.y - 64.0 * ui_scale(screen),
+            15.0 * ui_scale(screen),
             mq::Color::new(0.55, 0.55, 0.62, 1.0),
         );
     }
@@ -3476,6 +3479,49 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
         State::Playing => {}
     }
     draw_crosshair();
+}
+
+fn draw_run(
+    game: &Game,
+    screen: mq::Vec2,
+    muted: bool,
+    quality: Quality,
+    render_target_cache: &mut RenderTargetCache,
+) {
+    if quality.render_scale() < 1.0 {
+        let (target_width, target_height) =
+            visual::render_dimensions(screen.x.round() as u32, screen.y.round() as u32, quality);
+        let target = render_target_cache.ensure(target_width, target_height);
+        let base_camera = mq::Camera2D::from_display_rect(mq::Rect::new(
+            0.0,
+            0.0,
+            screen.x,
+            screen.y,
+        ));
+        let camera = mq::Camera2D {
+            render_target: Some(target.clone()),
+            ..base_camera
+        };
+        mq::set_camera(&camera);
+        draw_run_scene(game, screen, quality);
+        mq::set_default_camera();
+        mq::draw_texture_ex(
+            &target.texture,
+            0.0,
+            0.0,
+            mq::WHITE,
+            mq::DrawTextureParams {
+                dest_size: Some(mq::Vec2::new(screen.x, screen.y)),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+    } else {
+        draw_run_scene(game, screen, quality);
+    }
+
+    // HUD and menus always render at native framebuffer resolution.
+    draw_run_overlay(game, screen, muted);
 }
 
 /// Красная рамка при низком HP.
