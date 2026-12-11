@@ -4280,12 +4280,7 @@ fn glow_line(a: Vec2, b: Vec2, color: mq::Color, width: f32) {
     mq::draw_line(a.x, a.y, b.x, b.y, width, color);
 }
 
-fn draw_run_backdrop(
-    game: &Game,
-    screen: Vec2,
-    time: f32,
-    quality: arena::visual::Quality,
-) {
+fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visual::Quality) {
     let biome = biomes::for_wave(game.wave);
     let visual = arena::visual::biome_visual_profile(biome.kind);
     let accent = mq::Color::new(
@@ -4506,19 +4501,14 @@ fn draw_arena(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
 
     // Every region receives a distinct spatial motif: its own floor rhythm,
     // perimeter decoration density, and ambient geometry.
-    let accent = mq::Color::new(
-        visual.accent.r,
-        visual.accent.g,
-        visual.accent.b,
-        1.0,
-    );
+    let accent = mq::Color::new(visual.accent.r, visual.accent.g, visual.accent.b, 1.0);
     let decoration_budget = match quality {
         arena::visual::Quality::Low => (visual.decoration_count / 3).max(4),
         arena::visual::Quality::Medium => (visual.decoration_count / 2).max(6),
         arena::visual::Quality::High => (visual.decoration_count * 3 / 4).max(8),
         arena::visual::Quality::Ultra => visual.decoration_count,
     };
-    for decoration in 0..decoration_budget {
+    for decoration in 0..decoration_budget as usize {
         let seed = decoration as f32;
         let angle = seed * std::f32::consts::TAU / decoration_budget as f32
             + time * (0.012 + visual.ambient_intensity * 0.025);
@@ -4532,7 +4522,13 @@ fn draw_arena(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
         match (decoration + visual.weather_variant as usize) % 4 {
             0 => {
                 mq::draw_circle(point.x, point.y, size, tint);
-                mq::draw_circle_lines(point.x, point.y, size * 1.9, 1.0 * scale, fade(accent, 0.22));
+                mq::draw_circle_lines(
+                    point.x,
+                    point.y,
+                    size * 1.9,
+                    1.0 * scale,
+                    fade(accent, 0.22),
+                );
             }
             1 => mq::draw_poly(point.x, point.y, 4, size * 1.6, angle, tint),
             2 => {
