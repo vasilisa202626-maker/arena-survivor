@@ -5717,33 +5717,33 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     let biome = biomes::for_wave(game.wave);
-    mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    mq::draw_text(biome.name, safe, 84.0 * scale, 16.0 * scale, color(biome.accent));
     let (biome_eff, _) = biome.effect_info();
     mq::draw_text(
         format!("ЭФФЕКТ: {}", biome_eff),
-        22.0,
-        102.0,
-        13.0,
+        safe,
+        102.0 * scale,
+        13.0 * scale,
         fade(color(biome.accent), 0.88),
     );
-    let mut hud_y = 122.0;
+    let mut hud_y = 122.0 * scale;
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
         format!("СОБЫТИЕ: {}", arena_event.name),
-        22.0,
+        safe,
         hud_y,
-        14.0,
+        14.0 * scale,
         color(biome.accent),
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
     mq::draw_text(
         arena_event.description,
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         mq::Color::new(0.72, 0.78, 0.88, 1.0),
     );
-    hud_y += 19.0;
+    hud_y += 19.0 * scale;
     let contract = &game.contract;
     let contract_line = if contract.completed {
         format!(
@@ -5761,16 +5761,16 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     };
     mq::draw_text(
         &contract_line,
-        22.0,
+        safe,
         hud_y,
-        13.0,
+        13.0 * scale,
         if contract.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.65, 0.73, 0.84, 1.0)
         },
     );
-    hud_y += 18.0;
+    hud_y += 18.0 * scale;
 
     if !game.relics.is_empty() {
         let relic_names = game
@@ -5781,12 +5781,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("РЕЛИКВИИ: {}", relic_names),
-            22.0,
+            safe,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.78, 0.68, 1.0, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         let resonances = game.active_relic_resonances();
         if !resonances.is_empty() {
             let label = resonances
@@ -5796,12 +5796,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 .join(" / ");
             mq::draw_text(
                 format!("РЕЗОНАНС: {}", label),
-                22.0,
+                safe,
                 hud_y,
-                13.0,
+                13.0 * scale,
                 mq::Color::new(0.48, 0.90, 0.82, 1.0),
             );
-            hud_y += 18.0;
+            hud_y += 18.0 * scale;
         }
     }
 
@@ -5821,21 +5821,21 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("ЭКИПИРОВКА: {}", gear_names),
-            22.0,
+            safe,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.42, 0.92, 0.72, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         if let Some(set_name) = game.active_gear_set_name() {
             mq::draw_text(
                 set_name,
-                22.0,
+                safe,
                 hud_y,
-                12.0,
+                12.0 * scale,
                 mq::Color::new(1.0, 0.78, 0.30, 1.0),
             );
-            hud_y += 17.0;
+            hud_y += 17.0 * scale;
         }
     }
 
@@ -5848,12 +5848,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("СЛИЯНИЕ: {}", names),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.80, 0.58, 1.0, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let room = &game.secret_room;
@@ -5876,16 +5876,16 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 )
             }
         ),
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         if room.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.72, 0.82, 0.94, 1.0)
         },
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
 
     if game.mutator != RunMutator::Standard {
         mq::draw_text(
@@ -5894,12 +5894,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.mutator.name(),
                 game.mutator.description()
             ),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.95, 0.78, 0.38, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     if game.curse_stacks > 0 {
@@ -5910,12 +5910,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.curse_stacks as u32 * 20,
                 game.curse_stacks as u32 * 15
             ),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.96, 0.48, 0.56, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let trial = &game.realm_trial;
@@ -5931,9 +5931,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 ""
             }
         ),
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         if trial.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
@@ -6107,13 +6107,13 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     mq::draw_text(&fps, screen.x - fps_size.width - safe, 56.0 * scale, 15.0 * scale, dim);
 
     // Оружие и пассивки: две строки чипов.
-    let mut wx = 22.0;
-    let weapons_y = screen.y - 92.0;
+    let mut wx = safe;
+    let weapons_y = screen.y - 92.0 * scale;
     for weapon in &game.weapons {
         let text = format!("{} {}", weapon.display_name(), weapon.level);
         let size = mq::measure_text(&text, None, 15, 1.0);
         let chip_width = size.width + 18.0;
-        if wx + chip_width > screen.x - 20.0 {
+        if wx + chip_width > screen.x - safe {
             break;
         }
         let border = if weapon.evolved {
@@ -6133,8 +6133,8 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         wx += chip_width + 7.0;
     }
 
-    let mut px = 22.0;
-    let passives_y = screen.y - 64.0;
+    let mut px = safe;
+    let passives_y = screen.y - 64.0 * scale;
     for passive in game.passives.iter() {
         let text = format!("{} {}", passive.kind.name(), passive.level);
         let size = mq::measure_text(&text, None, 14, 1.0);
