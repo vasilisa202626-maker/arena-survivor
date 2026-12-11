@@ -13,7 +13,7 @@ use crate::relics::RelicKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 5;
+pub const RUN_SAVE_VERSION: u32 = 6;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -428,7 +428,7 @@ impl RunCheckpoint {
         let mut fields = std::collections::BTreeMap::new();
         let mut weapons = Vec::new();
         let mut passives = Vec::new();
-        let mut relics = Vec::new();
+        let mut relic_indices: Vec<usize> = Vec::new();
         let mut gear = Vec::new();
         let mut pickups = Vec::new();
         let mut shop_offers = Vec::new();
@@ -465,11 +465,7 @@ impl RunCheckpoint {
                     }
                     "relic" => {
                         let index: usize = value.parse().map_err(|_| "Реликвия: индекс")?;
-                        relics.push(
-                            *RelicKind::ALL
-                                .get(index)
-                                .ok_or("Реликвия: неизвестный тип")?,
-                        );
+                        relic_indices.push(index);
                     }
                     "gear" => {
                         let parts: Vec<_> = value.split(',').collect();
@@ -545,6 +541,10 @@ impl RunCheckpoint {
         if version > RUN_SAVE_VERSION {
             return Err("Сохранение забега создано более новой версией".to_string());
         }
+        let relics = relic_indices
+            .into_iter()
+            .map(|index| decode_relic_index(version, index))
+            .collect::<Result<Vec<_>, _>>()?;
         let char_index = int("character")? as usize;
         let character = *CharacterKind::ALL
             .get(char_index)
@@ -931,6 +931,39 @@ fn passive_index(kind: PassiveKind) -> usize {
         .position(|item| *item == kind)
         .unwrap_or(0)
 }
+const V5_RELIC_MIGRATION: [u8; 366] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 16, 24,
+    19, 25, 26, 27, 28, 12, 29, 30, 31, 32, 33, 34, 35, 22, 17, 36, 37, 27, 38, 39, 1, 40, 18, 41,
+    16, 42, 17, 27, 7, 43, 8, 13, 30, 44, 45, 22, 46, 26, 41, 47, 27, 12, 17, 26, 41, 27, 12, 17,
+    26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12,
+    17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27,
+    12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41,
+    27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26,
+    41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17,
+    26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12,
+    17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27,
+    12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41,
+    27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26,
+    41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17,
+    26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12,
+    17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27, 12, 17, 26, 41, 27,
+    12, 17, 26, 41,
+];
+
+fn decode_relic_index(version: u32, index: usize) -> Result<RelicKind, String> {
+    let mapped = if version <= 5 {
+        *V5_RELIC_MIGRATION
+            .get(index)
+            .ok_or("Реликвия: неизвестный индекс v5")? as usize
+    } else {
+        index
+    };
+    RelicKind::ALL
+        .get(mapped)
+        .copied()
+        .ok_or_else(|| "Реликвия: неизвестный тип".to_string())
+}
+
 fn relic_index(kind: RelicKind) -> usize {
     RelicKind::ALL
         .iter()
@@ -1052,5 +1085,19 @@ mod tests {
         let restored = RunCheckpoint::from_text(&garbage).expect("мусор не ломает чтение");
         assert_eq!(restored.gold_spent, 0);
         assert_eq!(restored.ability_cooldown, 0.0);
+    }
+    #[test]
+    fn v5_run_save_relic_indices_migrate_safely() {
+        let v5_save = "run_version=5\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind=0\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\nrelic=0\nrelic=24\nrelic=66\nrelic=365\n";
+        let restored = RunCheckpoint::from_text(v5_save).expect("v5 сейв должен мигрировать");
+        assert_eq!(
+            restored.relics,
+            vec![
+                RelicKind::EmberCore,
+                RelicKind::PrismaticShard,
+                RelicKind::VenomVial,
+                RelicKind::SolarCrown,
+            ]
+        );
     }
 }
