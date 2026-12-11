@@ -46,7 +46,8 @@ fn parse_quality() -> Quality {
         Some("low") => Quality::Low,
         Some("medium") => Quality::Medium,
         Some("ultra") => Quality::Ultra,
-        Some("high") | None => Quality::High,
+        Some("high") => Quality::High,
+        None => Quality::Ultra,
         Some(_) => Quality::High,
     }
 }
@@ -1525,6 +1526,70 @@ fn parse_demo() -> Option<String> {
     args.get(index + 1).cloned()
 }
 
+/// Static, deterministic draw-load fixture: 112 enemies, one real boss, and
+/// a full visual particle burst. It uses a separate presentation RNG and
+/// leaves the gameplay RNG and saved profile untouched.
+fn prepare_perf_scenario(game: &mut Game) {
+    game.wave = 30;
+    game.enemies.clear();
+    game.boss = None;
+    game.bullets.clear();
+    game.enemy_bullets.clear();
+    game.hazards.clear();
+    game.mines.clear();
+    game.boss_beams.clear();
+    game.particles.clear();
+
+    let enemy_kinds = [
+        EnemyKind::Chaser,
+        EnemyKind::Runner,
+        EnemyKind::Tank,
+        EnemyKind::Elite,
+        EnemyKind::EmberHound,
+        EnemyKind::BriarGuard,
+        EnemyKind::FrostWisp,
+        EnemyKind::RiftStalker,
+        EnemyKind::ArchiveSentinel,
+        EnemyKind::CrimsonDuelist,
+    ];
+    for index in 0..112 {
+        let angle = index as f32 * 2.399_963_1;
+        let ring = 220.0 + (index % 7) as f32 * 52.0;
+        let pos = Vec2::new(angle.cos() * ring, angle.sin() * ring * 0.72);
+        let kind = enemy_kinds[index % enemy_kinds.len()];
+        let enemy = Enemy::new(kind, pos, 8.0, 0.0, 0.0);
+        game.enemies.insert(enemy);
+    }
+
+    let archetype = BossArchetype::encounter(game.wave);
+    let mut boss = Enemy::new(
+        EnemyKind::Boss,
+        Vec2::new(0.0, -180.0),
+        18.0 * archetype.profile().hp,
+        0.0,
+        0.0,
+    );
+    boss.boss_archetype = Some(archetype);
+    boss.boss_phase = 3;
+    boss.enraged = true;
+    boss.hazard_timer = 0.0;
+    boss.volley_timer = 0.0;
+    game.boss = Some(game.enemies.insert(boss));
+
+    let particle_colors = [
+        Rgba::rgb(72, 226, 218),
+        Rgba::rgb(95, 160, 255),
+        Rgba::rgb(190, 110, 255),
+        Rgba::rgb(255, 190, 76),
+    ];
+    let mut visual_rng = Rng::new(0xF2_5649_534C_4F41);
+    game.particles.spawn_burst(
+        Vec2::ZERO,
+        Burst::new(900, 260.0, 4.0, 3.0, &particle_colors),
+        &mut visual_rng,
+    );
+}
+
 /// Гоняем симуляцию синтетическим вводом до нужной ситуации.
 fn simulate(game: &mut Game, meta: &MetaProgress, target: &str) {
     let max_steps = match target {
@@ -1750,6 +1815,10 @@ fn ui_scale(screen: mq::Vec2) -> f32 {
         return 1.0;
     }
     (screen.x / 1920.0).min(screen.y / 1080.0).clamp(0.75, 2.0)
+}
+
+fn ui_safe_area_pixels(screen: mq::Vec2) -> f32 {
+    visual::Viewport::fit(screen.x.max(1.0), screen.y.max(1.0)).safe_margin_pixels()
 }
 
 fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
@@ -5554,9 +5623,10 @@ fn draw_profiler(
 }
 
 fn draw_ability(game: &Game, screen: mq::Vec2) {
-    let x = 22.0;
-    let y = screen.y - 214.0;
-    let size = 56.0;
+    let scale = ui_scale(screen);
+    let x = ui_safe_area_pixels(screen);
+    let y = screen.y - 214.0 * scale;
+    let size = 56.0 * scale;
     let ready = game.ability_ready();
     let accent = if ready {
         mq::Color::new(0.35, 0.95, 0.80, 1.0)
@@ -5592,6 +5662,8 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
 }
 
 fn draw_hud(game: &Game, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
+    let safe = ui_safe_area_pixels(screen);
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
     // Панели HUD: мягкие градиенты сверху и снизу.
@@ -5870,41 +5942,41 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     // Здоровье.
-    let hp_width = 250.0;
+    let hp_width = 250.0 * scale;
     mq::draw_rectangle(
-        22.0,
-        20.0,
+        safe,
+        20.0 * scale,
         hp_width,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.08, 0.08, 0.12, 1.0),
     );
     let hp_fill = hp_width * game.hp_fraction();
     draw_vertical_gradient(
-        22.0,
-        20.0,
+        safe,
+        20.0 * scale,
         hp_fill,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.98, 0.42, 0.38, 1.0),
         mq::Color::new(0.72, 0.14, 0.20, 1.0),
     );
-    mq::draw_rectangle(22.0, 20.0, hp_fill, 4.0, fade(mq::WHITE, 0.22));
+    mq::draw_rectangle(safe, 20.0 * scale, hp_fill, 4.0 * scale, fade(mq::WHITE, 0.22));
     if hp_fill > 0.0 {
         mq::draw_circle(
-            22.0 + hp_fill,
-            28.0,
-            3.0,
+            safe + hp_fill,
+            28.0 * scale,
+            3.0 * scale,
             fade(mq::Color::new(1.0, 0.75, 0.60, 1.0), 0.8),
         );
     }
     for tick in 1..5 {
-        let tx = 22.0 + hp_width * tick as f32 / 5.0;
-        mq::draw_line(tx, 20.0, tx, 36.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+        let tx = safe + hp_width * tick as f32 / 5.0;
+        mq::draw_line(tx, 20.0 * scale, tx, 36.0 * scale, 1.0 * scale, mq::Color::new(0.0, 0.0, 0.0, 0.35));
     }
     mq::draw_text(
         format!("HP {:.0}/{:.0}", game.player.hp.ceil(), game.player.max_hp),
-        22.0,
-        58.0,
-        20.0,
+        safe,
+        58.0 * scale,
+        20.0 * scale,
         white,
     );
 
@@ -6025,14 +6097,14 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     let counters_size = mq::measure_text(&counters, None, 18, 1.0);
     mq::draw_text(
         &counters,
-        screen.x - counters_size.width - 22.0,
-        34.0,
-        18.0,
+        screen.x - counters_size.width - safe,
+        34.0 * scale,
+        18.0 * scale,
         white,
     );
     let fps = format!("{} fps", mq::get_fps());
-    let fps_size = mq::measure_text(&fps, None, 15, 1.0);
-    mq::draw_text(&fps, screen.x - fps_size.width - 22.0, 56.0, 15.0, dim);
+    let fps_size = mq::measure_text(&fps, None, (15.0 * scale) as u16, 1.0);
+    mq::draw_text(&fps, screen.x - fps_size.width - safe, 56.0 * scale, 15.0 * scale, dim);
 
     // Оружие и пассивки: две строки чипов.
     let mut wx = 22.0;
