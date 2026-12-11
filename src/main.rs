@@ -1410,11 +1410,21 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
     );
 }
 
+fn ui_scale(screen: mq::Vec2) -> f32 {
+    if screen.x <= 0.0 || screen.y <= 0.0 {
+        return 1.0;
+    }
+    (screen.x / 1920.0)
+        .min(screen.y / 1080.0)
+        .clamp(0.75, 2.0)
+}
+
 fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
+    let scale = ui_scale(screen);
     let card_x = screen.x * 0.075;
-    let card_w = 430.0;
-    let button_h = 58.0;
-    let gap = 12.0;
+    let card_w = (430.0 * scale).min(screen.x * 0.42);
+    let button_h = 58.0 * scale;
+    let gap = 12.0 * scale;
     let buttons_y = screen.y * 0.36;
     std::array::from_fn(|index| UiRect {
         x: card_x,
@@ -1424,13 +1434,15 @@ fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
     })
 }
 
-fn hero_card_size() -> (f32, f32, f32) {
-    (205.0, 168.0, 12.0)
+fn hero_card_size(screen: mq::Vec2) -> (f32, f32, f32) {
+    let scale = ui_scale(screen);
+    (205.0 * scale, 168.0 * scale, 12.0 * scale)
 }
 
 fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
-    let (card_width, card_height, gap) = hero_card_size();
-    let start_y = screen.y * 0.17;
+    let (card_width, card_height, gap) = hero_card_size(screen);
+    let scale = ui_scale(screen);
+    let start_y = screen.y * 0.15;
     std::array::from_fn(|index| {
         let col = index % 4;
         let row = index / 4;
@@ -1439,7 +1451,7 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
         let start_x = (screen.x - total) / 2.0;
         UiRect {
             x: start_x + col as f32 * (card_width + gap),
-            y: start_y + row as f32 * (card_height + 10.0),
+            y: start_y + row as f32 * (card_height + 10.0 * scale),
             w: card_width,
             h: card_height,
         }
@@ -1447,12 +1459,18 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
 }
 
 fn title_action_rects(screen: mq::Vec2) -> [UiRect; 5] {
-    let width = 122.0;
-    let height = 26.0;
-    let gap = 10.0;
+    let scale = ui_scale(screen);
+    let width = 122.0 * scale;
+    let height = 40.0 * scale;
+    let gap = 10.0 * scale;
     let total = width * 5.0 + gap * 4.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y - 46.0;
+    let cards_bottom = hero_card_rects(screen)
+        .iter()
+        .map(|rect| rect.y + rect.h)
+        .fold(0.0_f32, f32::max);
+    // Кнопки располагаются сразу под блоком героя и его характеристик.
+    let y = cards_bottom + 145.0 * scale;
     std::array::from_fn(|index| UiRect {
         x: x + index as f32 * (width + gap),
         y,
@@ -1462,11 +1480,12 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 5] {
 }
 
 fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
-    let width = 132.0;
-    let height = 28.0;
+    let scale = ui_scale(screen);
+    let width = 132.0 * scale;
+    let height = 36.0 * scale;
     let back = UiRect {
-        x: screen.x * 0.52 + screen.x * 0.42 - width - 18.0,
-        y: screen.y * 0.13 - 4.0,
+        x: screen.x - screen.x * 0.06 - width,
+        y: screen.y * 0.075,
         w: width,
         h: height,
     };
@@ -1480,13 +1499,14 @@ fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
 }
 
 fn profile_weapon_rects(screen: mq::Vec2) -> [UiRect; 8] {
+    let scale = ui_scale(screen);
     let left_x = screen.x * 0.06;
     let left_w = screen.x * 0.42;
     let top = screen.y * 0.13;
-    let summary_h = 258.0;
-    let trophy_y = top + summary_h + 16.0;
-    let arms_y = trophy_y + 76.0 + 16.0;
-    let arms_h = (screen.y - 60.0 - arms_y).max(130.0);
+    let summary_h = 258.0 * scale;
+    let trophy_y = top + summary_h + 16.0 * scale;
+    let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
+    let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
     let column_w = (left_w - 36.0) / 2.0;
     let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
     std::array::from_fn(|index| {
@@ -1555,42 +1575,43 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         "ARENA SURVIVOR",
         screen.x * 0.075,
         screen.y * 0.17,
-        58.0,
+        58.0 * scale,
         mq::WHITE,
     );
     mq::draw_text(
         "ВХОД В ПРОФИЛЬ",
         screen.x * 0.078,
-        screen.y * 0.17 + 34.0,
-        20.0,
+        screen.y * 0.17 + 34.0 * scale,
+        20.0 * scale,
         accent,
     );
     mq::draw_text(
         "процедурная арена • шесть героев • бесконечные волны",
         screen.x * 0.078,
-        screen.y * 0.17 + 60.0,
-        15.0,
+        screen.y * 0.17 + 60.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.55, 0.64, 0.74, 1.0),
     );
 
+    let scale = ui_scale(screen);
     let card_x = screen.x * 0.075;
-    let card_w = 430.0;
-    let button_h = 58.0;
-    let gap = 12.0;
+    let card_w = (430.0 * scale).min(screen.x * 0.42);
+    let button_h = 58.0 * scale;
+    let gap = 12.0 * scale;
     let buttons_y = screen.y * 0.36;
     let button_rects = main_menu_rects(screen);
     panel(
         card_x - 16.0,
-        buttons_y - 20.0,
-        card_w + 32.0,
-        button_h * 4.0 + gap * 3.0 + 40.0,
+        buttons_y - 20.0 * scale,
+        card_w + 32.0 * scale,
+        button_h * 4.0 + gap * 3.0 + 40.0 * scale,
         mq::Color::new(0.25, 0.35, 0.42, 1.0),
     );
     mq::draw_text(
         "ГЛАВНОЕ МЕНЮ",
         card_x,
-        buttons_y - 4.0,
-        14.0,
+        buttons_y - 4.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.62, 0.72, 0.80, 1.0),
     );
 
@@ -1603,13 +1624,13 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.07, 0.10, 0.14, 1.0)
         };
-        mq::draw_rectangle(card_x, y, card_w, button_h, fill);
+        mq::draw_rectangle(button_rects[index].x, y, button_rects[index].w, button_h, fill);
         mq::draw_rectangle_lines(
-            card_x,
+            button_rects[index].x,
             y,
-            card_w,
+            button_rects[index].w,
             button_h,
-            if active { 2.5 } else { 1.2 },
+            if active { 2.5 * scale } else { 1.2 * scale },
             if active {
                 accent
             } else {
@@ -1617,22 +1638,22 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             },
         );
         if active {
-            mq::draw_rectangle(card_x, y, 6.0, button_h, accent);
+            mq::draw_rectangle(button_rects[index].x, y, 6.0 * scale, button_h, accent);
             let pulse = (time * 3.0).sin() * 0.5 + 0.5;
             mq::draw_rectangle_lines(
-                card_x - 3.0,
-                y - 3.0,
-                card_w + 6.0,
-                button_h + 6.0,
-                1.5,
+                button_rects[index].x - 3.0 * scale,
+                y - 3.0 * scale,
+                button_rects[index].w + 6.0 * scale,
+                button_h + 6.0 * scale,
+                1.5 * scale,
                 fade(accent, 0.18 + pulse * 0.16),
             );
         }
         mq::draw_text(
             format!("{}", index + 1),
-            card_x + 20.0,
-            y + button_h * 0.5 + 7.0,
-            18.0,
+            button_rects[index].x + 20.0 * scale,
+            y + button_h * 0.5 + 7.0 * scale,
+            18.0 * scale,
             if active {
                 accent
             } else {
@@ -1641,9 +1662,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         );
         mq::draw_text(
             *option,
-            card_x + 58.0,
-            y + button_h * 0.5 + 8.0,
-            24.0,
+            button_rects[index].x + 58.0 * scale,
+            y + button_h * 0.5 + 8.0 * scale,
+            24.0 * scale,
             if active {
                 mq::WHITE
             } else {
@@ -1653,9 +1674,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         if *option == "ВЫХОД" {
             mq::draw_text(
                 "закрыть игру",
-                card_x + card_w - 132.0,
-                y + button_h * 0.5 + 6.0,
-                13.0,
+                button_rects[index].x + button_rects[index].w - 132.0 * scale,
+                y + button_h * 0.5 + 6.0 * scale,
+                13.0 * scale,
                 mq::Color::new(0.55, 0.58, 0.64, 1.0),
             );
         }
@@ -1665,32 +1686,33 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
     let info_x = screen.x * 0.56;
     let info_y = screen.y * 0.26;
     let info_w = screen.x * 0.36;
+    let info_h = 250.0 * scale;
     panel(
         info_x,
         info_y,
         info_w,
-        250.0,
+        info_h,
         mq::Color::new(0.30, 0.42, 0.50, 1.0),
     );
     mq::draw_text(
         "ПРОФИЛЬ ИГРОКА",
-        info_x + 20.0,
-        info_y + 32.0,
-        18.0,
+        info_x + 20.0 * scale,
+        info_y + 32.0 * scale,
+        18.0 * scale,
         mq::Color::new(0.75, 0.85, 0.92, 1.0),
     );
     mq::draw_text(
         format!("золото: {}", summary.gold),
-        info_x + 20.0,
-        info_y + 62.0,
-        17.0,
+        info_x + 20.0 * scale,
+        info_y + 62.0 * scale,
+        17.0 * scale,
         color(COLOR_COIN),
     );
     mq::draw_text(
         format!("забегов: {}", summary.runs),
-        info_x + 20.0,
-        info_y + 88.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 88.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.78, 0.86, 1.0),
     );
     mq::draw_text(
@@ -1698,9 +1720,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             "рекорд: волна {} | убийств {}",
             summary.best_wave, summary.best_kills
         ),
-        info_x + 20.0,
-        info_y + 112.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 112.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.78, 0.86, 1.0),
     );
     mq::draw_text(
@@ -1708,16 +1730,16 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             "достижения: {}/{}",
             summary.achievements, summary.achievements_total
         ),
-        info_x + 20.0,
-        info_y + 142.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 142.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.72, 0.86, 0.80, 1.0),
     );
     progress_bar(
-        info_x + 20.0,
-        info_y + 152.0,
-        info_w - 40.0,
-        10.0,
+        info_x + 20.0 * scale,
+        info_y + 152.0 * scale,
+        info_w - 40.0 * scale,
+        10.0 * scale,
         summary.achievement_percent() as f32 / 100.0,
         mq::Color::new(0.35, 0.86, 0.72, 1.0),
     );
@@ -1726,24 +1748,24 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             "герои: {}/{} | трофеи: {}/2",
             summary.heroes, summary.heroes_total, summary.trophies
         ),
-        info_x + 20.0,
-        info_y + 190.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 190.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.72, 0.78, 0.90, 1.0),
     );
     mq::draw_text(
         format!("версия {}", env!("CARGO_PKG_VERSION")),
-        info_x + 20.0,
-        info_y + 222.0,
-        13.0,
+        info_x + 20.0 * scale,
+        info_y + 222.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.45, 0.52, 0.60, 1.0),
     );
 
     mq::draw_text(
         "W/S или 1-4 — выбор | ENTER — войти | M — звук | F11 — полный экран",
         screen.x * 0.075,
-        screen.y - 26.0,
-        15.0,
+        screen.y - 26.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.48, 0.56, 0.66, 1.0),
     );
 }
@@ -2550,21 +2572,22 @@ fn draw_title(
     text_center(
         "ARENA SURVIVOR: DOMINION",
         screen.y * 0.09,
-        48.0,
+        48.0 * scale,
         mq::WHITE,
         screen,
     );
     text_center(
         "выбери героя | собери билд | покори арену",
-        screen.y * 0.09 + 32.0,
-        20.0,
+        screen.y * 0.09 + 32.0 * scale,
+        20.0 * scale,
         mq::Color::new(0.55, 0.65, 0.75, 1.0),
         screen,
     );
 
-    let (card_width, card_height, _gap) = hero_card_size();
+    let scale = ui_scale(screen);
+    let (card_width, card_height, _gap) = hero_card_size(screen);
     let card_rects = hero_card_rects(screen);
-    let start_y = screen.y * 0.17;
+    let start_y = screen.y * 0.15;
 
     for (index, character) in CharacterKind::ALL.iter().enumerate() {
         let x = card_rects[index].x;
@@ -2590,17 +2613,17 @@ fn draw_title(
             y,
             card_width,
             card_height,
-            if active { 3.0 } else { 1.5 },
+            if active { 3.0 * scale } else { 1.5 * scale },
             border,
         );
         if active {
             let pulse = (mq::get_time() as f32 * 3.0).sin() * 0.5 + 0.5;
             mq::draw_rectangle_lines(
-                x - 4.0,
-                y - 4.0,
-                card_width + 8.0,
-                card_height + 8.0,
-                1.0,
+                x - 4.0 * scale,
+                y - 4.0 * scale,
+                card_width + 8.0 * scale,
+                card_height + 8.0 * scale,
+                1.0 * scale,
                 fade(border, 0.18 + pulse * 0.18),
             );
             glow(
@@ -2612,31 +2635,31 @@ fn draw_title(
         }
         draw_hero_icon(
             *character,
-            Vec2::new(x + card_width - 30.0, y + 24.0),
-            26.0,
+            Vec2::new(x + card_width - 30.0 * scale, y + 24.0 * scale),
+            26.0 * scale,
             mq::get_time() as f32 + index as f32,
         );
-        mq::draw_text(format!("{}", index + 1), x + 12.0, y + 26.0, 20.0, border);
+        mq::draw_text(format!("{}", index + 1), x + 12.0 * scale, y + 26.0 * scale, 20.0 * scale, border);
         mq::draw_text(
             character.name(),
-            x + 42.0,
-            y + 26.0,
-            20.0,
+            x + 42.0 * scale,
+            y + 26.0 * scale,
+            20.0 * scale,
             if unlocked { mq::WHITE } else { border },
         );
         draw_text_clipped(
             character.tagline(),
-            x + 12.0,
-            y + 48.0,
-            14.0,
+            x + 12.0 * scale,
+            y + 48.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.62, 0.70, 0.80, 1.0),
             card_width - 64.0,
         );
         mq::draw_text(
             format!("старт: {}", character.starting_weapon().name()),
-            x + 12.0,
-            y + 70.0,
-            15.0,
+            x + 12.0 * scale,
+            y + 70.0 * scale,
+            15.0 * scale,
             color(character.starting_weapon().color()),
         );
         let mut stats = Stats::default();
@@ -2649,24 +2672,24 @@ fn draw_title(
                 stats.armor,
                 stats.might * 100.0
             ),
-            x + 12.0,
-            y + 93.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 93.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
         let signature = arena::hero_traits::HeroTrait::for_character(*character);
         mq::draw_text(
             signature.name,
-            x + 12.0,
-            y + 115.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 115.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.40, 0.88, 0.78, 1.0),
         );
         draw_text_clipped(
             signature.description,
-            x + 12.0,
-            y + 133.0,
-            11.0,
+            x + 12.0 * scale,
+            y + 133.0 * scale,
+            11.0 * scale,
             mq::Color::new(0.62, 0.70, 0.80, 1.0),
             card_width - 24.0,
         );
@@ -2680,16 +2703,16 @@ fn draw_title(
             };
             draw_text_clipped(
                 requirement,
-                x + 12.0,
-                y + 151.0,
-                12.0,
+                x + 12.0 * scale,
+                y + 151.0 * scale,
+                12.0 * scale,
                 mq::Color::new(0.95, 0.68, 0.35, 1.0),
                 card_width - 24.0,
             );
         }
     }
 
-    let diff_y = start_y + card_height * 2.0 + 10.0 + 22.0;
+    let diff_y = start_y + card_height * 2.0 + 32.0 * scale;
     let diff_color = match difficulty {
         Difficulty::Normal => mq::Color::new(0.30, 0.85, 0.80, 1.0),
         Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
@@ -2704,7 +2727,7 @@ fn draw_title(
             mutator.description()
         ),
         diff_y,
-        16.0,
+        16.0 * scale,
         diff_color,
         screen,
     );
@@ -2722,8 +2745,8 @@ fn draw_title(
             daily_diff.name(),
             daily_status
         ),
-        diff_y + 30.0,
-        17.0,
+        diff_y + 30.0 * scale,
+        17.0 * scale,
         mq::WHITE,
         screen,
     );
@@ -2734,8 +2757,8 @@ fn draw_title(
             meta.unlocked_count(),
             Achievement::ALL.len()
         ),
-        diff_y + 58.0,
-        17.0,
+        diff_y + 58.0 * scale,
+        17.0 * scale,
         color(COLOR_COIN),
         screen,
     );
@@ -2745,16 +2768,16 @@ fn draw_title(
                 "рекорд: волна {} | убийств {} | забегов {}",
                 meta.records.best_wave, meta.records.best_kills, meta.records.runs
             ),
-            diff_y + 82.0,
-            15.0,
+            diff_y + 82.0 * scale,
+            15.0 * scale,
             mq::Color::new(0.62, 0.68, 0.78, 1.0),
             screen,
         );
     }
     text_center(
         "долгие цели: слияния • легендарные находки • Кошмар • 10 забегов",
-        diff_y + 105.0,
-        13.0,
+        diff_y + 105.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.72, 0.62, 0.88, 1.0),
         screen,
     );
@@ -2772,8 +2795,8 @@ fn draw_title(
     }
     text_center(
         "1-7 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
-        screen.y - 10.0,
-        11.0,
+        actions[0].y + actions[0].h + 26.0 * scale,
+        12.0 * scale,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),
         screen,
     );
@@ -2783,25 +2806,33 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
 
+    let scale = ui_scale(screen);
     text_center(
         "ПОСТОЯННЫЕ УЛУЧШЕНИЯ",
         screen.y * 0.10,
-        40.0,
+        40.0 * scale,
         mq::WHITE,
         screen,
     );
     text_center(
         &format!("золото: {}", meta.gold),
-        screen.y * 0.10 + 40.0,
-        24.0,
+        screen.y * 0.10 + 40.0 * scale,
+        24.0 * scale,
         color(COLOR_COIN),
         screen,
     );
 
-    let row_height = 43.0;
+    let row_height = 50.0 * scale;
     let start_y = screen.y * 0.20;
-    let left = screen.x * 0.16;
-    let width = screen.x * 0.68;
+    let left = screen.x * 0.12;
+    let width = screen.x * 0.76;
+    panel(
+        left - 18.0 * scale,
+        start_y - 16.0 * scale,
+        width + 36.0 * scale,
+        MetaUpgrade::ALL.len() as f32 * row_height + 30.0 * scale,
+        mq::Color::new(0.95, 0.78, 0.40, 1.0),
+    );
 
     for (index, upgrade) in MetaUpgrade::ALL.iter().enumerate() {
         let y = start_y + index as f32 * row_height;
@@ -2814,45 +2845,45 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.06, 0.07, 0.09, 1.0)
         };
-        mq::draw_rectangle(left, y, width, row_height - 6.0, row_color);
+        mq::draw_rectangle(left, y, width, row_height - 6.0 * scale, row_color);
         if affordable {
             mq::draw_rectangle_lines(
                 left,
                 y,
                 width,
-                row_height - 6.0,
-                1.5,
+                row_height - 6.0 * scale,
+                1.5 * scale,
                 mq::Color::new(0.30, 0.85, 0.80, 0.8),
             );
         }
         mq::draw_text(
             format!("{}", index + 1),
-            left + 12.0,
-            y + 25.0,
-            20.0,
+            left + 12.0 * scale,
+            y + 30.0 * scale,
+            20.0 * scale,
             if affordable {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.35, 0.40, 0.48, 1.0)
             },
         );
-        mq::draw_text(upgrade.name(), left + 44.0, y + 22.0, 19.0, mq::WHITE);
+        mq::draw_text(upgrade.name(), left + 44.0 * scale, y + 25.0 * scale, 19.0 * scale, mq::WHITE);
         mq::draw_text(
             upgrade.description(),
-            left + 44.0,
-            y + 38.0,
-            13.0,
+            left + 44.0 * scale,
+            y + 43.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
 
         for pip in 0..MetaUpgrade::MAX_LEVEL {
-            let pip_x = left + width * 0.52 + pip as f32 * 15.0;
+            let pip_x = left + width * 0.52 + pip as f32 * 18.0 * scale;
             let pip_color = if pip < level {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.18, 0.22, 0.28, 1.0)
             };
-            mq::draw_rectangle(pip_x, y + 11.0, 10.0, 18.0, pip_color);
+            mq::draw_rectangle(pip_x, y + 14.0 * scale, 12.0 * scale, 22.0 * scale, pip_color);
         }
 
         let label = if maxed {
@@ -2867,12 +2898,13 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.45, 0.35, 0.30, 1.0)
         };
-        let measured = mq::measure_text(&label, None, 18, 1.0);
+        let font_size = (18.0 * scale).round().clamp(12.0, 36.0) as u16;
+        let measured = mq::measure_text(&label, None, font_size, 1.0);
         mq::draw_text(
             &label,
-            left + width - measured.width - 12.0,
-            y + 27.0,
-            17.0,
+            left + width - measured.width - 12.0 * scale,
+            y + 31.0 * scale,
+            font_size as f32,
             label_color,
         );
     }
@@ -2880,8 +2912,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
     if !message.is_empty() {
         text_center(
             message,
-            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 16.0,
-            19.0,
+            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 18.0 * scale,
+            19.0 * scale,
             color(COLOR_COIN),
             screen,
         );
@@ -2889,8 +2921,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
 
     text_center(
         "1-0 - купить | TAB / ESC / ENTER - назад",
-        screen.y - 22.0,
-        19.0,
+        screen.y - 22.0 * scale,
+        19.0 * scale,
         mq::Color::new(0.55, 0.62, 0.72, 1.0),
         screen,
     );
@@ -3137,43 +3169,45 @@ fn pointer_hover(rect: UiRect) -> bool {
 }
 
 fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
-    let width = 560.0;
-    let height = 330.0;
+    let scale = ui_scale(screen);
+    let width = 560.0 * scale;
+    let height = 330.0 * scale;
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     [
         UiRect {
             x: x + 20.0,
-            y: y + 98.0,
-            w: width - 40.0,
-            h: 30.0,
+            y: y + 98.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
         UiRect {
             x: x + 20.0,
-            y: y + 130.0,
-            w: width - 40.0,
-            h: 30.0,
+            y: y + 138.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
         UiRect {
             x: x + 20.0,
-            y: y + 162.0,
-            w: width - 40.0,
-            h: 30.0,
+            y: y + 178.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
         UiRect {
             x: x + 20.0,
-            y: y + 194.0,
-            w: width - 40.0,
-            h: 30.0,
+            y: y + 218.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
     ]
 }
 
 fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
-    let row_height = 43.0;
+    let scale = ui_scale(screen);
+    let row_height = 50.0 * scale;
     let start_y = screen.y * 0.20;
-    let left = screen.x * 0.16;
-    let width = screen.x * 0.68;
+    let left = screen.x * 0.12;
+    let width = screen.x * 0.76;
     (0..MetaUpgrade::ALL.len())
         .map(|index| UiRect {
             x: left,
@@ -3185,9 +3219,10 @@ fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
 }
 
 fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
-    let card_width = 220.0;
-    let card_height = 190.0;
-    let gap = 16.0;
+    let scale = ui_scale(screen);
+    let card_width = 220.0 * scale;
+    let card_height = 190.0 * scale;
+    let gap = 16.0 * scale;
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
     let start_x = (screen.x - total) / 2.0;
     let y = screen.y * 0.36;
@@ -3202,9 +3237,10 @@ fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
 }
 
 fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
-    let card_width = 280.0;
-    let card_height = 170.0;
-    let gap = 24.0;
+    let scale = ui_scale(screen);
+    let card_width = 280.0 * scale;
+    let card_height = 170.0 * scale;
+    let gap = 24.0 * scale;
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
@@ -3219,12 +3255,13 @@ fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
 }
 
 fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
-    let width = 156.0;
-    let height = 40.0;
-    let gap = 16.0;
+    let scale = ui_scale(screen);
+    let width = 156.0 * scale;
+    let height = 40.0 * scale;
+    let gap = 16.0 * scale;
     let total = width * 3.0 + gap * 2.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y * 0.38 + 224.0;
+    let y = screen.y * 0.38 + 224.0 * scale;
     (
         UiRect {
             x,
@@ -3248,6 +3285,8 @@ fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
 }
 
 fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
+    let screen = mq::Vec2::new(mq::screen_width(), mq::screen_height());
+    let scale = ui_scale(screen);
     let hover = hot || pointer_hover(rect);
     mq::draw_rectangle(
         rect.x,
@@ -3265,7 +3304,7 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
         rect.y,
         rect.w,
         rect.h,
-        if hover { 2.0 } else { 1.2 },
+        if hover { 2.0 * scale } else { 1.2 * scale },
         if hover {
             accent
         } else {
@@ -3280,12 +3319,13 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
             2,
         );
     }
-    let measured = mq::measure_text(label, None, 16, 1.0);
+    let font_size = (16.0 * scale).round().clamp(12.0, 36.0) as u16;
+    let measured = mq::measure_text(label, None, font_size, 1.0);
     mq::draw_text(
         label,
         rect.x + (rect.w - measured.width) / 2.0,
-        rect.y + 26.0,
-        16.0,
+        rect.y + (rect.h + font_size as f32) * 0.5 - 2.0 * scale,
+        font_size as f32,
         if hover {
             mq::WHITE
         } else {
@@ -3302,17 +3342,18 @@ fn draw_pause_screen(screen: mq::Vec2) {
         screen.y,
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    let width = 560.0;
-    let height = 330.0;
+    let scale = ui_scale(screen);
+    let width = 560.0 * scale;
+    let height = 330.0 * scale;
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     panel(x, y, width, height, mq::Color::new(0.35, 0.85, 0.78, 1.0));
-    mq::draw_text("ПАУЗА", x + 24.0, y + 52.0, 40.0, mq::WHITE);
+    mq::draw_text("ПАУЗА", x + 24.0 * scale, y + 52.0 * scale, 40.0 * scale, mq::WHITE);
     mq::draw_text(
         "забег сохранён — можно вернуться к охоте",
-        x + 26.0,
-        y + 78.0,
-        14.0,
+        x + 26.0 * scale,
+        y + 78.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.58, 0.68, 0.76, 1.0),
     );
     let buttons = pause_action_rects(screen);
@@ -3327,17 +3368,17 @@ fn draw_pause_screen(screen: mq::Vec2) {
         draw_action_button(rect, label, mq::Color::new(0.35, 0.92, 0.82, 1.0), false);
         mq::draw_text(
             *key,
-            rect.x + rect.w - 64.0,
-            rect.y + 26.0,
-            13.0,
+            rect.x + rect.w - 64.0 * scale,
+            rect.y + rect.h * 0.5 + 5.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.72, 0.72, 1.0),
         );
     }
     mq::draw_text(
         "M — звук | F11 — полный экран | клик мышью тоже работает",
-        x + 24.0,
-        y + height - 22.0,
-        13.0,
+        x + 24.0 * scale,
+        y + height - 22.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.62, 0.70, 0.78, 1.0),
     );
 }
@@ -5760,9 +5801,10 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
         screen,
     );
     if let Some(shop) = &game.shop {
-        let card_width = 220.0;
-        let card_height = 190.0;
-        let gap = 16.0;
+        let scale = ui_scale(screen);
+        let card_width = 220.0 * scale;
+        let card_height = 190.0 * scale;
+        let gap = 16.0 * scale;
         let total = card_width * shop.offers.len() as f32
             + gap * shop.offers.len().saturating_sub(1) as f32;
         let start_x = (screen.x - total) / 2.0;
@@ -5895,21 +5937,22 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         screen.y,
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    text_center("НОВЫЙ УРОВЕНЬ", screen.y * 0.24, 52.0, mq::WHITE, screen);
+    let scale = ui_scale(screen);
+    text_center("НОВЫЙ УРОВЕНЬ", screen.y * 0.24, 52.0 * scale, mq::WHITE, screen);
     text_center(
         &format!(
             "уровень {} | рероллы {} | R - реролл | S - пропуск (+15 золота)",
             game.level, game.rerolls
         ),
-        screen.y * 0.24 + 30.0,
-        18.0,
+        screen.y * 0.24 + 30.0 * scale,
+        18.0 * scale,
         mq::Color::new(0.60, 0.68, 0.78, 1.0),
         screen,
     );
 
-    let card_width = 280.0;
-    let card_height = 170.0;
-    let gap = 24.0;
+    let card_width = 280.0 * scale;
+    let card_height = 170.0 * scale;
+    let gap = 24.0 * scale;
     let total = card_width * 3.0 + gap * 2.0;
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
@@ -6201,6 +6244,32 @@ mod tests {
         };
         let pending = merge_edges(pending, &third);
         assert!(pending.ability && pending.toggle_pause);
+    }
+
+    #[test]
+    fn title_layout_stays_inside_supported_desktop_resolutions() {
+        for (width, height) in [(1920.0, 1080.0), (2560.0, 1440.0), (3840.0, 2160.0)] {
+            let screen = mq::Vec2::new(width, height);
+            let cards = hero_card_rects(screen);
+            let actions = title_action_rects(screen);
+            let scale = ui_scale(screen);
+            let cards_bottom = cards
+                .iter()
+                .map(|rect| rect.y + rect.h)
+                .fold(0.0_f32, f32::max);
+
+            assert!(actions[0].y >= cards_bottom + 140.0 * scale);
+            assert!(actions[0].x >= 0.0);
+            assert!(actions[4].x + actions[4].w <= width);
+            assert!(actions[4].y + actions[4].h < height - 40.0 * scale);
+            for pair in actions.windows(2) {
+                assert!(pair[0].x + pair[0].w <= pair[1].x);
+            }
+            for card in cards {
+                assert!(card.x >= 0.0 && card.x + card.w <= width);
+                assert!(card.y >= 0.0 && card.y + card.h <= height);
+            }
+        }
     }
 
     #[test]
