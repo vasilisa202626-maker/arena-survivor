@@ -13,7 +13,7 @@ use crate::relics::RelicKind;
 use crate::rng::Rng;
 use crate::shop::{IntermissionShop, ShopItem, ShopOffer};
 
-pub const RUN_SAVE_VERSION: u32 = 7;
+pub const RUN_SAVE_VERSION: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RunCheckpoint {
@@ -431,7 +431,7 @@ impl RunCheckpoint {
         let mut relic_indices: Vec<usize> = Vec::new();
         let mut gear_indices: Vec<(usize, u8)> = Vec::new();
         let mut pickups = Vec::new();
-        let mut shop_offers = Vec::new();
+        let mut raw_shop_offers: Vec<(usize, u32)> = Vec::new();
         for line in text.lines() {
             if let Some((key, value)) = line.split_once('=') {
                 match key {
@@ -480,7 +480,7 @@ impl RunCheckpoint {
                     "shop_offer" => {
                         let parts: Vec<_> = value.split(',').collect();
                         if parts.len() == 2 {
-                            shop_offers.push((
+                            raw_shop_offers.push((
                                 parts[0].parse().map_err(|_| "Магазин: индекс")?,
                                 parts[1].parse().map_err(|_| "Магазин: цена")?,
                             ));
@@ -545,6 +545,10 @@ impl RunCheckpoint {
         let gear = gear_indices
             .into_iter()
             .map(|(index, quality)| Ok((decode_gear_index(version, index)?, quality)))
+            .collect::<Result<Vec<_>, String>>()?;
+        let shop_offers = raw_shop_offers
+            .into_iter()
+            .map(|(index, price)| Ok((decode_shop_offer_index(version, index)?, price)))
             .collect::<Result<Vec<_>, String>>()?;
         let char_index = int("character")? as usize;
         let character = *CharacterKind::ALL
@@ -994,6 +998,30 @@ fn decode_gear_index(version: u32, index: usize) -> Result<GearKind, String> {
     GearKind::from_index(mapped).ok_or_else(|| "Экипировка: неизвестный тип".to_string())
 }
 
+const V7_SHOP_MIGRATION: [u8; 131] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25,
+    26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 38,
+    39, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39,
+    27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39,
+    27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39, 27, 34, 38, 39,
+    27, 34, 38, 39, 27, 34, 38, 39, 27,
+];
+
+fn decode_shop_offer_index(version: u32, index: usize) -> Result<usize, String> {
+    let mapped = if version <= 7 {
+        *V7_SHOP_MIGRATION
+            .get(index)
+            .ok_or("Магазин: неизвестный индекс v7")? as usize
+    } else {
+        index
+    };
+    if mapped < ShopItem::CATALOG.len() {
+        Ok(mapped)
+    } else {
+        Err("Магазин: неизвестный товар".to_string())
+    }
+}
+
 fn relic_index(kind: RelicKind) -> usize {
     RelicKind::ALL
         .iter()
@@ -1143,6 +1171,21 @@ mod tests {
                 (GearKind::DawnBlade, 3),
                 (GearKind::GreedEngine, 0),
             ]
+        );
+    }
+}
+
+#[cfg(test)]
+mod p0_2_3_shop_migration_tests {
+    use super::*;
+
+    #[test]
+    fn v7_run_save_shop_offer_indices_migrate_safely() {
+        let v7_save = "run_version=7\ncharacter=0\ndifficulty=0\nseed=7\nwave=3\nwave_timer=4\nlevel=4\nxp=2\nxp_next=30\nhp=80\nmax_hp=100\nplayer_x=0\nplayer_y=0\nelapsed=40\nkills=12\nearned_gold=9\ngold_collected=5\nshop_might_bonus=0\nshop_magnet_bonus=0\nshop_max_hp_bonus=0\nelite_kills=1\nboss_kills=0\ndamage_dealt=120\ndamage_taken=20\nxp_collected=40\nrerolls=1\ncontract_kind=0\ncontract_progress=0\ncontract_target=2\ncontract_reward=50\ncontract_completed=0\nmomentum_streak=2\nmomentum_best_streak=4\nmomentum_grace=1\nmomentum_overdrive=0\nmomentum_tier=0\nelite_timer=10\nendless=0\nshop_rerolls=0\nweapon=0,8,1\nshop_offer=0,25\nshop_offer=38,72\nshop_offer=51,60\nshop_offer=130,60\n";
+        let restored = RunCheckpoint::from_text(v7_save).expect("v7 сейв должен мигрировать");
+        assert_eq!(
+            restored.shop_offers,
+            vec![(0, 25), (23, 72), (34, 60), (27, 60)]
         );
     }
 }

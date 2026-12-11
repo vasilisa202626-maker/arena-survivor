@@ -12,6 +12,12 @@
 - 5.6.0 — Riftstorm
 - 5.5.0 — Dominion Reforged
 
+## 7.2.3 — Shop Cleanup
+
+- ShopItem 117 → 26, CATALOG 131 → 40; удалены *PackV2_* и дубли Tier-2/3.
+- Миграция run_save v7 → v8 (V7_SHOP_MIGRATION[131]); тест старых индексов.
+- Патч пришёл LF/без артефактов, собрался сразу; 201 тест.
+
 ## 7.2.2 — Gear Cleanup
 
 - Снаряжение 356 → 40, миграция run_save v6 → v7 (V6_GEAR_MIGRATION[356]).
