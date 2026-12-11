@@ -7,8 +7,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::gear::GearKind;
 use crate::game::{Stats, WeaponKind};
+use crate::gear::GearKind;
 
 /// Постоянные улучшения и экономика между волнами.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -692,9 +692,12 @@ impl MetaProgress {
             return Err("недопустимый слот экипировки");
         }
         if let Some(item) = gear {
-            if self.loadout(character).iter().enumerate().any(|(index, equipped)| {
-                index != slot && *equipped == Some(item)
-            }) {
+            if self
+                .loadout(character)
+                .iter()
+                .enumerate()
+                .any(|(index, equipped)| index != slot && *equipped == Some(item))
+            {
                 return Err("этот предмет уже надет");
             }
             self.loadouts[character.index()][slot] = item.index() as u8;
@@ -1133,7 +1136,9 @@ impl MetaProgress {
                 "codex_relics" => progress.codex_relics = value.parse().unwrap_or(0),
                 "codex_gear" => progress.codex_gear = value.parse().unwrap_or(0),
                 "tutorial_seen" => progress.tutorial_seen = value.parse::<u8>().unwrap_or(0) != 0,
-                "visual_quality" => progress.visual_quality = value.parse::<u8>().unwrap_or(2).min(3),
+                "visual_quality" => {
+                    progress.visual_quality = value.parse::<u8>().unwrap_or(2).min(3)
+                }
                 other => {
                     if let Some((hero, slot)) = other.strip_prefix("loadout_").and_then(|key| {
                         let (hero, slot) = key.split_once('_')?;
@@ -1444,9 +1449,13 @@ mod tests {
         let mut meta = MetaProgress::default();
         let hero = crate::characters::CharacterKind::Ranger;
         assert_eq!(meta.loadout(hero), [None, None]);
-        meta.set_loadout_slot(hero, 0, Some(GearKind::WarDrum)).unwrap();
-        meta.set_loadout_slot(hero, 1, Some(GearKind::PhaseBoots)).unwrap();
-        assert!(meta.set_loadout_slot(hero, 1, Some(GearKind::WarDrum)).is_err());
+        meta.set_loadout_slot(hero, 0, Some(GearKind::WarDrum))
+            .unwrap();
+        meta.set_loadout_slot(hero, 1, Some(GearKind::PhaseBoots))
+            .unwrap();
+        assert!(meta
+            .set_loadout_slot(hero, 1, Some(GearKind::WarDrum))
+            .is_err());
 
         let restored = MetaProgress::from_text(&meta.to_text());
         assert_eq!(
@@ -1473,10 +1482,12 @@ mod tests {
 
     #[test]
     fn loadout_parser_ignores_invalid_indices() {
-        let restored = MetaProgress::from_text(
-            "gold=10\nloadout_0_0=999\nloadout_99_0=1\nloadout_0_8=2\n",
+        let restored =
+            MetaProgress::from_text("gold=10\nloadout_0_0=999\nloadout_99_0=1\nloadout_0_8=2\n");
+        assert_eq!(
+            restored.loadout(crate::characters::CharacterKind::Ranger),
+            [None, None]
         );
-        assert_eq!(restored.loadout(crate::characters::CharacterKind::Ranger), [None, None]);
     }
 
     #[test]
