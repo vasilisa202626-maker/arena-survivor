@@ -9,8 +9,7 @@ use arena::characters::CharacterKind;
 use arena::codex::{self, CodexTab};
 use arena::game::{
     Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
-    RunMutator,
-    State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
+    RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
 use arena::gear::{GearKind, ItemRarity};
@@ -289,8 +288,8 @@ async fn main() {
     let mut perf_bucket_max = 0.0f32;
     let mut perf_bucket_frames = 0u32;
     let mut perf_log = if perf_mode {
-        let path = std::env::var("ARENA_PERF_LOG")
-            .unwrap_or_else(|_| "arena-performance.csv".to_string());
+        let path =
+            std::env::var("ARENA_PERF_LOG").unwrap_or_else(|_| "arena-performance.csv".to_string());
         std::fs::OpenOptions::new()
             .create(true)
             .truncate(true)
@@ -2435,7 +2434,13 @@ fn draw_profile(
     let left_w = screen.x * 0.42;
     let top = screen.y * 0.13;
 
-    mq::draw_text("ПРОФИЛЬ ИГРОКА", left_x, screen.y * 0.09, 38.0 * scale, mq::WHITE);
+    mq::draw_text(
+        "ПРОФИЛЬ ИГРОКА",
+        left_x,
+        screen.y * 0.09,
+        38.0 * scale,
+        mq::WHITE,
+    );
     mq::draw_text(
         format!("локальный профиль • версия {}", env!("CARGO_PKG_VERSION")),
         left_x + 2.0 * scale,
@@ -2628,8 +2633,18 @@ fn draw_profile(
         let y = arms_y + 40.0 * scale + row as f32 * row_height;
         let level = meta.weapon_level(*kind);
         let tint = color(kind.color());
-        mq::draw_circle(x + 8.0 * scale, y + 8.0 * scale, 8.0 * scale, shade(tint, 1.0, 0.30));
-        draw_weapon_glyph(*kind, Vec2::new(x + 8.0 * scale, y + 8.0 * scale), 16.0 * scale, tint);
+        mq::draw_circle(
+            x + 8.0 * scale,
+            y + 8.0 * scale,
+            8.0 * scale,
+            shade(tint, 1.0, 0.30),
+        );
+        draw_weapon_glyph(
+            *kind,
+            Vec2::new(x + 8.0 * scale, y + 8.0 * scale),
+            16.0 * scale,
+            tint,
+        );
         mq::draw_text(
             format!("{}. {}", index + 1, kind.name()),
             x + 22.0 * scale,
@@ -2868,7 +2883,13 @@ fn draw_profile(
         } else {
             mq::Color::new(0.44, 0.50, 0.58, 1.0)
         };
-        mq::draw_text(if unlocked { "[x]" } else { "[ ]" }, x, y, 10.5 * scale, tint);
+        mq::draw_text(
+            if unlocked { "[x]" } else { "[ ]" },
+            x,
+            y,
+            10.5 * scale,
+            tint,
+        );
         draw_text_clipped(
             achievement.name(),
             x + 22.0 * scale,
@@ -5457,9 +5478,7 @@ fn draw_fusion_vfx(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
         let radius = (profile.radius * 0.50 + index as f32 % 5.0 * 4.0) * scale;
         let rings = profile.rings.min(ring_limit);
         for ring in 0..rings {
-            let ring_radius = radius
-                * (0.72 + ring as f32 * 0.22)
-                * (0.96 + pulse * 0.08);
+            let ring_radius = radius * (0.72 + ring as f32 * 0.22) * (0.96 + pulse * 0.08);
             match index % 3 {
                 0 => mq::draw_circle_lines(
                     center.x,
@@ -5494,12 +5513,17 @@ fn draw_fusion_vfx(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
             let direction = Vec2::from_angle(angle);
             let start = center + direction * radius * 0.42;
             let end = center + direction * radius * (0.92 + pulse * 0.30);
-            glow_line(start, end, fade(tint, 0.20 + profile.intensity * 0.18), 1.0 * scale);
+            glow_line(
+                start,
+                end,
+                fade(tint, 0.20 + profile.intensity * 0.18),
+                1.0 * scale,
+            );
         }
         let particles = (profile.particles as usize).min(particle_limit);
         for particle in 0..particles {
-            let angle = phase * 0.72
-                + particle as f32 * std::f32::consts::TAU / particles.max(1) as f32;
+            let angle =
+                phase * 0.72 + particle as f32 * std::f32::consts::TAU / particles.max(1) as f32;
             let direction = Vec2::from_angle(angle);
             let distance = radius * (0.78 + (phase + particle as f32).sin().abs() * 0.44);
             let point = center + direction * distance;
@@ -5943,10 +5967,21 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
             );
         }
         WeaponKind::Aura => {
-            mq::draw_circle_lines(pos.x, pos.y, weapon_radius * 1.9, 1.5, fade(accent, 0.5 * blink));
+            mq::draw_circle_lines(
+                pos.x,
+                pos.y,
+                weapon_radius * 1.9,
+                1.5,
+                fade(accent, 0.5 * blink),
+            );
         }
         WeaponKind::Orbit => {
-            mq::draw_circle(hand.x, hand.y, weapon_radius * 0.28, fade(accent, 0.95 * blink));
+            mq::draw_circle(
+                hand.x,
+                hand.y,
+                weapon_radius * 0.28,
+                fade(accent, 0.95 * blink),
+            );
         }
         WeaponKind::Mine => {
             mq::draw_rectangle(
@@ -6879,7 +6914,9 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
                 } else {
                     format!("{} {}", description_lines[0], word)
                 };
-                if mq::measure_text(&candidate, None, (13.0 * scale) as u16, 1.0).width <= card_width - 28.0 * scale {
+                if mq::measure_text(&candidate, None, (13.0 * scale) as u16, 1.0).width
+                    <= card_width - 28.0 * scale
+                {
                     description_lines[0] = candidate;
                 } else {
                     if !description_lines[1].is_empty() {
