@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::gear::GearKind;
 use crate::game::{Stats, WeaponKind};
 
 /// Постоянные улучшения и экономика между волнами.
@@ -625,6 +626,9 @@ pub struct MetaProgress {
     pub codex_gear: u64,
     /// Флаг пройденного/пропущенного туториала первого забега.
     pub tutorial_seen: bool,
+    /// Two persistent pre-run gear slots for each hero. 255 means empty.
+    /// The field is optional in the text save, preserving legacy meta.sav files.
+    pub loadouts: [[u8; 2]; 7],
 }
 
 /// Максимальный постоянный уровень мастерства оружия.
@@ -650,6 +654,7 @@ impl Default for MetaProgress {
             codex_relics: 0,
             codex_gear: 0,
             tutorial_seen: false,
+            loadouts: [[u8::MAX; 2]; 7],
         }
     }
 }
@@ -667,6 +672,35 @@ pub struct EndgameStats {
 }
 
 impl MetaProgress {
+    /// Returns the saved two-slot loadout for a hero. Invalid/legacy indices are empty.
+    pub fn loadout(&self, character: crate::characters::CharacterKind) -> [Option<GearKind>; 2] {
+        let saved = self.loadouts[character.index()];
+        std::array::from_fn(|slot| GearKind::from_index(saved[slot] as usize))
+    }
+
+    /// Equip or remove one persistent slot. Duplicate gear is rejected.
+    pub fn set_loadout_slot(
+        &mut self,
+        character: crate::characters::CharacterKind,
+        slot: usize,
+        gear: Option<GearKind>,
+    ) -> Result<(), &'static str> {
+        if slot >= GearKind::MAX_SLOTS {
+            return Err("недопустимый слот экипировки");
+        }
+        if let Some(item) = gear {
+            if self.loadout(character).iter().enumerate().any(|(index, equipped)| {
+                index != slot && *equipped == Some(item)
+            }) {
+                return Err("этот предмет уже надет");
+            }
+            self.loadouts[character.index()][slot] = item.index() as u8;
+        } else {
+            self.loadouts[character.index()][slot] = u8::MAX;
+        }
+        Ok(())
+    }
+
     pub fn level(&self, upgrade: MetaUpgrade) -> u32 {
         self.levels[upgrade.index()]
     }
@@ -1050,6 +1084,13 @@ impl MetaProgress {
         if self.tutorial_seen {
             text.push_str("tutorial_seen=1\n");
         }
+        for (hero, slots) in self.loadouts.iter().enumerate() {
+            for (slot, gear_index) in slots.iter().copied().enumerate() {
+                if gear_index < GearKind::ALL.len() as u8 {
+                    text.push_str(&format!("loadout_{hero}_{slot}={gear_index}\n"));
+                }
+            }
+        }
         for (index, kills) in self.weapon_kills.iter().enumerate() {
             if *kills > 0 {
                 text.push_str(&format!("weapon_kills_{index}={kills}\n"));
@@ -1087,7 +1128,18 @@ impl MetaProgress {
                 "codex_gear" => progress.codex_gear = value.parse().unwrap_or(0),
                 "tutorial_seen" => progress.tutorial_seen = value.parse::<u8>().unwrap_or(0) != 0,
                 other => {
-                    if let Some(index) = other
+                    if let Some((hero, slot)) = other.strip_prefix("loadout_").and_then(|key| {
+                        let (hero, slot) = key.split_once('_')?;
+                        Some((hero.parse::<usize>().ok()?, slot.parse::<usize>().ok()?))
+                    }) {
+                        if hero < progress.loadouts.len() && slot < GearKind::MAX_SLOTS {
+                            if let Ok(index) = value.parse::<u8>() {
+                                if (index as usize) < GearKind::ALL.len() {
+                                    progress.loadouts[hero][slot] = index;
+                                }
+                            }
+                        }
+                    } else if let Some(index) = other
                         .strip_prefix("weapon_kills_")
                         .and_then(|suffix| suffix.parse::<usize>().ok())
                     {
@@ -1378,6 +1430,37 @@ mod tests {
         }
         let parsed = MetaProgress::from_text(&meta.to_text());
         assert_eq!(parsed.codex_counts(), (24, 30, 48, 40));
+    }
+
+    #[test]
+    fn persistent_loadout_roundtrips_and_rejects_duplicate_items() {
+        let mut meta = MetaProgress::default();
+        let hero = crate::characters::CharacterKind::Ranger;
+        assert_eq!(meta.loadout(hero), [None, None]);
+        meta.set_loadout_slot(hero, 0, Some(GearKind::WarDrum)).unwrap();
+        meta.set_loadout_slot(hero, 1, Some(GearKind::PhaseBoots)).unwrap();
+        assert!(meta.set_loadout_slot(hero, 1, Some(GearKind::WarDrum)).is_err());
+
+        let restored = MetaProgress::from_text(&meta.to_text());
+        assert_eq!(
+            restored.loadout(hero),
+            [Some(GearKind::WarDrum), Some(GearKind::PhaseBoots)]
+        );
+    }
+
+    #[test]
+    fn old_meta_saves_keep_empty_loadouts() {
+        let restored = MetaProgress::from_text("save_version=2\ngold=88\nruns=3\n");
+        assert_eq!(restored.gold, 88);
+        assert_eq!(restored.loadouts, [[u8::MAX; 2]; 7]);
+    }
+
+    #[test]
+    fn loadout_parser_ignores_invalid_indices() {
+        let restored = MetaProgress::from_text(
+            "gold=10\nloadout_0_0=999\nloadout_99_0=1\nloadout_0_8=2\n",
+        );
+        assert_eq!(restored.loadout(crate::characters::CharacterKind::Ranger), [None, None]);
     }
 
     #[test]
