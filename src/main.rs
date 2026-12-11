@@ -6397,6 +6397,7 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
 }
 
 fn draw_hud(game: &Game, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
     // Панели HUD: мягкие градиенты сверху и снизу.
@@ -6404,30 +6405,30 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         0.0,
         0.0,
         screen.x,
-        176.0,
+        176.0 * scale,
         mq::Color::new(0.02, 0.03, 0.06, 0.78),
         mq::Color::new(0.02, 0.03, 0.05, 0.0),
     );
     mq::draw_rectangle(
         0.0,
-        176.0,
+        176.0 * scale,
         screen.x,
-        1.0,
+        1.0 * scale,
         mq::Color::new(0.30, 0.60, 0.58, 0.28),
     );
     draw_vertical_gradient(
         0.0,
-        screen.y - 118.0,
+        screen.y - 118.0 * scale,
         screen.x,
-        118.0,
+        118.0 * scale,
         mq::Color::new(0.02, 0.03, 0.05, 0.0),
         mq::Color::new(0.02, 0.03, 0.06, 0.72),
     );
     mq::draw_rectangle(
         0.0,
-        screen.y - 118.0,
+        screen.y - 118.0 * scale,
         screen.x,
-        1.0,
+        1.0 * scale,
         mq::Color::new(0.30, 0.60, 0.58, 0.25),
     );
 
@@ -6437,46 +6438,52 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         0.0,
         0.0,
         screen.x,
-        5.0,
+        5.0 * scale,
         mq::Color::new(0.06, 0.08, 0.12, 0.95),
     );
     draw_vertical_gradient(
         0.0,
         0.0,
         screen.x * xp_frac,
-        5.0,
+        5.0 * scale,
         mq::Color::new(0.32, 0.96, 0.92, 1.0),
         mq::Color::new(0.18, 0.62, 0.88, 1.0),
     );
 
     let biome = biomes::for_wave(game.wave);
-    mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    mq::draw_text(
+        biome.name,
+        22.0 * scale,
+        84.0 * scale,
+        16.0 * scale,
+        color(biome.accent),
+    );
     let (biome_eff, _) = biome.effect_info();
     mq::draw_text(
         format!("ЭФФЕКТ: {}", biome_eff),
-        22.0,
-        102.0,
-        13.0,
+        22.0 * scale,
+        102.0 * scale,
+        13.0 * scale,
         fade(color(biome.accent), 0.88),
     );
-    let mut hud_y = 122.0;
+    let mut hud_y = 122.0 * scale;
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
         format!("СОБЫТИЕ: {}", arena_event.name),
         22.0,
         hud_y,
-        14.0,
+        14.0 * scale,
         color(biome.accent),
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
     mq::draw_text(
         arena_event.description,
         22.0,
         hud_y,
-        12.0,
+        12.0 * scale,
         mq::Color::new(0.72, 0.78, 0.88, 1.0),
     );
-    hud_y += 19.0;
+    hud_y += 19.0 * scale;
     let contract = &game.contract;
     let contract_line = if contract.completed {
         format!(
@@ -6496,14 +6503,14 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         &contract_line,
         22.0,
         hud_y,
-        13.0,
+        13.0 * scale,
         if contract.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.65, 0.73, 0.84, 1.0)
         },
     );
-    hud_y += 18.0;
+    hud_y += 18.0 * scale;
 
     if !game.relics.is_empty() {
         let relic_names = game
@@ -6516,7 +6523,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             format!("РЕЛИКВИИ: {}", relic_names),
             22.0,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.78, 0.68, 1.0, 1.0),
         );
         hud_y += 18.0;
@@ -6531,7 +6538,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 format!("РЕЗОНАНС: {}", label),
                 22.0,
                 hud_y,
-                13.0,
+                13.0 * scale,
                 mq::Color::new(0.48, 0.90, 0.82, 1.0),
             );
             hud_y += 18.0;
@@ -6556,7 +6563,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             format!("ЭКИПИРОВКА: {}", gear_names),
             22.0,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.42, 0.92, 0.72, 1.0),
         );
         hud_y += 18.0;
@@ -6565,7 +6572,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 set_name,
                 22.0,
                 hud_y,
-                12.0,
+                12.0 * scale,
                 mq::Color::new(1.0, 0.78, 0.30, 1.0),
             );
             hud_y += 17.0;
@@ -6583,7 +6590,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             format!("СЛИЯНИЕ: {}", names),
             22.0,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.80, 0.58, 1.0, 1.0),
         );
         hud_y += 17.0;
@@ -6609,9 +6616,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 )
             }
         ),
-        22.0,
+        22.0 * scale,
         hud_y,
-        12.0,
+        12.0 * scale,
         if room.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
@@ -6629,7 +6636,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             ),
             22.0,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.95, 0.78, 0.38, 1.0),
         );
         hud_y += 17.0;
@@ -6645,7 +6652,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             ),
             22.0,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.96, 0.48, 0.56, 1.0),
         );
         hud_y += 17.0;
@@ -6664,9 +6671,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 ""
             }
         ),
-        22.0,
+        22.0 * scale,
         hud_y,
-        12.0,
+        12.0 * scale,
         if trial.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
@@ -6675,41 +6682,54 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     // Здоровье.
-    let hp_width = 250.0;
+    let hp_width = 250.0 * scale;
     mq::draw_rectangle(
-        22.0,
-        20.0,
+        22.0 * scale,
+        20.0 * scale,
         hp_width,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.08, 0.08, 0.12, 1.0),
     );
     let hp_fill = hp_width * game.hp_fraction();
     draw_vertical_gradient(
-        22.0,
-        20.0,
+        22.0 * scale,
+        20.0 * scale,
         hp_fill,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.98, 0.42, 0.38, 1.0),
         mq::Color::new(0.72, 0.14, 0.20, 1.0),
     );
-    mq::draw_rectangle(22.0, 20.0, hp_fill, 4.0, fade(mq::WHITE, 0.22));
+    mq::draw_rectangle(
+        22.0 * scale,
+        20.0 * scale,
+        hp_fill,
+        4.0 * scale,
+        fade(mq::WHITE, 0.22),
+    );
     if hp_fill > 0.0 {
         mq::draw_circle(
-            22.0 + hp_fill,
-            28.0,
-            3.0,
+            22.0 * scale + hp_fill,
+            28.0 * scale,
+            3.0 * scale,
             fade(mq::Color::new(1.0, 0.75, 0.60, 1.0), 0.8),
         );
     }
     for tick in 1..5 {
-        let tx = 22.0 + hp_width * tick as f32 / 5.0;
-        mq::draw_line(tx, 20.0, tx, 36.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+        let tx = 22.0 * scale + hp_width * tick as f32 / 5.0;
+        mq::draw_line(
+            tx,
+            20.0 * scale,
+            tx,
+            36.0 * scale,
+            1.0 * scale,
+            mq::Color::new(0.0, 0.0, 0.0, 0.35),
+        );
     }
     mq::draw_text(
         format!("HP {:.0}/{:.0}", game.player.hp.ceil(), game.player.max_hp),
-        22.0,
-        58.0,
-        20.0,
+        22.0 * scale,
+        58.0 * scale,
+        20.0 * scale,
         white,
     );
 
@@ -6719,12 +6739,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     } else {
         format!("ВОЛНА {} / {}", game.wave, WAVES_TO_WIN)
     };
-    let wave_size = mq::measure_text(&wave_text, None, 22, 1.0);
+    let wave_size = mq::measure_text(&wave_text, None, (22.0 * scale) as u16, 1.0);
     mq::draw_text(
         &wave_text,
         (screen.x - wave_size.width) / 2.0,
-        36.0,
-        22.0,
+        36.0 * scale,
+        22.0 * scale,
         white,
     );
     let shown_time = if game.endless {
@@ -6737,12 +6757,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         (shown_time / 60.0) as u32,
         (shown_time % 60.0) as u32
     );
-    let timer_size = mq::measure_text(&timer_text, None, 20, 1.0);
+    let timer_size = mq::measure_text(&timer_text, None, (20.0 * scale) as u16, 1.0);
     mq::draw_text(
         &timer_text,
         (screen.x - timer_size.width) / 2.0,
-        62.0,
-        20.0,
+        62.0 * scale,
+        20.0 * scale,
         dim,
     );
 
@@ -6752,20 +6772,26 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         let x = (screen.x - bar_width) / 2.0;
         mq::draw_rectangle(
             x,
-            76.0,
+            76.0 * scale,
             bar_width,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.10, 0.05, 0.08, 1.0),
         );
         draw_vertical_gradient(
             x,
-            76.0,
+            76.0 * scale,
             bar_width * fraction,
-            12.0,
+            12.0 * scale,
             mq::Color::new(1.0, 0.35, 0.35, 1.0),
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
-        mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
+        mq::draw_rectangle(
+            x,
+            76.0 * scale,
+            bar_width * fraction,
+            3.0 * scale,
+            fade(mq::WHITE, 0.25),
+        );
         let boss_profile = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
@@ -6778,10 +6804,10 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             let tx = x + bar_width * marker;
             mq::draw_line(
                 tx,
-                75.0,
+                75.0 * scale,
                 tx,
-                89.0,
-                1.6,
+                89.0 * scale,
+                1.6 * scale,
                 mq::Color::new(1.0, 0.92, 0.55, 0.72),
             );
         }
@@ -6793,7 +6819,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             &boss_label,
             x,
             72.0,
-            15.0,
+            15.0 * scale,
             mq::Color::new(1.0, 0.60, 0.56, 1.0),
         );
         if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
@@ -6809,12 +6835,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.75, 0.78, 0.86, 1.0)
             };
-            let phase_size = mq::measure_text(phase, None, 12, 1.0);
+            let phase_size = mq::measure_text(phase, None, (12.0 * scale) as u16, 1.0);
             mq::draw_text(
                 phase,
                 x + bar_width - phase_size.width,
-                72.0,
-                12.0,
+                72.0 * scale,
+                12.0 * scale,
                 phase_color,
             );
         }
@@ -6827,26 +6853,32 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         game.gold_earned(),
         game.level
     );
-    let counters_size = mq::measure_text(&counters, None, 18, 1.0);
+    let counters_size = mq::measure_text(&counters, None, (18.0 * scale) as u16, 1.0);
     mq::draw_text(
         &counters,
-        screen.x - counters_size.width - 22.0,
-        34.0,
-        18.0,
+        screen.x - counters_size.width - 22.0 * scale,
+        34.0 * scale,
+        18.0 * scale,
         white,
     );
     let fps = format!("{} fps", mq::get_fps());
-    let fps_size = mq::measure_text(&fps, None, 15, 1.0);
-    mq::draw_text(&fps, screen.x - fps_size.width - 22.0, 56.0, 15.0, dim);
+    let fps_size = mq::measure_text(&fps, None, (15.0 * scale) as u16, 1.0);
+    mq::draw_text(
+        &fps,
+        screen.x - fps_size.width - 22.0 * scale,
+        56.0 * scale,
+        15.0 * scale,
+        dim,
+    );
 
     // Оружие и пассивки: две строки чипов.
     let mut wx = 22.0;
-    let weapons_y = screen.y - 92.0;
+    let weapons_y = screen.y - 92.0 * scale;
     for weapon in &game.weapons {
         let text = format!("{} {}", weapon.display_name(), weapon.level);
-        let size = mq::measure_text(&text, None, 15, 1.0);
-        let chip_width = size.width + 18.0;
-        if wx + chip_width > screen.x - 20.0 {
+        let size = mq::measure_text(&text, None, (15.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 18.0 * scale;
+        if wx + chip_width > screen.x - 20.0 * scale {
             break;
         }
         let border = if weapon.evolved {
@@ -6858,46 +6890,59 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             wx,
             weapons_y,
             chip_width,
-            24.0,
+            24.0 * scale,
             mq::Color::new(0.08, 0.10, 0.14, 0.9),
         );
-        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0, 1.5, border);
-        mq::draw_text(&text, wx + 9.0, weapons_y + 17.0, 15.0, mq::WHITE);
-        wx += chip_width + 7.0;
+        mq::draw_rectangle_lines(
+            wx,
+            weapons_y,
+            chip_width,
+            24.0 * scale,
+            1.5 * scale,
+            border,
+        );
+        mq::draw_text(
+            &text,
+            wx + 9.0 * scale,
+            weapons_y + 17.0 * scale,
+            15.0 * scale,
+            mq::WHITE,
+        );
+        wx += chip_width + 7.0 * scale;
     }
 
     let mut px = 22.0;
-    let passives_y = screen.y - 64.0;
+    let passives_y = screen.y - 64.0 * scale;
     for passive in game.passives.iter() {
         let text = format!("{} {}", passive.kind.name(), passive.level);
-        let size = mq::measure_text(&text, None, 14, 1.0);
-        let chip_width = size.width + 14.0;
-        if px + chip_width > screen.x - 20.0 {
+        let size = mq::measure_text(&text, None, (14.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 14.0 * scale;
+        if px + chip_width > screen.x - 20.0 * scale {
             break;
         }
         mq::draw_rectangle(
             px,
             passives_y,
             chip_width,
-            22.0,
+            22.0 * scale,
             mq::Color::new(0.07, 0.09, 0.12, 0.9),
         );
         mq::draw_rectangle_lines(
             px,
             passives_y,
             chip_width,
-            22.0,
-            1.0,
+            22.0 * scale,
+            1.0 * scale,
             mq::Color::new(0.35, 0.40, 0.50, 0.9),
         );
         mq::draw_text(
             &text,
-            px + 7.0,
-            passives_y + 16.0,
-            14.0,
+            px + 7.0 * scale,
+            passives_y + 16.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.70, 0.78, 0.88, 1.0),
         );
-        px += chip_width + 7.0;
+        px += chip_width + 7.0 * scale;
     }
 
     let synergies = game.active_synergies();
@@ -6916,9 +6961,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         };
         mq::draw_text(
             &label,
-            22.0,
-            screen.y - 112.0,
-            14.0,
+            22.0 * scale,
+            screen.y - 112.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.98, 0.82, 0.38, 1.0),
         );
     }
@@ -6932,67 +6977,73 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 (momentum.damage_multiplier() - 1.0) * 100.0,
                 momentum.overdrive
             ),
-            22.0,
-            screen.y - 132.0,
-            14.0,
+            22.0 * scale,
+            screen.y - 132.0 * scale,
+            14.0 * scale,
             mq::Color::new(1.0, 0.58, 0.30, 1.0),
         );
     }
 
     // Полоса опыта.
-    let xp_y = screen.y - 34.0;
-    let xp_width = screen.x - 44.0;
+    let xp_y = screen.y - 34.0 * scale;
+    let xp_width = screen.x - 44.0 * scale;
     mq::draw_rectangle(
-        22.0,
+        22.0 * scale,
         xp_y,
         xp_width,
-        12.0,
+        12.0 * scale,
         mq::Color::new(0.08, 0.10, 0.14, 1.0),
     );
     let xp_fill = xp_width * game.xp_fraction();
     draw_vertical_gradient(
-        22.0,
+        22.0 * scale,
         xp_y,
         xp_fill,
-        12.0,
+        12.0 * scale,
         mq::Color::new(0.55, 1.0, 0.90, 1.0),
         mq::Color::new(0.18, 0.62, 0.58, 1.0),
     );
-    mq::draw_rectangle(22.0, xp_y, xp_fill, 3.0, fade(mq::WHITE, 0.20));
+    mq::draw_rectangle(
+        22.0 * scale,
+        xp_y,
+        xp_fill,
+        3.0 * scale,
+        fade(mq::WHITE, 0.20),
+    );
     if xp_fill > 0.0 {
         glow(
-            Vec2::new(22.0 + xp_fill, xp_y + 6.0),
-            12.0,
+            Vec2::new(22.0 * scale + xp_fill, xp_y + 6.0 * scale),
+            12.0 * scale,
             fade(mq::Color::new(0.55, 1.0, 0.90, 1.0), 0.28),
             3,
         );
     }
     for tick in 1..8 {
-        let tx = 22.0 + xp_width * tick as f32 / 8.0;
+        let tx = 22.0 * scale + xp_width * tick as f32 / 8.0;
         mq::draw_line(
             tx,
             xp_y,
             tx,
-            xp_y + 12.0,
-            1.0,
+            xp_y + 12.0 * scale,
+            1.0 * scale,
             mq::Color::new(0.0, 0.0, 0.0, 0.30),
         );
     }
     mq::draw_text(
         format!("ОПЫТ {:.0}/{:.0}", game.xp, game.xp_next),
-        22.0,
-        xp_y - 7.0,
-        15.0,
+        22.0 * scale,
+        xp_y - 7.0 * scale,
+        15.0 * scale,
         dim,
     );
 
     let hint = "WASD - движение | мышь/ЛКМ - прицел | Space - рывок | Esc - пауза";
-    let hint_size = mq::measure_text(hint, None, 15, 1.0);
+    let hint_size = mq::measure_text(hint, None, (15.0 * scale) as u16, 1.0);
     mq::draw_text(
         hint,
-        screen.x - hint_size.width - 22.0,
-        screen.y - 46.0,
-        15.0,
+        screen.x - hint_size.width - 22.0 * scale,
+        screen.y - 46.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.42, 0.48, 0.58, 1.0),
     );
 }
