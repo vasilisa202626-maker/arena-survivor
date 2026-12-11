@@ -22,9 +22,19 @@ $target = switch ($Resolution) {
     "2560x1440" { @{ Width = 2560; Height = 1440 } }
     "3840x2160" { @{ Width = 3840; Height = 2160 } }
 }
+Add-Type @"
+using System.Runtime.InteropServices;
+public static class ArenaDpiInfo {
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] public static extern uint GetDpiForSystem();
+}
+"@
+[ArenaDpiInfo]::SetProcessDPIAware() | Out-Null
 Add-Type -AssemblyName System.Windows.Forms
 
 $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$dpiValue = [ArenaDpiInfo]::GetDpiForSystem()
+$dpiScale = [math]::Round(($dpiValue / 96.0) * 100.0)
 if ($screen.Width -ne $target.Width -or $screen.Height -ne $target.Height) {
     throw "Требуется реальное разрешение Windows $Resolution; сейчас primary display: $($screen.Width)x$($screen.Height). Измени разрешение Windows и запусти скрипт повторно."
 }
@@ -132,6 +142,7 @@ $body = @"
 - Длительность: $Seconds секунд; получено $($rows.Count) секундных корзин.
 - Фактическое разрешение, сообщённое игрой: $($observedSizes[0]).
 - Дисплей Windows: $($screen.Width)x$($screen.Height).
+- System DPI: $dpiValue DPI ($dpiScale%).
 - ОС: $os
 - CPU: $cpu
 - GPU: $gpu
