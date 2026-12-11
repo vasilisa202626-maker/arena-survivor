@@ -4568,7 +4568,6 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
         let depth = 0.3 + (seed % 4.0) * 0.2;
         let x = (seed * 613.7 + time * 6.0 * depth) % screen.x;
         let y = (seed * 271.3 + time * 1.5 * depth) % screen.y;
-        let twinkle = (time * 2.0 + seed * 0.7).sin() * 0.5 + 0.5;
         mq::draw_circle(
             x,
             y,
@@ -5945,8 +5944,8 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
         WeaponKind::Boomerang => {
             let spin = time * 8.0;
             let tip = hand + weapon_aim * weapon_radius * 0.85;
-            let a = hand + weapon_aim * radius * 0.25 + weapon_perp * weapon_weapon_radius * 0.35;
-            let b = hand + weapon_aim * radius * 0.25 - weapon_perp * weapon_weapon_radius * 0.35;
+            let a = hand + weapon_aim * radius * 0.25 + weapon_perp * weapon_radius * 0.35;
+            let b = hand + weapon_aim * radius * 0.25 - weapon_perp * weapon_radius * 0.35;
             draw_triangle(a, b, tip, shade(accent, 1.1, 1.0));
             mq::draw_circle(pos.x, pos.y, radius * 1.8, fade(accent, 0.05));
             let _ = spin;
@@ -5969,7 +5968,7 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
             mq::draw_circle_lines(
                 hand.x + weapon_aim.x * weapon_radius * 0.9,
                 hand.y + weapon_aim.y * weapon_radius * 0.9,
-                weapon_weapon_radius * 0.36,
+                weapon_radius * 0.36,
                 1.5,
                 fade(mq::WHITE, 0.5 * blink),
             );
