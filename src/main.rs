@@ -828,17 +828,20 @@ async fn main() {
                         if loadout_start_rect(screen_size).contains(pointer) {
                             start_requested = true;
                         } else {
-                            for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate() {
+                            for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate()
+                            {
                                 if rect.contains(pointer) {
                                     *selected = index;
                                 }
                             }
-                            for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate() {
+                            for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate()
+                            {
                                 if rect.contains(pointer) {
                                     *slot = index;
                                 }
                             }
-                            for (index, rect) in loadout_gear_rects(screen_size).iter().enumerate() {
+                            for (index, rect) in loadout_gear_rects(screen_size).iter().enumerate()
+                            {
                                 if rect.contains(pointer) {
                                     *gear_cursor = index;
                                     let hero = CharacterKind::ALL[*selected];
