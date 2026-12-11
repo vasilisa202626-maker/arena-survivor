@@ -6470,7 +6470,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
         format!("СОБЫТИЕ: {}", arena_event.name),
-        22.0,
+        22.0 * scale,
         hud_y,
         14.0 * scale,
         color(biome.accent),
@@ -6478,7 +6478,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     hud_y += 17.0 * scale;
     mq::draw_text(
         arena_event.description,
-        22.0,
+        22.0 * scale,
         hud_y,
         12.0 * scale,
         mq::Color::new(0.72, 0.78, 0.88, 1.0),
@@ -6501,7 +6501,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     };
     mq::draw_text(
         &contract_line,
-        22.0,
+        22.0 * scale,
         hud_y,
         13.0 * scale,
         if contract.completed {
@@ -6521,12 +6521,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("РЕЛИКВИИ: {}", relic_names),
-            22.0,
+            22.0 * scale,
             hud_y,
             13.0 * scale,
             mq::Color::new(0.78, 0.68, 1.0, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         let resonances = game.active_relic_resonances();
         if !resonances.is_empty() {
             let label = resonances
@@ -6536,12 +6536,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 .join(" / ");
             mq::draw_text(
                 format!("РЕЗОНАНС: {}", label),
-                22.0,
+                22.0 * scale,
                 hud_y,
                 13.0 * scale,
                 mq::Color::new(0.48, 0.90, 0.82, 1.0),
             );
-            hud_y += 18.0;
+            hud_y += 18.0 * scale;
         }
     }
 
@@ -6561,21 +6561,21 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("ЭКИПИРОВКА: {}", gear_names),
-            22.0,
+            22.0 * scale,
             hud_y,
             13.0 * scale,
             mq::Color::new(0.42, 0.92, 0.72, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         if let Some(set_name) = game.active_gear_set_name() {
             mq::draw_text(
                 set_name,
-                22.0,
+                22.0 * scale,
                 hud_y,
                 12.0 * scale,
                 mq::Color::new(1.0, 0.78, 0.30, 1.0),
             );
-            hud_y += 17.0;
+            hud_y += 17.0 * scale;
         }
     }
 
@@ -6588,12 +6588,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("СЛИЯНИЕ: {}", names),
-            22.0,
+            22.0 * scale,
             hud_y,
             12.0 * scale,
             mq::Color::new(0.80, 0.58, 1.0, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let room = &game.secret_room;
@@ -6625,7 +6625,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.72, 0.82, 0.94, 1.0)
         },
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
 
     if game.mutator != RunMutator::Standard {
         mq::draw_text(
@@ -6634,12 +6634,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.mutator.name(),
                 game.mutator.description()
             ),
-            22.0,
+            22.0 * scale,
             hud_y,
             12.0 * scale,
             mq::Color::new(0.95, 0.78, 0.38, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     if game.curse_stacks > 0 {
@@ -6650,12 +6650,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.curse_stacks as u32 * 20,
                 game.curse_stacks as u32 * 15
             ),
-            22.0,
+            22.0 * scale,
             hud_y,
             12.0 * scale,
             mq::Color::new(0.96, 0.48, 0.56, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let trial = &game.realm_trial;
