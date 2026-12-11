@@ -3207,7 +3207,7 @@ fn draw_loadout(
     let equipped: Vec<GearKind> = loadout.slots.iter().flatten().copied().collect();
     if let Some(preview) = arena::gear::gear_set_preview(&equipped) {
         mq::draw_text(
-            &format!("КОМПЛЕКТ АКТИВЕН: {}", preview.name),
+            format!("КОМПЛЕКТ АКТИВЕН: {}", preview.name),
             screen.x * 0.07,
             screen.y * 0.235,
             15.0 * scale,
