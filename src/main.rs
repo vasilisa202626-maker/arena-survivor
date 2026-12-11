@@ -1681,6 +1681,8 @@ fn loadout_stats(
         item.apply_quality(ItemRarity::Common, &mut stats);
     }
     arena::gear::apply_gear_set(&equipped, &mut stats);
+    let weapons = [character.starting_weapon()];
+    arena::gear::apply_gear_affinities(&equipped, &weapons, &[], &mut stats);
     stats
 }
 
@@ -3162,7 +3164,10 @@ fn draw_loadout(
 
     let equipped = loadout_stats(meta, character, slots);
     let candidate_index = page * 20 + gear_cursor.min(19);
-    let candidate = GearKind::ALL.get(candidate_index).copied();
+    let candidate = GearKind::ALL
+        .get(candidate_index)
+        .copied()
+        .filter(|item| meta.is_gear_discovered(*item));
     let mut preview_slots = slots;
     if let Some(item) = candidate {
         preview_slots[slot.min(1)] = Some(item);
@@ -3229,34 +3234,37 @@ fn draw_loadout(
         let rect = grid[index];
         let active = index == gear_cursor;
         let is_equipped = slots.iter().any(|entry| *entry == Some(item));
-        mq::draw_rectangle(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            if is_equipped {
-                mq::Color::new(0.08, 0.17, 0.16, 0.98)
-            } else if active {
-                mq::Color::new(0.10, 0.19, 0.25, 0.98)
-            } else {
-                mq::Color::new(0.045, 0.07, 0.11, 0.96)
-            },
-        );
+        let unlocked = meta.is_gear_discovered(item);
+        let card_fill = if !unlocked {
+            mq::Color::new(0.035, 0.045, 0.065, 0.96)
+        } else if is_equipped {
+            mq::Color::new(0.08, 0.17, 0.16, 0.98)
+        } else if active {
+            mq::Color::new(0.10, 0.19, 0.25, 0.98)
+        } else {
+            mq::Color::new(0.045, 0.07, 0.11, 0.96)
+        };
+        let card_border = if !unlocked {
+            mq::Color::new(0.18, 0.22, 0.28, 1.0)
+        } else if is_equipped {
+            mq::Color::new(0.34, 0.86, 0.68, 1.0)
+        } else if active {
+            mq::Color::new(0.38, 0.78, 1.0, 1.0)
+        } else {
+            mq::Color::new(0.22, 0.31, 0.42, 1.0)
+        };
+        mq::draw_rectangle(rect.x, rect.y, rect.w, rect.h, card_fill);
         mq::draw_rectangle_lines(
             rect.x,
             rect.y,
             rect.w,
             rect.h,
             if active { 2.2 * scale } else { 1.0 * scale },
-            if is_equipped {
-                mq::Color::new(0.34, 0.86, 0.68, 1.0)
-            } else if active {
-                mq::Color::new(0.38, 0.78, 1.0, 1.0)
-            } else {
-                mq::Color::new(0.22, 0.31, 0.42, 1.0)
-            },
+            card_border,
         );
-        let name = if is_equipped {
+        let name = if !unlocked {
+            format!("ЗАКРЫТО · {}", item.name())
+        } else if is_equipped {
             format!("НАДЕТО · {}", item.name())
         } else {
             item.name().to_owned()
@@ -3266,11 +3274,11 @@ fn draw_loadout(
             rect.x + 10.0 * scale,
             rect.y + 24.0 * scale,
             14.0 * scale,
-            mq::WHITE,
+            if unlocked { mq::WHITE } else { mq::Color::new(0.42, 0.48, 0.58, 1.0) },
             rect.w - 20.0 * scale,
         );
         draw_text_clipped(
-            item.description(),
+            if unlocked { item.description() } else { "Откройте предмет, найдя его в забеге" },
             rect.x + 10.0 * scale,
             rect.y + 48.0 * scale,
             11.0 * scale,
