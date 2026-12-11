@@ -1414,9 +1414,7 @@ fn ui_scale(screen: mq::Vec2) -> f32 {
     if screen.x <= 0.0 || screen.y <= 0.0 {
         return 1.0;
     }
-    (screen.x / 1920.0)
-        .min(screen.y / 1080.0)
-        .clamp(0.75, 2.0)
+    (screen.x / 1920.0).min(screen.y / 1080.0).clamp(0.75, 2.0)
 }
 
 fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
@@ -1625,7 +1623,13 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.07, 0.10, 0.14, 1.0)
         };
-        mq::draw_rectangle(button_rects[index].x, y, button_rects[index].w, button_h, fill);
+        mq::draw_rectangle(
+            button_rects[index].x,
+            y,
+            button_rects[index].w,
+            button_h,
+            fill,
+        );
         mq::draw_rectangle_lines(
             button_rects[index].x,
             y,
@@ -2641,7 +2645,13 @@ fn draw_title(
             26.0 * scale,
             mq::get_time() as f32 + index as f32,
         );
-        mq::draw_text(format!("{}", index + 1), x + 12.0 * scale, y + 26.0 * scale, 20.0 * scale, border);
+        mq::draw_text(
+            format!("{}", index + 1),
+            x + 12.0 * scale,
+            y + 26.0 * scale,
+            20.0 * scale,
+            border,
+        );
         mq::draw_text(
             character.name(),
             x + 42.0 * scale,
@@ -2869,7 +2879,13 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
                 mq::Color::new(0.35, 0.40, 0.48, 1.0)
             },
         );
-        mq::draw_text(upgrade.name(), left + 44.0 * scale, y + 25.0 * scale, 19.0 * scale, mq::WHITE);
+        mq::draw_text(
+            upgrade.name(),
+            left + 44.0 * scale,
+            y + 25.0 * scale,
+            19.0 * scale,
+            mq::WHITE,
+        );
         mq::draw_text(
             upgrade.description(),
             left + 44.0 * scale,
@@ -2885,7 +2901,13 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.18, 0.22, 0.28, 1.0)
             };
-            mq::draw_rectangle(pip_x, y + 14.0 * scale, 12.0 * scale, 22.0 * scale, pip_color);
+            mq::draw_rectangle(
+                pip_x,
+                y + 14.0 * scale,
+                12.0 * scale,
+                22.0 * scale,
+                pip_color,
+            );
         }
 
         let label = if maxed {
@@ -3350,7 +3372,13 @@ fn draw_pause_screen(screen: mq::Vec2) {
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     panel(x, y, width, height, mq::Color::new(0.35, 0.85, 0.78, 1.0));
-    mq::draw_text("ПАУЗА", x + 24.0 * scale, y + 52.0 * scale, 40.0 * scale, mq::WHITE);
+    mq::draw_text(
+        "ПАУЗА",
+        x + 24.0 * scale,
+        y + 52.0 * scale,
+        40.0 * scale,
+        mq::WHITE,
+    );
     mq::draw_text(
         "забег сохранён — можно вернуться к охоте",
         x + 26.0 * scale,
@@ -5940,7 +5968,13 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
     let scale = ui_scale(screen);
-    text_center("НОВЫЙ УРОВЕНЬ", screen.y * 0.24, 52.0 * scale, mq::WHITE, screen);
+    text_center(
+        "НОВЫЙ УРОВЕНЬ",
+        screen.y * 0.24,
+        52.0 * scale,
+        mq::WHITE,
+        screen,
+    );
     text_center(
         &format!(
             "уровень {} | рероллы {} | R - реролл | S - пропуск (+15 золота)",
