@@ -1795,6 +1795,18 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [UiRect; 2] {
     ]
 }
 
+fn loadout_start_rect(screen: mq::Vec2) -> UiRect {
+    let scale = ui_scale(screen);
+    let width = 270.0 * scale;
+    let height = 42.0 * scale;
+    UiRect {
+        x: (screen.x - width) * 0.5,
+        y: screen.y * 0.845,
+        w: width,
+        h: height,
+    }
+}
+
 fn loadout_gear_rects(screen: mq::Vec2) -> [UiRect; 20] {
     let scale = ui_scale(screen);
     let left = screen.x * 0.31;
@@ -3448,11 +3460,17 @@ fn draw_loadout(
             rect.w - 20.0 * scale,
         );
     }
+    draw_action_button(
+        loadout_start_rect(screen),
+        "В БОЙ",
+        mq::Color::new(0.35, 0.92, 0.82, 1.0),
+        false,
+    );
     text_center(
-        "1-7 — герой | Q/E — слот | стрелки — предмет | Enter — надеть | Backspace — снять | TAB — каталог",
+        "1-7 — герой | Q/E — слот | стрелки — предмет | Enter — надеть | Backspace — снять | TAB — каталог | F — в бой",
         screen.y - 12.0 * scale,
         12.0 * scale,
-        mq::Color::new(0.52,0.62,0.74,1.0),
+        mq::Color::new(0.52, 0.62, 0.74, 1.0),
         screen,
     );
 }
