@@ -3298,12 +3298,12 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 // ------------------------------------------------------------------- забег
 
-fn draw_weather(game: &Game, screen: Vec2, time: f32) {
+fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: Quality) {
     let biome = biomes::for_wave(game.wave);
     let width = screen.x;
     let height = screen.y;
     let base_y = screen.y * 0.18;
-    for index in 0..72 {
+    for index in 0..quality.weather_budget() {
         let seed = index as f32;
         let depth = 0.35 + (seed % 4.0) * 0.16;
         match biome.kind {
@@ -4715,9 +4715,14 @@ fn draw_minimap(game: &Game, screen: mq::Vec2) {
     );
 }
 
-fn draw_particles(game: &Game, screen: Vec2) {
+fn draw_particles(game: &Game, screen: Vec2, quality: Quality) {
     let scale = game.camera.scale(screen);
-    for particle in &game.particles.list {
+    let first_visible = game
+        .particles
+        .list
+        .len()
+        .saturating_sub(quality.particle_budget());
+    for particle in game.particles.list.iter().skip(first_visible) {
         let pos = screen_pos(&game.camera, particle.pos, screen);
         let life = (particle.life / particle.max_life).clamp(0.0, 1.0);
         mq::draw_circle(
@@ -5480,16 +5485,19 @@ fn draw_profiler(
     update_ms: f32,
     draw_ms: f32,
     game: Option<&Game>,
+    quality: Quality,
 ) {
     let fps = if frame_dt > 0.0 {
         (1.0 / frame_dt) as f32
     } else {
         0.0
     };
-    let width = 300.0;
-    let height = 110.0;
-    let x = screen.x - width - 22.0;
-    let y = screen.y - height - 120.0;
+    let scale = ui_scale(screen);
+    let width = 340.0 * scale;
+    let height = 150.0 * scale;
+    let safe = ui_safe_area_pixels(screen);
+    let x = screen.x - width - safe;
+    let y = screen.y - height - safe;
     mq::draw_rectangle(x, y, width, height, mq::Color::new(0.02, 0.03, 0.06, 0.88));
     mq::draw_rectangle_lines(
         x,
@@ -5500,32 +5508,46 @@ fn draw_profiler(
         mq::Color::new(0.35, 0.55, 0.65, 0.9),
     );
     let white = mq::Color::new(0.85, 0.92, 0.98, 1.0);
-    mq::draw_text(format!("FPS {:.0}", fps), x + 10.0, y + 24.0, 17.0, white);
+    mq::draw_text(
+        format!("FPS {:.0}", fps),
+        x + 12.0 * scale,
+        y + 27.0 * scale,
+        18.0 * scale,
+        white,
+    );
     mq::draw_text(
         format!("update {:.2} ms", update_ms),
-        x + 10.0,
-        y + 46.0,
-        15.0,
+        x + 12.0 * scale,
+        y + 52.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.62, 0.86, 0.95, 1.0),
     );
     mq::draw_text(
         format!("draw   {:.2} ms", draw_ms),
-        x + 10.0,
-        y + 66.0,
-        15.0,
+        x + 12.0 * scale,
+        y + 77.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.86, 0.70, 1.0),
+    );
+    mq::draw_text(
+        format!("{} · render {:.0}%", quality.label(), quality.render_scale() * 100.0),
+        x + 12.0 * scale,
+        y + 127.0 * scale,
+        12.0 * scale,
+        mq::Color::new(0.75, 0.84, 0.96, 1.0),
     );
     if let Some(game) = game {
         mq::draw_text(
             format!(
-                "врагов {} | пуль {} | зон {}",
+                "врагов {} | пуль {} | зон {} | частицы {}",
                 game.enemies.len(),
                 game.bullets.len() + game.enemy_bullets.len(),
-                game.hazards.len()
+                game.hazards.len(),
+                game.particles.len()
             ),
-            x + 10.0,
-            y + 88.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 102.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.60, 0.66, 0.76, 1.0),
         );
     }
