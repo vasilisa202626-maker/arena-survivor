@@ -54,6 +54,7 @@ public class CaptureWin32 {
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int cmd);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
 }
@@ -67,8 +68,26 @@ $captured = 0
 function Capture-Demo {
     param([string]$Demo)
 
-    $process = Start-Process -FilePath $exe -ArgumentList @("--demo", $Demo) -PassThru `
-        -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
+    $launchArgs = @("--demo", $Demo)
+    $expectedWidth = 0
+    $expectedHeight = 0
+    if ($Resolution -eq "4k") {
+        $expectedWidth = 3840
+        $expectedHeight = 2160
+    } elseif ($Resolution -eq "1440p") {
+        $expectedWidth = 2560
+        $expectedHeight = 1440
+    }
+    if ($expectedWidth -gt 0) {
+        $desktopWidth = [CaptureWin32]::GetSystemMetrics(0)
+        $desktopHeight = [CaptureWin32]::GetSystemMetrics(1)
+        if ($desktopWidth -ne $expectedWidth -or $desktopHeight -ne $expectedHeight) {
+            Write-Warning "primary display must be $($expectedWidth)x$($expectedHeight); actual is $($desktopWidth)x$($desktopHeight)"
+            return $false
+        }
+        $launchArgs += @("--width", "$expectedWidth", "--height", "$expectedHeight", "--fullscreen")
+    }
+    $process = Start-Process -FilePath $exe -ArgumentList $launchArgs -PassThru -RedirectStandardOutput $tempOut -RedirectStandardError $tempErr
 
     for ($i = 0; $i -lt 120; $i++) {
         Start-Sleep -Milliseconds 150
@@ -88,14 +107,11 @@ function Capture-Demo {
     # Другие окна (браузер, чат) могут перекрывать игру: поднимаем окно поверх всех
     # и отдаём ему фокус, иначе CopyFromScreen снимет чужой интерфейс.
     [CaptureWin32]::ShowWindow($process.MainWindowHandle, 9) | Out-Null
-    [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 60, 60, 0, 0, 0x0003) | Out-Null
+    if ($expectedWidth -eq 0) {
+        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 60, 60, 0, 0, 0x0003) | Out-Null
+    }
     [CaptureWin32]::BringWindowToTop($process.MainWindowHandle) | Out-Null
     [CaptureWin32]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
-    if ($Resolution -eq "4k") {
-        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 0, 0, 3840, 2160, 0x0004) | Out-Null
-    } elseif ($Resolution -eq "1440p") {
-        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 0, 0, 2560, 1440, 0x0004) | Out-Null
-    }
     Start-Sleep -Milliseconds 700
 
     $rect = New-Object CaptureWin32+RECT
@@ -106,6 +122,11 @@ function Capture-Demo {
     $height = $rect.Bottom - $rect.Top
     if ($width -le 0 -or $height -le 0) {
         Write-Warning "empty window rect for '$Demo'"
+        Stop-Process -Id $process.Id -Force
+        return $false
+    }
+    if ($expectedWidth -gt 0 -and ($width -ne $expectedWidth -or $height -ne $expectedHeight)) {
+        Write-Warning "actual client framebuffer for '$Demo' is $($width)x$($height), expected $($expectedWidth)x$($expectedHeight)"
         Stop-Process -Id $process.Id -Force
         return $false
     }
