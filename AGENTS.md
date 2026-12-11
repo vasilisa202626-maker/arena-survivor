@@ -5,8 +5,8 @@
 
 ## Проект
 
-`arena` — мини-движок и законченная survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 254 теста, ~28 900 строк, UI на русском, ассетов нет:
+`arena` — мини-движок и survivor-like игра на Rust + macroquad
+(Windows, gnu-тулчейн). 302 теста; V8-кандидат 8.0.0-alpha.1 НЕ принят — см. [V8_REVIEW.md](V8_REVIEW.md), следующая задача [TASK_V8_FINISH.md](TASK_V8_FINISH.md), UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,7 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 254 теста, должны быть зелёными
+cargo test                # 302 теста (V8-alpha), должны быть зелёными
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
@@ -89,6 +89,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 
 ## Git
 
-История линейная, тег `v7.4.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
+История линейная, тег `v7.4.0` (последний принятый релиз); 8.0.0-alpha.1 — кандидат. Сообщения коммитов: `arena <версия>: <что сделано>`
 (примеры: `arena 4.0: procedural music, ...`). Работай в `main` и коммить по завершении
 каждой задачи, чтобы изменения можно было ревьюить.
+
+
+## V8 visual candidate
+
+- Presentation-only helpers live in `src/visual.rs` and must remain std-only.
+- Never feed presentation time or visual variation into `Game::update`, combat, RNG or save data.
+- HiDPI is requested by `window_conf`; validate on Windows at 100%, 125%, 150% and 200% DPI.
+- Do not claim V8 acceptance until `MILESTONE_REPORT.md` blockers are closed.

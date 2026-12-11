@@ -1,4 +1,4 @@
-﻿# Автоматические скриншоты всех экранов через демо-режимы.
+# Автоматические скриншоты всех экранов через демо-режимы.
 # Запуск: powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 # Параметры:
 #   -Demos @("title","run","hazard")  какие демо снять (по умолчанию все)
@@ -12,7 +12,9 @@ param(
         "menu", "profile", "title", "run", "curse", "crystal", "storm", "weapons", "levelup", "bossfight",
         "hazard", "pause", "victory", "endless", "gameover", "meta"
     ),
-    [switch]$NoBuild
+    [switch]$NoBuild,
+    [ValidateSet("native", "4k", "1440p")]
+    [string]$Resolution = "native"
 )
 
 $ErrorActionPreference = "Continue"
@@ -89,6 +91,11 @@ function Capture-Demo {
     [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 60, 60, 0, 0, 0x0003) | Out-Null
     [CaptureWin32]::BringWindowToTop($process.MainWindowHandle) | Out-Null
     [CaptureWin32]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    if ($Resolution -eq "4k") {
+        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 0, 0, 3840, 2160, 0x0004) | Out-Null
+    } elseif ($Resolution -eq "1440p") {
+        [CaptureWin32]::SetWindowPos($process.MainWindowHandle, [IntPtr](-1), 0, 0, 2560, 1440, 0x0004) | Out-Null
+    }
     Start-Sleep -Milliseconds 700
 
     $rect = New-Object CaptureWin32+RECT

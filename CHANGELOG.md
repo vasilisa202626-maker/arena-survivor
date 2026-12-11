@@ -1,5 +1,24 @@
 # Changelog
 
+## 8.0.0 — Top-1 Visual Overhaul foundation
+
+- Package version raised to 8.0.0.
+- Enabled HiDPI window mode and changed the default desktop canvas to 1920×1080.
+- Added `src/visual.rs` with 24 biome accent definitions, class-phased hero motion,
+  boss phase envelopes, pulse envelope, quality presets, and logical viewport math.
+- Integrated presentation-only hero and boss animation envelopes in the renderer.
+- Added headless tests for palettes, quality presets, motion bounds, boss phases,
+  pulse envelopes, and viewport geometry.
+- No new dependencies, third-party assets, gameplay RNG changes, or save format changes.
+
+This candidate is partial. See `MILESTONE_REPORT.md` for unverified and unfinished
+acceptance criteria.
+
+
+---
+
+# Changelog
+
 Полные changelog'и по версиям лежат отдельными файлами:
 
 - 5.13.0 — Boss Dominion

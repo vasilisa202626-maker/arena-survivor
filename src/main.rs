@@ -30,11 +30,11 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 7.4.0: Milestone M2".to_owned(),
+        window_title: "Arena Survivor 8.0.0-alpha.1: V8 Foundation".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
-        window_width: 1120,
-        window_height: 630,
-        high_dpi: false,
+        window_width: 1920,
+        window_height: 1080,
+        high_dpi: true,
         window_resizable: true,
         ..Default::default()
     }
@@ -3431,6 +3431,51 @@ fn draw_eye(pos: Vec2, direction: Vec2, radius: f32, color: mq::Color) {
     );
 }
 
+fn draw_boss_signature(
+    pos: Vec2,
+    radius: f32,
+    archetype: arena::bosses::BossArchetype,
+    time: f32,
+    phase: u8,
+) {
+    let profile = arena::visual::boss_profile(archetype.index());
+    let index = archetype.index() as f32;
+    let accent = mq::Color::new(
+        0.48 + (index * 0.71).sin().abs() * 0.48,
+        0.42 + (index * 1.13).sin().abs() * 0.50,
+        0.58 + (index * 1.71).sin().abs() * 0.40,
+        0.88,
+    );
+    let rotation = time * profile.rotation_speed * if phase >= 3 { 1.35 } else { 1.0 };
+    let ring_radius = radius * profile.orbit_radius;
+    mq::draw_poly_lines(
+        pos.x,
+        pos.y,
+        profile.sides,
+        radius * 1.22,
+        rotation,
+        2.0 + phase as f32 * 0.35,
+        accent,
+    );
+    mq::draw_poly_lines(
+        pos.x,
+        pos.y,
+        profile.crown_points,
+        radius * 1.52,
+        -rotation * 0.72,
+        1.4,
+        fade(accent, 0.62),
+    );
+    for node in 0..profile.orbit_count {
+        let angle = rotation + node as f32 * std::f32::consts::TAU / profile.orbit_count as f32;
+        let point = pos + Vec2::from_angle(angle) * ring_radius;
+        let node_radius = radius * (0.10 + phase as f32 * 0.012);
+        mq::draw_circle(point.x, point.y, node_radius * 2.0, fade(accent, 0.16));
+        mq::draw_circle(point.x, point.y, node_radius, accent);
+        mq::draw_line(pos.x, pos.y, point.x, point.y, 1.0, fade(accent, 0.18));
+    }
+}
+
 fn draw_enemy_model(
     pos: Vec2,
     radius: f32,
@@ -4422,7 +4467,10 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             );
         }
 
-        let breathe = if enemy.kind == EnemyKind::Boss || enemy.kind == EnemyKind::Elite {
+        let boss_motion = arena::visual::boss_motion(time + phase, enemy.boss_phase, enemy.enraged);
+        let breathe = if enemy.kind == EnemyKind::Boss {
+            boss_motion.scale
+        } else if enemy.kind == EnemyKind::Elite {
             1.0 + (time * 2.6 + phase).sin() * 0.025
         } else {
             1.0
@@ -4435,7 +4483,15 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             } else {
                 mq::Color::new(0.86, 0.42, 0.98, 0.45)
             };
-            mq::draw_poly_lines(pos.x, pos.y, 8, radius * 1.44, time * 1.2, 2.0, phase_tint);
+            mq::draw_poly_lines(
+                pos.x,
+                pos.y,
+                8,
+                radius * (1.42 + boss_motion.pulse * 0.08),
+                boss_motion.ring_rotation,
+                2.0 + boss_motion.phase_intensity,
+                phase_tint,
+            );
             mq::draw_poly_lines(
                 pos.x,
                 pos.y,
@@ -4447,6 +4503,11 @@ fn draw_enemies(game: &Game, screen: Vec2) {
             );
         }
         draw_enemy_model(pos, radius * breathe, enemy.kind, dir, body, time);
+        if enemy.kind == EnemyKind::Boss {
+            if let Some(archetype) = enemy.boss_archetype {
+                draw_boss_signature(pos, radius * breathe, archetype, time, enemy.boss_phase);
+            }
+        }
 
         if enemy.hp < enemy.max_hp {
             let fraction = (enemy.hp / enemy.max_hp).clamp(0.0, 1.0);
@@ -4533,9 +4594,15 @@ fn draw_player(game: &Game, screen: Vec2) {
     draw_shadow(pos, radius, 0.30);
     glow(pos, radius * 3.0, color_alpha(COLOR_PLAYER, 0.12), 4);
     // Покачивание корпуса и развевающийся плащ.
-    let bob = (time * 9.0).sin() * radius * 0.05;
-    let sway = (time * 6.0).sin() * radius * 0.18;
-    let pos = pos + Vec2::new(0.0, bob);
+    let motion = arena::visual::hero_motion(
+        game.character,
+        time,
+        game.dash_timer > 0.0,
+        game.muzzle_flash > 0.05,
+    );
+    let bob = motion.bob * radius;
+    let sway = (time * 6.0).sin() * radius * 0.18 + motion.cloak * radius * 0.18;
+    let pos = pos + Vec2::new(aim.x * motion.lean * radius, bob);
 
     if game.dash_timer > 0.0 {
         let dash_dir = safe_dir(Vec2::new(game.dash_dir.x, game.dash_dir.y));

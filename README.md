@@ -559,3 +559,8 @@ cargo run --release --bin balance -- --help
 ## Версия 5.11.0 — Hidden Dominion
 
 В переходах между биомами открываются тайные комнаты-испытания с отдельными целями и наградами. Победы над двумя тайными боссами теперь дают постоянные трофеи: каждый открытый трофей добавляет 1,5% к мощи и удаче. Прогресс комнат и трофеи тайных боссов сохраняются. Подробности — в `CHANGELOG-5.11.0.md`.
+
+
+## Candidate 8.0.0
+
+The V8 visual foundation adds HiDPI startup, a 1920×1080 default window and presentation-only visual helpers. See `ART_BIBLE.md`, `ANIMATION_GUIDE.md`, `UI_REDESIGN.md` and `MILESTONE_REPORT.md`. This candidate has not been built or tested in the current environment.

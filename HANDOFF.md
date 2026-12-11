@@ -1,3 +1,31 @@
+# HANDOFF — Arena Survivor 8.0.0-alpha.1 (V8 candidate, НЕ принят)
+
+## Статус V8 (2026-12-11)
+
+- 8.0.0-alpha.1: сборка/тесты зелёные (302 теста), но визуальный редизайн НЕ выполнен.
+- Блокеры: развалившийся UI на 1920/4K, нет loadout-экрана, полных анимаций,
+  VFX/редизайна контента и 4K-скриншотов. Подробно — `V8_REVIEW.md`.
+- Следующая задача — `TASK_V8_FINISH.md`. Последний принятый релиз — v7.4.0.
+
+# HANDOFF — Arena Survivor 8.0.0 (V8 visual candidate)
+
+## Текущий статус V8
+
+- Исходное дерево 7.4.0 получено архивом без `.git`; ancestry от `2e4c92d` не подтверждена.
+- Версия пакета поднята до 8.0.0.
+- Добавлен `src/visual.rs` (presentation-only, std-only), HiDPI startup и 1920×1080.
+- Полная приёмка V8 не завершена. См. `MILESTONE_REPORT.md`.
+- Rust/cargo отсутствуют: fmt/build/test/clippy — **не проверено**.
+
+## Перед продолжением
+
+1. Запустить `cargo fmt --check`, `cargo build --release`, `cargo test`, `cargo clippy --all-targets -- -D warnings`.
+2. Реализовать persistent loadout UI, render-target scale и полный DPI layout.
+3. Завершить художественные проходы по 7 героям, 11 врагам, 30 боссам, 24 биомам, 8 оружиям и 28 слияниям.
+4. Захватить настоящие runtime-скриншоты 4K/1440p.
+
+---
+
 # HANDOFF — Arena Survivor 7.4.0 (Milestone M2)
 
 ## M2 принят (7.4.0): проверка на Windows, 2026-12-11
