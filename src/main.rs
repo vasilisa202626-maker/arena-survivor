@@ -357,7 +357,7 @@ async fn main() {
                     0x8_0F1_A11,
                 );
                 game.wave = 48;
-                game.wave_timer = 60.0;
+                game.wave_timer = 3600.0;
                 game.player.hp = 1_000_000.0;
                 game.player.max_hp = 1_000_000.0;
                 let kinds = [
@@ -393,7 +393,8 @@ async fn main() {
                     boss.boss_archetype = Some(arena::bosses::BossArchetype::ALL[0]);
                     boss.boss_phase = 3;
                     boss.enraged = true;
-                    boss.hp = 450.0;
+                    boss.hp = 1_000_000.0;
+                    boss.max_hp = 1_000_000.0;
                 }
                 game.boss = Some(boss_id);
                 game.final_boss = true;
