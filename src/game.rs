@@ -12,7 +12,7 @@ use crate::characters::CharacterKind;
 use crate::contracts::RunContract;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
-use crate::gear::{GearKind, ItemRarity};
+use crate::gear::{GearKind, GearLoadout, ItemRarity};
 use crate::math::{clamp, Rect, Rgba, Vec2};
 use crate::meta::MetaProgress;
 use crate::momentum::KillMomentum;
@@ -1150,8 +1150,8 @@ impl Game {
             weapons: vec![Weapon::new(character.starting_weapon())],
             passives: Vec::new(),
             relics: Vec::new(),
-            gear: meta.loadout_gear.iter().flatten().copied().collect(),
-            gear_quality: meta.loadout_gear.iter().flatten().map(|_| 0).collect(),
+            gear: Vec::new(),
+            gear_quality: Vec::new(),
             shop: None,
             shop_might_bonus: 0.0,
             shop_magnet_bonus: 0.0,
@@ -1218,9 +1218,6 @@ impl Game {
         if meta.weapon_level(character.starting_weapon()) >= 5 {
             game.weapons[0].level = 2;
         }
-        // Стартовый набор применяется при создании нового забега; checkpoint заменит его сохранённой экипировкой.
-        game.recompute_stats(meta);
-        game.player.hp = game.player.max_hp;
         game.wave = 1;
         game.spawn_wave();
         game.wave_timer = WAVE_INTERVAL;
@@ -1258,6 +1255,36 @@ impl Game {
         let mut game = Self::new_with_difficulty(character, meta, difficulty, seed);
         game.daily_day = Some(day_key);
         game
+    }
+
+    pub fn new_with_mutator_and_loadout(
+        character: CharacterKind,
+        meta: &MetaProgress,
+        difficulty: Difficulty,
+        mutator: RunMutator,
+        seed: u64,
+        loadout: &GearLoadout,
+    ) -> Self {
+        let mut game = Self::new_with_mutator(character, meta, difficulty, mutator, seed);
+        game.apply_starting_loadout(loadout, meta);
+        game
+    }
+
+    pub fn new_daily_with_loadout(
+        day_key: u32,
+        meta: &MetaProgress,
+        loadout: &GearLoadout,
+    ) -> Self {
+        let mut game = Self::new_daily(day_key, meta);
+        game.apply_starting_loadout(loadout, meta);
+        game
+    }
+
+    fn apply_starting_loadout(&mut self, loadout: &GearLoadout, meta: &MetaProgress) {
+        self.gear = loadout.slots.iter().flatten().copied().collect();
+        self.gear_quality = vec![0; self.gear.len()];
+        self.recompute_stats(meta);
+        self.player.hp = self.player.max_hp;
     }
 
     // ---------------------------------------------------------------- stats
@@ -4314,9 +4341,21 @@ mod tests {
         let mut meta = MetaProgress::default();
         meta.discover_gear(GearKind::WarDrum);
         meta.discover_gear(GearKind::PrismLens);
-        meta.set_loadout_gear(0, Some(GearKind::WarDrum)).unwrap();
-        meta.set_loadout_gear(1, Some(GearKind::PrismLens)).unwrap();
-        let game = Game::new(CharacterKind::Ranger, &meta, 0xF3);
+        let mut loadout = GearLoadout::default();
+        loadout
+            .set(0, Some(GearKind::WarDrum), meta.codex_gear)
+            .unwrap();
+        loadout
+            .set(1, Some(GearKind::PrismLens), meta.codex_gear)
+            .unwrap();
+        let game = Game::new_with_mutator_and_loadout(
+            CharacterKind::Ranger,
+            &meta,
+            Difficulty::Normal,
+            RunMutator::Standard,
+            0xF3,
+            &loadout,
+        );
         assert_eq!(game.gear, vec![GearKind::WarDrum, GearKind::PrismLens]);
         assert_eq!(game.gear_quality, vec![0, 0]);
         assert!(game.stats.might > 1.0);

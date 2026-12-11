@@ -600,6 +600,95 @@ impl GearKind {
     }
 }
 
+/// Two-slot starter equipment stored independently from the player's game saves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GearLoadout {
+    pub slots: [Option<GearKind>; GearKind::MAX_SLOTS],
+}
+
+impl GearLoadout {
+    pub fn set(
+        &mut self,
+        slot: usize,
+        gear: Option<GearKind>,
+        discovered_mask: u64,
+    ) -> Result<(), String> {
+        if slot >= self.slots.len() {
+            return Err("Неизвестный слот экипировки".to_string());
+        }
+        if let Some(item) = gear {
+            if discovered_mask & (1_u64 << item.index()) == 0 {
+                return Err("Сначала найди этот предмет в забеге".to_string());
+            }
+            if self
+                .slots
+                .iter()
+                .enumerate()
+                .any(|(index, equipped)| index != slot && *equipped == Some(item))
+            {
+                return Err("Этот предмет уже надет в другом слоте".to_string());
+            }
+        }
+        self.slots[slot] = gear;
+        Ok(())
+    }
+
+    pub fn to_text(self) -> String {
+        let mut text = String::from("loadout_version=1\n");
+        for (slot, gear) in self.slots.iter().enumerate() {
+            if let Some(item) = gear {
+                text.push_str(&format!("slot_{slot}={}\n", item.index()));
+            }
+        }
+        text
+    }
+
+    pub fn from_text(text: &str, discovered_mask: u64) -> Self {
+        let mut loadout = Self::default();
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let Some(slot) = key
+                .trim()
+                .strip_prefix("slot_")
+                .and_then(|suffix| suffix.parse::<usize>().ok())
+            else {
+                continue;
+            };
+            let gear = value
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(GearKind::from_index);
+            if let Some(item) = gear {
+                let _ = loadout.set(slot, Some(item), discovered_mask);
+            }
+        }
+        loadout
+    }
+
+    pub fn load(path: &std::path::Path, discovered_mask: u64) -> Self {
+        std::fs::read_to_string(path)
+            .map(|text| Self::from_text(&text, discovered_mask))
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let temporary = path.with_extension("txt.tmp");
+        std::fs::write(&temporary, self.to_text())?;
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        std::fs::rename(temporary, path)
+    }
+}
+
 pub fn apply_gear_set(gear: &[GearKind], stats: &mut Stats) -> Option<&'static str> {
     if gear.len() < 2 {
         return None;
@@ -820,6 +909,29 @@ mod tests {
         assert_eq!(GearKind::ALL.len(), 40);
         assert_eq!(GearKind::MAX_SLOTS, 2);
     }
+    #[test]
+    fn starter_loadout_is_validated_and_serialized_separately() {
+        let mut loadout = GearLoadout::default();
+        assert!(loadout.set(0, Some(GearKind::WarDrum), 0).is_err());
+        let discovered = (1_u64 << GearKind::WarDrum.index())
+            | (1_u64 << GearKind::PrismLens.index());
+        loadout
+            .set(0, Some(GearKind::WarDrum), discovered)
+            .unwrap();
+        loadout
+            .set(1, Some(GearKind::PrismLens), discovered)
+            .unwrap();
+        assert!(loadout
+            .set(1, Some(GearKind::WarDrum), discovered)
+            .is_err());
+        let restored = GearLoadout::from_text(&loadout.to_text(), discovered);
+        assert_eq!(restored, loadout);
+        assert_eq!(
+            GearLoadout::from_text(&loadout.to_text(), 0),
+            GearLoadout::default()
+        );
+    }
+
     #[test]
     fn gear_affinity_requires_the_matching_build_piece() {
         let mut plain = Stats::default();

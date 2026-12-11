@@ -13,7 +13,7 @@ use arena::game::{
     RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
-use arena::gear::{GearKind, ItemRarity};
+use arena::gear::{GearKind, GearLoadout, ItemRarity};
 use arena::math::{Rgba, Vec2};
 use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
@@ -546,6 +546,13 @@ async fn main() {
         .as_ref()
         .map(|path| MetaProgress::load(path))
         .unwrap_or_default();
+    let loadout_path = save_path
+        .as_ref()
+        .map(|path| path.with_file_name("loadout.txt"));
+    let mut loadout = loadout_path
+        .as_ref()
+        .map(|path| GearLoadout::load(path, meta.codex_gear))
+        .unwrap_or_default();
     let mut saved_difficulty = Difficulty::from_index(meta.difficulty as usize);
     let mut saved_mutator = RunMutator::Standard;
 
@@ -854,7 +861,7 @@ async fn main() {
                         );
                     }
                     if mq::is_key_pressed(mq::KeyCode::D) && run.is_none() {
-                        run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                        run = Some(Game::new_daily_with_loadout(current_utc_day_key(), &meta, &loadout));
                         run_banked = false;
                         checkpoint = None;
                         checkpoint_saved_wave = None;
@@ -887,12 +894,13 @@ async fn main() {
                     match clicked_action {
                         Some(0) if run.is_none() => {
                             let character = CharacterKind::ALL[*selected];
-                            run = Some(Game::new_with_mutator(
+                            run = Some(Game::new_with_mutator_and_loadout(
                                 character,
                                 &meta,
                                 *difficulty,
                                 saved_mutator,
                                 next_seed(),
+                                &loadout,
                             ));
                             run_banked = false;
                             checkpoint = None;
@@ -902,7 +910,7 @@ async fn main() {
                             }
                         }
                         Some(1) if run.is_none() => {
-                            run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                            run = Some(Game::new_daily_with_loadout(current_utc_day_key(), &meta, &loadout));
                             run_banked = false;
                             checkpoint = None;
                             checkpoint_saved_wave = None;
@@ -943,12 +951,13 @@ async fn main() {
                         });
                     } else if pressed_enter() && run.is_none() && next_screen.is_none() {
                         let character = CharacterKind::ALL[*selected];
-                        run = Some(Game::new_with_mutator(
+                        run = Some(Game::new_with_mutator_and_loadout(
                             character,
                             &meta,
                             *difficulty,
                             saved_mutator,
                             next_seed(),
+                            &loadout,
                         ));
                         run_banked = false;
                         checkpoint = None;
@@ -1001,14 +1010,14 @@ async fn main() {
                     if mq::is_key_pressed(mq::KeyCode::X)
                         || mq::is_key_pressed(mq::KeyCode::Backspace)
                     {
-                        let _ = meta.set_loadout_gear(*slot, None);
-                        save_meta(&meta, save_path.as_deref());
+                        let _ = loadout.set(*slot, None, meta.codex_gear);
+                        save_loadout(&loadout, loadout_path.as_deref());
                     }
                     if pressed_enter() {
                         if let Some(item) = available.get(*selected_item).copied() {
-                            match meta.set_loadout_gear(*slot, Some(item)) {
+                            match loadout.set(*slot, Some(item), meta.codex_gear) {
                                 Ok(()) => {
-                                    save_meta(&meta, save_path.as_deref());
+                                    save_loadout(&loadout, loadout_path.as_deref());
                                     toasts.push((
                                         format!("{} надет в слот {}", item.name(), *slot + 1),
                                         2.0,
@@ -1030,9 +1039,9 @@ async fn main() {
                             if rect.contains(p) {
                                 if let Some(item) = available.get(index).copied() {
                                     *selected_item = index;
-                                    match meta.set_loadout_gear(*slot, Some(item)) {
+                                    match loadout.set(*slot, Some(item), meta.codex_gear) {
                                         Ok(()) => {
-                                            save_meta(&meta, save_path.as_deref());
+                                            save_loadout(&loadout, loadout_path.as_deref());
                                             toasts.push((
                                                 format!(
                                                     "{} надет в слот {}",
@@ -1557,7 +1566,7 @@ async fn main() {
                     selected_item,
                     scroll,
                     slot,
-                } => draw_loadout(&meta, *selected_item, *scroll, *slot, screen_size),
+                } => draw_loadout(&meta, &loadout, *selected_item, *scroll, *slot, screen_size),
             }
         }
         draw_toasts(&toasts, screen_size);
@@ -1634,6 +1643,12 @@ fn next_seed() -> u64 {
 fn save_meta(meta: &MetaProgress, path: Option<&std::path::Path>) {
     if let Some(path) = path {
         let _ = meta.save(path);
+    }
+}
+
+fn save_loadout(loadout: &GearLoadout, path: Option<&std::path::Path>) {
+    if let Some(path) = path {
+        let _ = loadout.save(path);
     }
 }
 
@@ -3123,6 +3138,7 @@ fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
 
 fn draw_loadout(
     meta: &MetaProgress,
+    loadout: &GearLoadout,
     selected_item: usize,
     scroll: usize,
     slot: usize,
@@ -3147,7 +3163,7 @@ fn draw_loadout(
     );
     for (index, rect) in loadout_slot_rects(screen).iter().enumerate() {
         let active = index == slot;
-        let label = meta.loadout_gear[index]
+        let label = loadout.slots[index]
             .map_or_else(|| "пусто".to_string(), |gear| gear.name().to_string());
         mq::draw_rectangle(
             rect.x,
