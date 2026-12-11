@@ -824,30 +824,55 @@ async fn main() {
                             Err(error) => toasts.push((error.to_string(), 2.0)),
                         }
                     }
+                    let mut start_requested = mq::is_key_pressed(mq::KeyCode::F);
                     if let Some(pointer) = pointer_click() {
-                        for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate() {
-                            if rect.contains(pointer) {
-                                *selected = index;
-                            }
-                        }
-                        for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate() {
-                            if rect.contains(pointer) {
-                                *slot = index;
-                            }
-                        }
-                        for (index, rect) in loadout_gear_rects(screen_size).iter().enumerate() {
-                            if rect.contains(pointer) {
-                                *gear_cursor = index;
-                                let hero = CharacterKind::ALL[*selected];
-                                let item = GearKind::ALL[*page * 20 + index];
-                                match meta.set_loadout_slot(hero, *slot, Some(item)) {
-                                    Ok(()) => {
-                                        save_meta(&meta, save_path.as_deref());
-                                        toasts.push((format!("Надето: {}", item.name()), 1.8));
-                                    }
-                                    Err(error) => toasts.push((error.to_string(), 2.0)),
+                        if loadout_start_rect(screen_size).contains(pointer) {
+                            start_requested = true;
+                        } else {
+                            for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate() {
+                                if rect.contains(pointer) {
+                                    *selected = index;
                                 }
                             }
+                            for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate() {
+                                if rect.contains(pointer) {
+                                    *slot = index;
+                                }
+                            }
+                            for (index, rect) in loadout_gear_rects(screen_size).iter().enumerate() {
+                                if rect.contains(pointer) {
+                                    *gear_cursor = index;
+                                    let hero = CharacterKind::ALL[*selected];
+                                    let item = GearKind::ALL[*page * 20 + index];
+                                    match meta.set_loadout_slot(hero, *slot, Some(item)) {
+                                        Ok(()) => {
+                                            save_meta(&meta, save_path.as_deref());
+                                            toasts.push((format!("Надето: {}", item.name()), 1.8));
+                                        }
+                                        Err(error) => toasts.push((error.to_string(), 2.0)),
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if start_requested {
+                        let hero = CharacterKind::ALL[*selected];
+                        if hero.is_unlocked(&meta) {
+                            run = Some(Game::new_with_mutator(
+                                hero,
+                                &meta,
+                                saved_difficulty,
+                                saved_mutator,
+                                next_seed(),
+                            ));
+                            run_banked = false;
+                            checkpoint = None;
+                            checkpoint_saved_wave = None;
+                            if let Some(path) = run_save_path.as_ref() {
+                                RunCheckpoint::clear(path);
+                            }
+                        } else {
+                            toasts.push(("этот герой ещё не открыт".to_string(), 2.0));
                         }
                     }
                 }
