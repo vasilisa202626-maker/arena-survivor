@@ -6735,6 +6735,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn performance_percentiles_use_ordered_frame_samples() {
+        let samples = [50.0, 10.0, 30.0, 20.0, 40.0];
+        assert_eq!(percentile(&samples, 0.50), 30.0);
+        assert_eq!(percentile(&samples, 0.95), 50.0);
+        assert_eq!(percentile(&[], 0.95), 0.0);
+    }
+
+    #[test]
+    fn performance_fixture_contains_one_hundred_twelve_enemies_boss_and_particles() {
+        let meta = MetaProgress::default();
+        let mut game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 42);
+        prepare_perf_scenario(&mut game);
+
+        assert_eq!(game.enemies.len(), 113);
+        assert!(game.boss.is_some());
+        assert_eq!(game.particles.len(), 900);
+        let boss = game
+            .boss
+            .and_then(|entity| game.enemies.get(entity))
+            .expect("benchmark boss must remain in the enemy slab");
+        assert!(boss.boss_archetype.is_some());
+        assert_eq!(boss.boss_phase, 3);
+    }
+
+    #[test]
+    fn ui_safe_area_uses_physical_pixel_scale() {
+        assert_eq!(ui_safe_area_pixels(mq::Vec2::new(1920.0, 1080.0)), 48.0);
+        assert_eq!(ui_safe_area_pixels(mq::Vec2::new(3840.0, 2160.0)), 96.0);
+    }
+
+    #[test]
     fn merge_edges_accumulates_single_frame_presses() {
         let first = InputState {
             ability: true,
