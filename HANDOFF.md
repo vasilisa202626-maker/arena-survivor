@@ -357,3 +357,45 @@ cargo build --release
 `gold_spent`, сохранение `gold_spent`/`ability_cooldown` в чекпоинте (необязательные
 ключи, версия не менялась), Issue-шаблоны `.yml`, валидация тега в release-workflow.
 Баланс и матрица — `VALIDATION_STATUS_7.2.0.md`.
+
+
+---
+
+# HANDOFF — V8 final overhaul work in progress (2026-12-11)
+
+## Источник и история
+
+Работа ведётся от текущего GitHub snapshot 3c3c4338194a07b2502469627bcfb102eeb2d77e. Родословная от требуемой базы настоящая: 2e4c92dd1ac9afb4e79dd1346e9a9a4686b63965 → 5efd9c1921fe73024c0fe4137f937e2fd3b9f6cb → aff3ee69d0591cd49bc363c088acf79b782dad11 → 3c3c4338194a07b2502469627bcfb102eeb2d77e.
+
+Рабочая ветка: codex/v8-final-overhaul.
+Draft PR: https://github.com/vasilisa202626-maker/arena-survivor/pull/13
+PR остаётся Draft и не должен сливаться/публиковаться как 8.0.0 до выполнения условий приёмки.
+
+## Текущие подсистемы
+
+- Responsive UI: титул, меню, профиль/кодекс, магазины, level-up, пауза, итоги; loadout screen для 7 героев с двумя persistent слотами и 40 предметами.
+- Save compatibility: новые loadout_* и visual_quality — optional meta.sav keys; run save version 10 и meta save version 2 не менялись.
+- Animation/VFX: 6 procedural hero states, 8 weapon profiles, 28 fusion profiles, 30 boss phase telegraphs, 24 biome visual recipes.
+- Quality: real render-target scale and particle/decorative effect budgets; F6 changes/persists preset.
+- Evidence tools: scripts/profile-performance.ps1, scripts/capture-screens.ps1, demo modes loadout/perf.
+
+## Последний подтверждённый Rust CI
+
+Workflow run 48750463462 at commit c2cf8ac7fc712c61856007e4f5d259ff87aebed2:
+- fmt pass;
+- clippy -D warnings pass;
+- 321 tests pass (314 + 7, no failures);
+- release build pass.
+
+Позднее изменённые скрипты, документы и loadout hover ещё должны пройти CI текущего HEAD. Сборка не подтверждает 4K rendering на физическом Windows GPU.
+
+## Оставшиеся обязательные действия
+
+1. Повторить CI на конечном HEAD после последних изменений.
+2. Запустить capture-screens.ps1 на Windows при 2560×1440 и 3840×2160; сохранить только реальные кадры точного размера.
+3. Запустить profile-performance.ps1 на обоих разрешениях, получить CSV и измеренные FPS.
+4. Ручной прогон DPI 100/125/150/200%, русского текста, mouse/keyboard, всех модальных экранов и старых meta.sav/run.sav.
+5. Сформировать компактную линейную историю 8–12 коммитов от 2e4c92d, проверить Git Bundle.
+6. Подготовить единый arena-8.0.0-final.zip с полным деревом, bundle и фактическими evidence/report.
+
+До этого момента релиз 8.0.0 не считать принятым. Не выдумывать FPS, скриншоты, тесты или результаты ручной проверки.
