@@ -462,7 +462,10 @@ mod tests {
 
     #[test]
     fn quality_weather_budget_is_monotonic_and_bounded() {
-        let budgets: Vec<usize> = Quality::ALL.into_iter().map(Quality::weather_budget).collect();
+        let budgets: Vec<usize> = Quality::ALL
+            .into_iter()
+            .map(Quality::weather_budget)
+            .collect();
         assert_eq!(budgets, vec![18, 36, 54, 72]);
         assert!(budgets.windows(2).all(|pair| pair[0] < pair[1]));
     }
