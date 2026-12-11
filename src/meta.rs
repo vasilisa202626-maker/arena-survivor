@@ -692,6 +692,9 @@ impl MetaProgress {
             return Err("недопустимый слот экипировки");
         }
         if let Some(item) = gear {
+            if !self.is_gear_discovered(item) {
+                return Err("предмет ещё не открыт в кодексе");
+            }
             if self
                 .loadout(character)
                 .iter()
@@ -1176,6 +1179,19 @@ impl MetaProgress {
                 }
             }
         }
+        // A loadout can only reference gear already discovered in a run.
+        // Old saves have no loadout keys and therefore keep both slots empty.
+        for slots in &mut progress.loadouts {
+            for gear_index in slots {
+                if *gear_index != u8::MAX
+                    && (*gear_index as usize) >= GearKind::ALL.len()
+                    || (*gear_index != u8::MAX
+                        && progress.codex_gear & (1_u64 << *gear_index) == 0)
+                {
+                    *gear_index = u8::MAX;
+                }
+            }
+        }
         progress
     }
 
@@ -1449,6 +1465,8 @@ mod tests {
         let mut meta = MetaProgress::default();
         let hero = crate::characters::CharacterKind::Ranger;
         assert_eq!(meta.loadout(hero), [None, None]);
+        meta.discover_gear(GearKind::WarDrum);
+        meta.discover_gear(GearKind::PhaseBoots);
         meta.set_loadout_slot(hero, 0, Some(GearKind::WarDrum))
             .unwrap();
         meta.set_loadout_slot(hero, 1, Some(GearKind::PhaseBoots))
@@ -1471,6 +1489,33 @@ mod tests {
         meta.visual_quality = 3;
         let restored = MetaProgress::from_text(&meta.to_text());
         assert_eq!(restored.visual_quality, 3);
+    }
+
+    #[test]
+    fn loadout_cannot_equip_undiscovered_items() {
+        let mut meta = MetaProgress::default();
+        assert!(meta
+            .set_loadout_slot(
+                crate::characters::CharacterKind::Ranger,
+                0,
+                Some(GearKind::WarDrum),
+            )
+            .is_err());
+        assert_eq!(
+            meta.loadout(crate::characters::CharacterKind::Ranger),
+            [None, None]
+        );
+    }
+
+    #[test]
+    fn parser_drops_loadouts_without_matching_codex_unlocks() {
+        let restored = MetaProgress::from_text(
+            "gold=10\nloadout_0_0=0\ncodex_gear=2\n",
+        );
+        assert_eq!(
+            restored.loadout(crate::characters::CharacterKind::Ranger),
+            [None, None]
+        );
     }
 
     #[test]
