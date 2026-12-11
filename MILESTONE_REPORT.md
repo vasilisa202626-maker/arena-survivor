@@ -132,3 +132,40 @@ powershell -ExecutionPolicy Bypass -File scripts/capture-screens.ps1
 
 **Итог:** это подготовленный визуальный фундамент и частичный V8-кандидат, а не
 полностью принятый «Top-1 Visual Overhaul». Все непроверенные пункты названы прямо.
+
+
+---
+
+## CURRENT V8 FINAL-OVERHAUL WORK — 2026-12-11
+
+Этот раздел supersedes устаревшие заметки V8 candidate выше, где указывалась синтетическая Git-база. Источник текущей работы — точный GitHub main snapshot 3c3c4338194a07b2502469627bcfb102eeb2d77e. Его ancestry подтверждена: 2e4c92dd1ac9afb4e79dd1346e9a9a4686b63965 → 5efd9c1921fe73024c0fe4137f937e2fd3b9f6cb → aff3ee69d0591cd49bc363c088acf79b782dad11 → 3c3c4338194a07b2502469627bcfb102eeb2d77e. Рабочая ветка создана от 3c3c433, без synthetic root.
+
+### Реально добавлено в код
+
+| Область | Изменение | Статус |
+|---|---|---|
+| F1 UI | адаптивная сетка титула, масштаб главного меню, профиля/кодекса, магазинов, level-up, паузы и итогов; geometry tests | реализовано в коде; ручной экранный прогон не выполнен |
+| F2 render | quality budgets, RenderTarget scale, Fullscreen env switch, perf stress scene 110 enemies + boss, CSV metrics | инструментировано; реальные GPU/FPS данные не сняты |
+| F3 loadout | 7 героев, 2 слота, 40 gear в 2 страницах, экипировать/снять, сравнение статов, аксессуары-превью, мышь/клавиатура/hover, кнопка «В бой» | реализовано в коде; проверка старых пользовательских сейвов остаётся |
+| F4 animation | шесть процедурных HeroAction; 8 weapon motion/VFX profiles | реализовано как presentation profiles; sprite-sheet/mocap отсутствуют |
+| F5 VFX | 28 fusion profiles, 30 boss phase profiles, кольца/лучи/опасные зоны, quality LOD | реализовано процедурно; требуется визуальная оценка на Windows |
+| F6 content | 24 biome presentation recipes, layers/decor/weather, существующие процедурные силуэты героев/врагов/боссов сохранены | частичный арт-проход; модели не заменялись внешними ассетами |
+| F7 delivery | точная ancestry восстановлена; CI и docs обновлены | Git Bundle 8–12 коммитов и финальный ZIP ещё не собраны |
+
+### Проверка кода
+
+GitHub Actions workflow run 48750463462, commit c2cf8ac7fc712c61856007e4f5d259ff87aebed2, завершился success:
+- cargo fmt --all -- --check — pass;
+- cargo clippy --all-targets -- -D warnings — pass;
+- cargo test --all-targets — 321 passed (314 + 7 across test targets; no failures);
+- cargo build --release — pass.
+
+После этого успешного CI были добавлены Windows performance/capture scripts, документация и mouse-hover для loadout. Эти более поздние изменения требуют повторного CI; не считать commit c2cf8a7 полной проверкой текущего HEAD.
+
+### Реальные замеры и скриншоты
+
+Ветка содержит scripts/profile-performance.ps1 и обновлённый scripts/capture-screens.ps1. Они проверяют реальное разрешение Windows и размеры runtime frame, отбрасывают несоответствующие кадры и записывают исходные CSV/отчёты. На текущем этапе настоящие 2560×1440/3840×2160 screenshots и FPS values не получены. Не подставлять расчётные значения вместо замеров.
+
+### Приёмка
+
+Это рабочая ветка-кандидат, не релиз 8.0.0. Пока не собраны 8–12 linear commits from exact base, Git Bundle, полный ZIP, повторный CI текущего HEAD и реальная Windows evidence, F1–F7 нельзя считать окончательно принятыми.
