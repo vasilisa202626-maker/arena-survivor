@@ -6095,7 +6095,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         game.gold_earned(),
         game.level
     );
-    let counters_size = mq::measure_text(&counters, None, 18, 1.0);
+    let counters_size = mq::measure_text(&counters, None, (18.0 * scale) as u16, 1.0);
     mq::draw_text(
         &counters,
         screen.x - counters_size.width - safe,
@@ -6140,32 +6140,32 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         let text = format!("{} {}", passive.kind.name(), passive.level);
         let size = mq::measure_text(&text, None, (14.0 * scale) as u16, 1.0);
         let chip_width = size.width + 14.0 * scale;
-        if px + chip_width > screen.x - 20.0 {
+        if px + chip_width > screen.x - safe {
             break;
         }
         mq::draw_rectangle(
             px,
             passives_y,
             chip_width,
-            22.0,
+            22.0 * scale,
             mq::Color::new(0.07, 0.09, 0.12, 0.9),
         );
         mq::draw_rectangle_lines(
             px,
             passives_y,
             chip_width,
-            22.0,
-            1.0,
+            22.0 * scale,
+            1.0 * scale,
             mq::Color::new(0.35, 0.40, 0.50, 0.9),
         );
         mq::draw_text(
             &text,
-            px + 7.0,
-            passives_y + 16.0,
-            14.0,
+            px + 7.0 * scale,
+            passives_y + 16.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.70, 0.78, 0.88, 1.0),
         );
-        px += chip_width + 7.0;
+        px += chip_width + 7.0 * scale;
     }
 
     let synergies = game.active_synergies();
