@@ -624,11 +624,7 @@ impl GearLoadoutPresets {
         self.presets.get(index)
     }
 
-    pub fn save_preset(
-        &mut self,
-        index: usize,
-        loadout: &GearLoadout,
-    ) -> Result<(), String> {
+    pub fn save_preset(&mut self, index: usize, loadout: &GearLoadout) -> Result<(), String> {
         let Some(preset) = self.presets.get_mut(index) else {
             return Err("Неизвестный пресет экипировки".to_string());
         };
@@ -665,7 +661,11 @@ impl GearLoadoutPresets {
             else {
                 continue;
             };
-            let Some(item) = value.trim().parse::<usize>().ok().and_then(GearKind::from_index)
+            let Some(item) = value
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(GearKind::from_index)
             else {
                 continue;
             };
@@ -1130,7 +1130,6 @@ mod tests {
         assert!(legendary.might > common.might);
     }
 
-
     #[test]
     fn loadout_presets_roundtrip_and_filter_locked_items() {
         let discovered =
@@ -1140,7 +1139,9 @@ mod tests {
         first.set(1, Some(GearKind::PrismLens), discovered).unwrap();
         let mut presets = GearLoadoutPresets::default();
         presets.save_preset(0, &first).unwrap();
-        assert!(presets.save_preset(GearLoadoutPresets::COUNT, &first).is_err());
+        assert!(presets
+            .save_preset(GearLoadoutPresets::COUNT, &first)
+            .is_err());
         let restored = GearLoadoutPresets::from_text(&presets.to_text(), discovered);
         assert_eq!(restored.get(0), Some(&first));
         assert_eq!(restored.get(1), Some(&GearLoadout::default()));

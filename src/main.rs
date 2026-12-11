@@ -1022,9 +1022,15 @@ async fn main() {
                             Ok(()) => {
                                 if let Some(path) = presets_path.as_deref() {
                                     if let Err(error) = loadout_presets.save(path) {
-                                        toasts.push((format!("Ошибка сохранения пресета: {error}"), 3.0));
+                                        toasts.push((
+                                            format!("Ошибка сохранения пресета: {error}"),
+                                            3.0,
+                                        ));
                                     } else {
-                                        toasts.push((format!("Пресет {} сохранён", selected_preset + 1), 2.0));
+                                        toasts.push((
+                                            format!("Пресет {} сохранён", selected_preset + 1),
+                                            2.0,
+                                        ));
                                     }
                                 }
                             }
