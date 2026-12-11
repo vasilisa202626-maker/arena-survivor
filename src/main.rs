@@ -1812,10 +1812,9 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
 }
 
 fn ui_scale(screen: mq::Vec2) -> f32 {
-    if screen.x <= 0.0 || screen.y <= 0.0 {
-        return 1.0;
-    }
-    (screen.x / 1920.0).min(screen.y / 1080.0).clamp(0.75, 2.0)
+    visual::Viewport::fit(screen.x.max(1.0), screen.y.max(1.0))
+        .scale
+        .clamp(0.75, 2.0)
 }
 
 fn ui_safe_area_pixels(screen: mq::Vec2) -> f32 {
