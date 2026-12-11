@@ -1775,8 +1775,13 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
     let gap = 10.0 * scale;
     let total = width * 6.0 + gap * 5.0;
     let x = (screen.x - total) / 2.0;
-    // The actions sit directly below the hero/difficulty panel, not at the screen edge.
-    let y = screen.y * 0.68;
+    // Anchor controls to the two-row hero grid so the 4K composition does not
+    // inherit a huge empty gap from a fixed percentage of the desktop height.
+    let (_, card_height, card_gap) = hero_card_size(screen);
+    let y = screen.y * 0.17
+        + (card_height + 10.0 * scale) * 2.0
+        + card_height
+        + 120.0 * scale;
     std::array::from_fn(|index| UiRect {
         x: x + index as f32 * (width + gap),
         y,
@@ -7301,6 +7306,98 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn assert_inside(rect: UiRect, screen: mq::Vec2) {
+        assert!(rect.x >= 0.0 && rect.y >= 0.0);
+        assert!(rect.w > 0.0 && rect.h > 0.0);
+        assert!(rect.x + rect.w <= screen.x + 0.1);
+        assert!(rect.y + rect.h <= screen.y + 0.1);
+    }
+
+    fn assert_disjoint(rects: &[UiRect]) {
+        for left in 0..rects.len() {
+            for right in left + 1..rects.len() {
+                let a = rects[left];
+                let b = rects[right];
+                let overlap_x = a.x < b.x + b.w && b.x < a.x + a.w;
+                let overlap_y = a.y < b.y + b.h && b.y < a.y + a.h;
+                assert!(!(overlap_x && overlap_y), "rectangles overlap: {a:?} and {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn responsive_ui_scale_is_monotonic_and_bounded() {
+        let screens = [
+            mq::vec2(1280.0, 720.0),
+            mq::vec2(1536.0, 960.0),
+            mq::vec2(1920.0, 1080.0),
+            mq::vec2(2560.0, 1440.0),
+            mq::vec2(3840.0, 2160.0),
+        ];
+        let scales: Vec<_> = screens.iter().copied().map(ui_scale).collect();
+        assert!(scales.windows(2).all(|pair| pair[0] <= pair[1]));
+        assert!(scales.iter().all(|scale| (0.65..=2.0).contains(scale)));
+    }
+
+    #[test]
+    fn title_hero_cards_and_actions_fit_desktop_resolutions() {
+        for screen in [
+            mq::vec2(1920.0, 1080.0),
+            mq::vec2(2560.0, 1440.0),
+            mq::vec2(3840.0, 2160.0),
+        ] {
+            let cards = hero_card_rects(screen);
+            let actions = title_action_rects(screen);
+            for rect in cards {
+                assert_inside(rect, screen);
+            }
+            for rect in actions {
+                assert_inside(rect, screen);
+            }
+            assert_disjoint(&cards);
+            assert_disjoint(&actions);
+            let last_card_bottom = cards.iter().map(|rect| rect.y + rect.h).fold(0.0, f32::max);
+            assert!(actions[0].y >= last_card_bottom);
+        }
+    }
+
+    #[test]
+    fn loadout_hero_slots_and_gear_grid_are_bounded_and_non_overlapping() {
+        for screen in [
+            mq::vec2(1920.0, 1080.0),
+            mq::vec2(2560.0, 1440.0),
+            mq::vec2(3840.0, 2160.0),
+        ] {
+            let heroes = loadout_hero_rects(screen);
+            let slots = loadout_slot_rects(screen);
+            let gears = loadout_gear_rects(screen);
+            for rect in heroes.into_iter().chain(slots).chain(gears) {
+                assert_inside(rect, screen);
+            }
+            assert_disjoint(&heroes);
+            assert_disjoint(&slots);
+            assert_disjoint(&gears);
+            assert_inside(loadout_start_rect(screen), screen);
+        }
+    }
+
+    #[test]
+    fn loadout_gear_grid_has_exactly_twenty_catalog_cells() {
+        let grid = loadout_gear_rects(mq::vec2(1920.0, 1080.0));
+        assert_eq!(grid.len(), 20);
+        assert_disjoint(&grid);
+    }
+
+    #[test]
+    fn every_title_action_is_below_the_hero_catalog() {
+        for screen in [mq::vec2(1920.0, 1080.0), mq::vec2(3840.0, 2160.0)] {
+            let cards = hero_card_rects(screen);
+            let controls = title_action_rects(screen);
+            let bottom = cards.iter().map(|rect| rect.y + rect.h).fold(0.0, f32::max);
+            assert!(controls.iter().all(|rect| rect.y >= bottom));
+        }
+    }
 
     #[test]
     fn merge_edges_accumulates_single_frame_presses() {
