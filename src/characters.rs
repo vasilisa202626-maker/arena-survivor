@@ -73,8 +73,7 @@ impl CharacterKind {
                 // компенсируют риск ближнего боя, не превращая героя в танка.
                 stats.might += 0.18;
                 stats.regen += 0.8;
-                stats.area += 0.12;
-                stats.max_hp -= 5.0;
+                stats.area += 0.16;
             }
             CharacterKind::Arcanist => {
                 stats.cooldown -= 0.10;
@@ -86,8 +85,8 @@ impl CharacterKind {
                 // выживаемость и убираем чрезмерный штраф к мобильности.
                 stats.max_hp += 48.0;
                 stats.armor += 2.5;
-                stats.regen += 0.25;
-                stats.move_speed -= 14.0;
+                stats.regen += 0.45;
+                stats.move_speed -= 6.0;
             }
             CharacterKind::Engineer => {
                 stats.area += 0.22;

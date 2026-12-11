@@ -42,6 +42,7 @@ pub struct RunCheckpoint {
     pub secret_room_active: bool,
     pub secret_boss_mask: u8,
     pub damage_dealt: f64,
+    pub weapon_damage: [f64; 8],
     pub damage_taken: f64,
     pub xp_collected: f64,
     pub rerolls: u32,
@@ -98,6 +99,7 @@ impl RunCheckpoint {
             secret_room_active: game.secret_room.active,
             secret_boss_mask: game.secret_boss_mask,
             damage_dealt: game.damage_dealt,
+            weapon_damage: game.weapon_damage,
             damage_taken: game.damage_taken,
             xp_collected: game.xp_collected,
             rerolls: game.rerolls,
@@ -254,6 +256,7 @@ impl RunCheckpoint {
         game.secret_room.active = self.secret_room_active;
         game.secret_boss_mask = self.secret_boss_mask & 0b11;
         game.damage_dealt = self.damage_dealt;
+        game.weapon_damage = self.weapon_damage;
         game.damage_taken = self.damage_taken;
         game.xp_collected = self.xp_collected;
         game.rerolls = self.rerolls;
@@ -311,6 +314,11 @@ impl RunCheckpoint {
             self.player_x, self.player_y, self.elapsed, self.kills, self.earned_gold,
             self.gold_collected, self.shop_might_bonus, self.shop_magnet_bonus, self.shop_max_hp_bonus
         );
+        for (index, dmg) in self.weapon_damage.iter().enumerate() {
+            if *dmg > 0.0 {
+                out.push_str(&format!("weapon_dmg_{index}={dmg}\n"));
+            }
+        }
         out.push_str(&format!("elite_kills={}\nboss_kills={}\nsecret_room_progress={}\nsecret_room_completed={}\nsecret_room_active={}\nsecret_boss_mask={}\ndamage_dealt={}\ndamage_taken={}\nxp_collected={}\nrerolls={}\ncontract_kind={}\ncontract_progress={}\ncontract_target={}\ncontract_reward={}\ncontract_completed={}\nmomentum_streak={}\nmomentum_best_streak={}\nmomentum_grace={}\nmomentum_overdrive={}\nmomentum_tier={}\n", self.elite_kills, self.boss_kills, self.secret_room_progress, u8::from(self.secret_room_completed), u8::from(self.secret_room_active), self.secret_boss_mask & 0b11, self.damage_dealt, self.damage_taken, self.xp_collected, self.rerolls, contract_index(self.contract_kind), self.contract_progress, self.contract_target, self.contract_reward, u8::from(self.contract_completed), self.momentum_streak, self.momentum_best_streak, self.momentum_grace, self.momentum_overdrive, self.momentum_tier));
         out.push_str(&format!(
             "elite_timer={}\nendless={}\ngold_spent={}\nability_cooldown={}\n",
@@ -513,6 +521,14 @@ impl RunCheckpoint {
                 .unwrap_or(0)
                 & 0b11,
             damage_dealt: float64("damage_dealt")?,
+            weapon_damage: std::array::from_fn(|index| {
+                let key = format!("weapon_dmg_{index}");
+                fields
+                    .get(key.as_str())
+                    .and_then(|value| value.parse::<f64>().ok())
+                    .filter(|value| value.is_finite() && *value >= 0.0)
+                    .unwrap_or(0.0)
+            }),
             damage_taken: float64("damage_taken")?,
             xp_collected: float64("xp_collected")?,
             rerolls: int("rerolls")? as u32,
@@ -665,6 +681,7 @@ mod tests {
             secret_room_active: true,
             secret_boss_mask: 1,
             damage_dealt: 1200.0,
+            weapon_damage: [0.0; 8],
             damage_taken: 80.0,
             xp_collected: 330.0,
             rerolls: 2,
@@ -717,5 +734,21 @@ mod tests {
         let restored = RunCheckpoint::from_text(&garbage).expect("мусор не ломает чтение");
         assert_eq!(restored.gold_spent, 0);
         assert_eq!(restored.ability_cooldown, 0.0);
+    }
+
+    #[test]
+    fn checkpoint_roundtrip_preserves_weapon_damage() {
+        let meta = MetaProgress::default();
+        let mut game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 7);
+        game.weapon_damage[2] = 123.5;
+        game.weapon_damage[7] = 9.25;
+        let checkpoint = RunCheckpoint::capture(&game);
+        let restored = RunCheckpoint::from_text(&checkpoint.to_text()).expect("чекпоинт читается");
+        assert!((restored.weapon_damage[2] - 123.5).abs() < 1e-6);
+        assert!((restored.weapon_damage[7] - 9.25).abs() < 1e-6);
+        let game2 = restored.restore(&meta);
+        assert!((game2.weapon_damage[2] - 123.5).abs() < 1e-6);
+        assert!((game2.weapon_damage[7] - 9.25).abs() < 1e-6);
     }
 }

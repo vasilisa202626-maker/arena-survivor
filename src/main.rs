@@ -28,7 +28,7 @@ const STEP: f32 = 1.0 / 60.0;
 
 fn window_conf() -> mq::Conf {
     mq::Conf {
-        window_title: "Arena Survivor 5.18: Wild Frontier".to_owned(),
+        window_title: "Arena Survivor 5.18.1: Polished Frontier".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1120,
         window_height: 630,
@@ -573,7 +573,7 @@ async fn main() {
                             message: String::new(),
                             origin: MenuOrigin::Title,
                         };
-                    } else if pressed_enter() && run.is_none() {
+                    } else if pressed_enter() && run.is_none() && next_screen.is_none() {
                         let character = CharacterKind::ALL[*selected];
                         run = Some(Game::new_with_difficulty(
                             character,
@@ -591,6 +591,20 @@ async fn main() {
                 }
             }
             Screen::MetaShop { message, origin } => {
+                if let Some(pointer) = pointer_click() {
+                    for (index, rect) in meta_shop_row_rects(screen_size).iter().enumerate() {
+                        if rect.contains(pointer) {
+                            let upgrade = MetaUpgrade::ALL[index];
+                            *message = match meta.buy(upgrade) {
+                                Ok(()) => {
+                                    save_meta(&meta, save_path.as_deref());
+                                    format!("{} улучшена!", upgrade.name())
+                                }
+                                Err(error) => error,
+                            };
+                        }
+                    }
+                }
                 if let Some(digit) = pressed_digit() {
                     if digit < MetaUpgrade::ALL.len() {
                         let upgrade = MetaUpgrade::ALL[digit];
@@ -860,18 +874,18 @@ async fn main() {
                     }
                 }
             }
-            if finished && mq::is_key_pressed(mq::KeyCode::R) {
-                leave_run = Some((game.character.index(), game.difficulty, LeaveTarget::Menu));
-            }
-            if finished && mq::is_key_pressed(mq::KeyCode::P) {
-                leave_run = Some((
-                    game.character.index(),
-                    game.difficulty,
-                    LeaveTarget::Profile,
-                ));
-            }
-            if finished && pressed_enter() {
-                restart_run = Some((game.character, game.difficulty));
+            if finished && leave_run.is_none() && restart_run.is_none() {
+                if mq::is_key_pressed(mq::KeyCode::R) {
+                    leave_run = Some((game.character.index(), game.difficulty, LeaveTarget::Menu));
+                } else if mq::is_key_pressed(mq::KeyCode::P) {
+                    leave_run = Some((
+                        game.character.index(),
+                        game.difficulty,
+                        LeaveTarget::Profile,
+                    ));
+                } else if pressed_enter() {
+                    restart_run = Some((game.character, game.difficulty));
+                }
             }
         }
         if let Some((character, difficulty)) = restart_run {
@@ -1108,6 +1122,37 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
     }
     if mq::is_key_pressed(mq::KeyCode::Key4) {
         choose_upgrade = Some(3);
+    }
+    if choose_upgrade.is_none() {
+        if let Some(pointer) = pointer_click() {
+            match &game.state {
+                State::LevelUp(choices) => {
+                    for (index, rect) in level_up_card_rects(screen, choices.len())
+                        .iter()
+                        .enumerate()
+                    {
+                        if rect.contains(pointer) {
+                            choose_upgrade = Some(index);
+                            break;
+                        }
+                    }
+                }
+                State::Shop => {
+                    if let Some(shop) = &game.shop {
+                        for (index, rect) in intermission_shop_card_rects(screen, shop.offers.len())
+                            .iter()
+                            .enumerate()
+                        {
+                            if rect.contains(pointer) {
+                                choose_upgrade = Some(index);
+                                break;
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     InputState {
@@ -2661,13 +2706,62 @@ fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
     ]
 }
 
+fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
+    let row_height = 43.0;
+    let start_y = screen.y * 0.20;
+    let left = screen.x * 0.16;
+    let width = screen.x * 0.68;
+    (0..MetaUpgrade::ALL.len())
+        .map(|index| UiRect {
+            x: left,
+            y: start_y + index as f32 * row_height,
+            w: width,
+            h: row_height - 6.0,
+        })
+        .collect()
+}
+
+fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
+    let card_width = 220.0;
+    let card_height = 190.0;
+    let gap = 16.0;
+    let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
+    let start_x = (screen.x - total) / 2.0;
+    let y = screen.y * 0.36;
+    (0..count)
+        .map(|index| UiRect {
+            x: start_x + index as f32 * (card_width + gap),
+            y,
+            w: card_width,
+            h: card_height,
+        })
+        .collect()
+}
+
+fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
+    let card_width = 280.0;
+    let card_height = 170.0;
+    let gap = 24.0;
+    let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
+    let start_x = (screen.x - total) / 2.0;
+    let card_y = screen.y * 0.36;
+    (0..count)
+        .map(|index| UiRect {
+            x: start_x + index as f32 * (card_width + gap),
+            y: card_y,
+            w: card_width,
+            h: card_height,
+        })
+        .collect()
+}
+
 fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
     let width = 156.0;
     let height = 40.0;
     let gap = 16.0;
     let total = width * 3.0 + gap * 2.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y * 0.38 + 200.0;
+    let y = screen.y * 0.38 + 224.0;
     (
         UiRect {
             x,
@@ -4294,21 +4388,24 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
 
     let biome = biomes::for_wave(game.wave);
     mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    let mut hud_y = 122.0;
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
         format!("СОБЫТИЕ: {}", arena_event.name),
         22.0,
-        122.0,
+        hud_y,
         14.0,
         color(biome.accent),
     );
+    hud_y += 17.0;
     mq::draw_text(
         arena_event.description,
         22.0,
-        139.0,
+        hud_y,
         12.0,
         mq::Color::new(0.72, 0.78, 0.88, 1.0),
     );
+    hud_y += 19.0;
     let contract = &game.contract;
     let contract_line = if contract.completed {
         format!(
@@ -4327,7 +4424,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     mq::draw_text(
         &contract_line,
         22.0,
-        158.0,
+        hud_y,
         13.0,
         if contract.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
@@ -4335,6 +4432,40 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.65, 0.73, 0.84, 1.0)
         },
     );
+    hud_y += 18.0;
+
+    if !game.relics.is_empty() {
+        let relic_names = game
+            .relics
+            .iter()
+            .map(|relic| relic.name())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        mq::draw_text(
+            format!("РЕЛИКВИИ: {}", relic_names),
+            22.0,
+            hud_y,
+            13.0,
+            mq::Color::new(0.78, 0.68, 1.0, 1.0),
+        );
+        hud_y += 18.0;
+        let resonances = game.active_relic_resonances();
+        if !resonances.is_empty() {
+            let label = resonances
+                .iter()
+                .map(|item| item.name())
+                .collect::<Vec<_>>()
+                .join(" / ");
+            mq::draw_text(
+                format!("РЕЗОНАНС: {}", label),
+                22.0,
+                hud_y,
+                13.0,
+                mq::Color::new(0.48, 0.90, 0.82, 1.0),
+            );
+            hud_y += 18.0;
+        }
+    }
 
     if !game.gear.is_empty() {
         let gear_names = game
@@ -4353,19 +4484,38 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::draw_text(
             format!("ЭКИПИРОВКА: {}", gear_names),
             22.0,
-            166.0,
+            hud_y,
             13.0,
             mq::Color::new(0.42, 0.92, 0.72, 1.0),
         );
+        hud_y += 18.0;
         if let Some(set_name) = game.active_gear_set_name() {
             mq::draw_text(
                 set_name,
                 22.0,
-                184.0,
+                hud_y,
                 12.0,
                 mq::Color::new(1.0, 0.78, 0.30, 1.0),
             );
+            hud_y += 17.0;
         }
+    }
+
+    let fusions = game.active_fusions();
+    if !fusions.is_empty() {
+        let names = fusions
+            .iter()
+            .map(|fusion| fusion.name())
+            .collect::<Vec<_>>()
+            .join(" / ");
+        mq::draw_text(
+            format!("СЛИЯНИЕ: {}", names),
+            22.0,
+            hud_y,
+            12.0,
+            mq::Color::new(0.80, 0.58, 1.0, 1.0),
+        );
+        hud_y += 17.0;
     }
 
     let room = &game.secret_room;
@@ -4389,7 +4539,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             }
         ),
         22.0,
-        202.0,
+        hud_y,
         12.0,
         if room.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
@@ -4397,6 +4547,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.72, 0.82, 0.94, 1.0)
         },
     );
+    hud_y += 17.0;
 
     let trial = &game.realm_trial;
     mq::draw_text(
@@ -4412,7 +4563,7 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             }
         ),
         22.0,
-        238.0,
+        hud_y,
         12.0,
         if trial.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
@@ -4420,53 +4571,6 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             mq::Color::new(0.72, 0.82, 0.94, 1.0)
         },
     );
-
-    let fusions = game.active_fusions();
-    if !fusions.is_empty() {
-        let names = fusions
-            .iter()
-            .map(|fusion| fusion.name())
-            .collect::<Vec<_>>()
-            .join(" / ");
-        mq::draw_text(
-            format!("СЛИЯНИЕ: {}", names),
-            22.0,
-            202.0,
-            12.0,
-            mq::Color::new(0.80, 0.58, 1.0, 1.0),
-        );
-    }
-
-    if !game.relics.is_empty() {
-        let relic_names = game
-            .relics
-            .iter()
-            .map(|relic| relic.name())
-            .collect::<Vec<_>>()
-            .join(" / ");
-        mq::draw_text(
-            format!("РЕЛИКВИИ: {}", relic_names),
-            22.0,
-            126.0,
-            13.0,
-            mq::Color::new(0.78, 0.68, 1.0, 1.0),
-        );
-        let resonances = game.active_relic_resonances();
-        if !resonances.is_empty() {
-            let label = resonances
-                .iter()
-                .map(|item| item.name())
-                .collect::<Vec<_>>()
-                .join(" / ");
-            mq::draw_text(
-                format!("РЕЗОНАНС: {}", label),
-                22.0,
-                146.0,
-                13.0,
-                mq::Color::new(0.48, 0.90, 0.82, 1.0),
-            );
-        }
-    }
 
     // Здоровье.
     let hp_width = 250.0;
@@ -5024,6 +5128,30 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         mq::Color::new(0.72, 0.80, 0.66, 1.0),
         screen,
     );
+    let mut top_weapons: Vec<(WeaponKind, f64)> = WeaponKind::ALL
+        .into_iter()
+        .map(|kind| (kind, game.weapon_damage[kind.index()]))
+        .filter(|(_, dmg)| *dmg > 0.5)
+        .collect();
+    top_weapons.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if !top_weapons.is_empty() && game.damage_dealt > 0.5 {
+        let summary = top_weapons
+            .into_iter()
+            .take(3)
+            .map(|(kind, dmg)| {
+                let pct = (dmg / game.damage_dealt * 100.0).min(100.0);
+                format!("{}: {:.0} ({:.0}%)", kind.name(), dmg, pct)
+            })
+            .collect::<Vec<_>>()
+            .join(" | ");
+        text_center(
+            &format!("ТОП ОРУЖИЯ: {}", summary),
+            screen.y * 0.38 + 162.0,
+            15.0,
+            mq::Color::new(0.84, 0.88, 0.96, 1.0),
+            screen,
+        );
+    }
     let (menu, profile, again) = end_action_rects(screen);
     let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
     draw_action_button(menu, "В МЕНЮ", accent, false);
@@ -5034,9 +5162,14 @@ fn draw_end_screen(game: &Game, victory: bool, screen: mq::Vec2) {
         mq::Color::new(1.0, 0.78, 0.35, 1.0),
         false,
     );
+    let hint = if victory {
+        "R — в меню | P — в профиль | ENTER — ещё раз | C — бесконечный режим"
+    } else {
+        "R — в меню | P — в профиль | ENTER — ещё раз"
+    };
     text_center(
-        "R — в меню | P — в профиль | ENTER — ещё раз | C — бесконечный режим",
-        screen.y * 0.38 + 258.0,
+        hint,
+        screen.y * 0.38 + 282.0,
         14.0,
         mq::Color::new(0.66, 0.72, 0.80, 1.0),
         screen,

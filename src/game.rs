@@ -78,7 +78,7 @@ impl Difficulty {
     pub fn description(self) -> &'static str {
         match self {
             Difficulty::Normal => "стандартные враги и награды",
-            Difficulty::Cursed => "+25% HP и скорости врагов, +25% золота",
+            Difficulty::Cursed => "+18% HP и +8% скорости врагов, +25% золота",
             Difficulty::Nightmare => "+50% HP и скорости врагов, +50% золота",
         }
     }
@@ -86,7 +86,7 @@ impl Difficulty {
     pub fn hp_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.25,
+            Difficulty::Cursed => 1.18,
             Difficulty::Nightmare => 1.5,
         }
     }
@@ -94,7 +94,7 @@ impl Difficulty {
     pub fn speed_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.12,
+            Difficulty::Cursed => 1.08,
             Difficulty::Nightmare => 1.25,
         }
     }
@@ -102,7 +102,7 @@ impl Difficulty {
     pub fn damage_mult(self) -> f32 {
         match self {
             Difficulty::Normal => 1.0,
-            Difficulty::Cursed => 1.15,
+            Difficulty::Cursed => 1.12,
             Difficulty::Nightmare => 1.3,
         }
     }
@@ -343,7 +343,7 @@ impl WeaponKind {
             WeaponKind::Pistol => 0.42,
             WeaponKind::Shotgun => 0.95,
             WeaponKind::Orbit => 0.0,
-            WeaponKind::Aura => 1.1,
+            WeaponKind::Aura => 0.95,
             WeaponKind::Knife => 0.55,
             WeaponKind::Lightning => 1.6,
             WeaponKind::Boomerang => 1.1,
@@ -770,6 +770,7 @@ pub struct Bullet {
     pub dead: bool,
     /// Летит к цели, затем возвращается к игроку.
     pub boomerang: bool,
+    pub source: Option<WeaponKind>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -874,6 +875,7 @@ pub struct Game {
     pub events: Vec<GameEvent>,
     /// Статистика забега.
     pub damage_dealt: f64,
+    pub weapon_damage: [f64; 8],
     pub damage_taken: f64,
     pub gold_collected: u64,
     pub xp_collected: f64,
@@ -975,6 +977,7 @@ impl Game {
             boss_beams: Vec::new(),
             events: Vec::new(),
             damage_dealt: 0.0,
+            weapon_damage: [0.0; 8],
             damage_taken: 0.0,
             gold_collected: 0,
             xp_collected: 0.0,
@@ -1414,6 +1417,7 @@ impl Game {
                     pos: enemy.pos,
                     crit: false,
                     shake: true,
+                    source: None,
                 });
             }
             if can_summon && summon_timer <= 0.0 {
@@ -1704,6 +1708,7 @@ impl Game {
                             hit: Vec::new(),
                             dead: false,
                             boomerang: false,
+                            source: Some(kind),
                         });
                         self.muzzle_flash = 1.0;
                     } else {
@@ -1721,6 +1726,7 @@ impl Game {
                             hit: Vec::new(),
                             dead: false,
                             boomerang: false,
+                            source: Some(kind),
                         });
                         self.muzzle_flash = 1.0;
                     }
@@ -1750,6 +1756,7 @@ impl Game {
                             hit: Vec::new(),
                             dead: false,
                             boomerang: false,
+                            source: Some(kind),
                         });
                     }
                     self.muzzle_flash = 1.0;
@@ -1777,6 +1784,7 @@ impl Game {
                             hit: Vec::new(),
                             dead: false,
                             boomerang: false,
+                            source: Some(kind),
                         });
                     }
                 }
@@ -1800,6 +1808,7 @@ impl Game {
                             hit: Vec::new(),
                             dead: false,
                             boomerang: true,
+                            source: Some(kind),
                         });
                     }
                 }
@@ -1848,6 +1857,7 @@ impl Game {
                                 pos: enemy.pos,
                                 crit,
                                 shake: false,
+                                source: Some(WeaponKind::Aura),
                             });
                         }
                     }
@@ -1876,6 +1886,7 @@ impl Game {
                                 pos: enemy.pos,
                                 crit,
                                 shake: false,
+                                source: Some(WeaponKind::Lightning),
                             });
                             self.particles.spawn_burst(
                                 enemy.pos,
@@ -1896,7 +1907,7 @@ impl Game {
             .any(|weapon| weapon.kind == WeaponKind::Orbit)
             && self.orbit_tick <= 0.0
         {
-            self.orbit_tick = 0.24;
+            self.orbit_tick = 0.20;
             let level = self
                 .weapon(WeaponKind::Orbit)
                 .map(|weapon| weapon.level)
@@ -1935,6 +1946,7 @@ impl Game {
                             pos: enemy.pos,
                             crit,
                             shake: false,
+                            source: Some(WeaponKind::Orbit),
                         });
                     }
                 }
@@ -2011,6 +2023,7 @@ impl Game {
                     pos: enemy_pos,
                     crit,
                     shake: false,
+                    source: bullet.source,
                 });
                 if bullet.pierce == 0 {
                     bullet.dead = true;
@@ -2140,6 +2153,9 @@ impl Game {
             };
             enemy.hp -= actual_damage;
             self.damage_dealt += actual_damage as f64;
+            if let Some(source) = hit.source {
+                self.weapon_damage[source.index()] += actual_damage as f64;
+            }
             enemy.hit_flash = 0.1;
             let impact = hit.pos;
             let kind = enemy.kind;
@@ -2453,6 +2469,7 @@ impl Game {
                             pos: enemy.pos,
                             crit: false,
                             shake: false,
+                            source: Some(WeaponKind::Mine),
                         });
                         explode = true;
                     }
@@ -2645,6 +2662,7 @@ impl Game {
                         pos: enemy.pos,
                         crit: false,
                         shake: false,
+                        source: None,
                     });
                 }
                 self.enemy_bullets.clear();
@@ -3306,6 +3324,7 @@ struct Hit {
     pos: Vec2,
     crit: bool,
     shake: bool,
+    source: Option<WeaponKind>,
 }
 
 fn evolved_speed(evolved: bool, evolved_value: f32, base: f32) -> f32 {
@@ -3514,6 +3533,7 @@ mod tests {
             hit: Vec::new(),
             dead: false,
             boomerang: false,
+            source: Some(WeaponKind::Pistol),
         });
         game.update_bullets(1.0 / 60.0, &MetaProgress::default());
         assert_eq!(game.kills, 1);
@@ -3870,6 +3890,7 @@ mod tests {
                 pos: Vec2::new(100.0, 0.0),
                 crit: false,
                 shake: false,
+                source: None,
             }],
             &MetaProgress::default(),
         );
@@ -4011,6 +4032,7 @@ mod tests {
             hit: Vec::new(),
             dead: false,
             boomerang: true,
+            source: Some(WeaponKind::Boomerang),
         });
         game.update_bullets(1.0 / 60.0, &MetaProgress::default());
         assert!(
@@ -4181,6 +4203,7 @@ mod tests {
                 pos: Vec2::new(60.0, 0.0),
                 crit: false,
                 shake: false,
+                source: None,
             }],
             &MetaProgress::default(),
         );
@@ -4410,5 +4433,48 @@ mod tests {
         );
         assert!(matches!(game.state, State::GameOver));
         assert_eq!(game.wave, wave, "R обрабатывает main: выход в меню");
+    }
+
+    #[test]
+    fn weapon_damage_is_attributed_to_hit_source() {
+        let meta = MetaProgress::default();
+        let mut game = new_game(CharacterKind::Ranger, 112);
+        game.enemies.clear();
+        let entity = game.enemies.insert(Enemy::new(
+            EnemyKind::Tank,
+            game.player.pos + Vec2::new(40.0, 0.0),
+            10.0,
+            1.0,
+            1.0,
+        ));
+        game.apply_hits(
+            vec![Hit {
+                entity,
+                damage: 25.0,
+                pos: game.player.pos,
+                crit: false,
+                shake: false,
+                source: Some(WeaponKind::Pistol),
+            }],
+            &meta,
+        );
+        assert!((game.weapon_damage[WeaponKind::Pistol.index()] - 25.0).abs() < 1e-6);
+        assert_eq!(game.weapon_damage[WeaponKind::Shotgun.index()], 0.0);
+
+        // Урон без источника (например, контакт босса) не попадает в топ оружия.
+        let before: f64 = game.weapon_damage.iter().sum();
+        game.apply_hits(
+            vec![Hit {
+                entity,
+                damage: 10.0,
+                pos: game.player.pos,
+                crit: false,
+                shake: false,
+                source: None,
+            }],
+            &meta,
+        );
+        let after: f64 = game.weapon_damage.iter().sum();
+        assert!((after - before).abs() < 1e-6);
     }
 }
