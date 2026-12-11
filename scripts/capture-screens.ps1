@@ -61,15 +61,7 @@ if ($Resolution -ne "native") {
     }
     $env:ARENA_FULLSCREEN = "1"
 } else {
-    $manifest = @(
-    "Captured: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss K')",
-    "Requested mode: $Resolution",
-    "Primary display: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width)x$([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height)",
-    "System DPI: $dpiValue DPI ($dpiScale%)",
-    "Demos: $($Demos -join ', ')"
-)
-Set-Content -Path (Join-Path $root "capture-manifest-$Resolution.txt") -Value $manifest -Encoding UTF8
-Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
+    Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
 }
 Add-Type @"
 using System;
@@ -92,6 +84,7 @@ public class CaptureWin32 {
 $tempOut = Join-Path $env:TEMP "arena-capture-out.txt"
 $tempErr = Join-Path $env:TEMP "arena-capture-err.txt"
 $captured = 0
+$capturedDemos = [System.Collections.Generic.List[string]]::new()
 
 function Capture-Demo {
     param([string]$Demo)
@@ -161,13 +154,27 @@ function Capture-Demo {
 }
 
 foreach ($demo in $Demos) {
-    if (Capture-Demo -Demo $demo) { $captured++ }
+    if (Capture-Demo -Demo $demo) {
+        $captured++
+        $capturedDemos.Add($demo)
+    }
     Start-Sleep -Milliseconds 400
 }
 
 $suffix = if ($Resolution -eq "native") { "" } else { "-$Resolution" }
 $runShot = Join-Path $root ("shot-run{0}.png" -f $suffix)
 if (Test-Path $runShot) { Copy-Item $runShot (Join-Path $root "screenshot.png") -Force }
+$display = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+$manifest = @(
+    "Captured: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss K')",
+    "Requested mode: $Resolution",
+    "Primary display: $($display.Width)x$($display.Height)",
+    "System DPI: $dpiValue DPI ($dpiScale%)",
+    "Requested demos: $($Demos -join ', ')",
+    "Successfully captured: $($capturedDemos -join ', ')",
+    "Capture count: $captured/$($Demos.Count)"
+)
+Set-Content -Path (Join-Path $root "capture-manifest-$Resolution.txt") -Value $manifest -Encoding UTF8
 Remove-Item Env:\ARENA_FULLSCREEN -ErrorAction SilentlyContinue
 
 Remove-Item $tempOut, $tempErr -Force -ErrorAction SilentlyContinue
