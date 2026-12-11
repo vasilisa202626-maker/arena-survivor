@@ -1281,6 +1281,9 @@ impl Game {
     }
 
     fn apply_starting_loadout(&mut self, loadout: &GearLoadout, meta: &MetaProgress) {
+        if loadout.slots.iter().all(Option::is_none) {
+            return;
+        }
         self.gear = loadout.slots.iter().flatten().copied().collect();
         self.gear_quality = vec![0; self.gear.len()];
         self.recompute_stats(meta);
