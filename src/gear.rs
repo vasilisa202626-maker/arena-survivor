@@ -972,6 +972,43 @@ pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
     })
 }
 
+/// Returns a reason when a gear item activates a real affinity for the hero's
+/// starting weapon. This is a read-only recommendation; it does not alter balance.
+pub fn gear_recommendation(
+    weapon: WeaponKind,
+    item: GearKind,
+) -> Option<&'static str> {
+    match (weapon, item) {
+        (WeaponKind::Pistol, GearKind::PrismLens) => Some("Пистолет: +5% крит. шанса"),
+        (WeaponKind::Pistol, GearKind::StormHarness) => Some("Пистолет: +10 скорости"),
+        (WeaponKind::Shotgun, GearKind::WarDrum) => Some("Дробовик: +5% мощи"),
+        (WeaponKind::Shotgun, GearKind::ObsidianGreaves) => Some("Дробовик: +6% мощи"),
+        (WeaponKind::Orbit, GearKind::AegisCoil) => Some("Орбиты: +1 броня"),
+        (WeaponKind::Orbit, GearKind::CrystalCore) => Some("Орбиты: +8% площади"),
+        (WeaponKind::Orbit, GearKind::FrostMantle) => Some("Орбиты: +0,8 брони"),
+        (WeaponKind::Lightning, GearKind::PrismLens) => Some("Молния: +5% крит. шанса"),
+        (WeaponKind::Lightning, GearKind::ChronoSpindle) => {
+            Some("Молния + пассивка «Удача»: +10% удачи")
+        }
+        (WeaponKind::Lightning, GearKind::StormHarness) => Some("Молния: +10 скорости"),
+        (WeaponKind::Lightning, GearKind::ThunderGauntlet) => {
+            Some("Молния: +5% крит. шанса")
+        }
+        (WeaponKind::Aura, GearKind::AegisCoil) => Some("Аура: +1 броня"),
+        (WeaponKind::Aura, GearKind::CrystalCore) => Some("Аура: +8% площади"),
+        (WeaponKind::Aura, GearKind::BastionPlate) => {
+            Some("Аура + пассивка «Броня»: +1 броня")
+        }
+        (WeaponKind::Mine, GearKind::VoidRing) => Some("Мины: +8% площади"),
+        (WeaponKind::Boomerang, GearKind::WarDrum) => Some("Бумеранг: +5% мощи"),
+        (WeaponKind::Boomerang, GearKind::PhaseBoots) => Some("Бумеранг: -4% перезарядки"),
+        (WeaponKind::Boomerang, GearKind::TemporalOrb) => {
+            Some("Бумеранг + пассивка «Перезарядка»: -5% перезарядки")
+        }
+        _ => None,
+    }
+}
+
 pub fn apply_gear_affinities(
     gear: &[GearKind],
     weapons: &[WeaponKind],
@@ -1100,6 +1137,29 @@ mod tests {
         assert!(!directory.join("save.txt").exists());
         assert!(!directory.join("run.txt").exists());
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn every_hero_starting_weapon_has_a_real_gear_recommendation() {
+        let cases = [
+            (WeaponKind::Pistol, GearKind::PrismLens),
+            (WeaponKind::Shotgun, GearKind::WarDrum),
+            (WeaponKind::Orbit, GearKind::AegisCoil),
+            (WeaponKind::Lightning, GearKind::ThunderGauntlet),
+            (WeaponKind::Aura, GearKind::CrystalCore),
+            (WeaponKind::Mine, GearKind::VoidRing),
+            (WeaponKind::Boomerang, GearKind::PhaseBoots),
+        ];
+        for (weapon, item) in cases {
+            assert!(
+                gear_recommendation(weapon, item).is_some(),
+                "missing recommendation for {weapon:?} and {item:?}"
+            );
+        }
+        assert_eq!(
+            gear_recommendation(WeaponKind::Pistol, GearKind::WarDrum),
+            None
+        );
     }
 
     #[test]

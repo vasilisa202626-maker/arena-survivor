@@ -518,6 +518,7 @@ enum Screen {
         origin: MenuOrigin,
     },
     Loadout {
+        character: CharacterKind,
         selected_item: usize,
         scroll: usize,
         slot: usize,
@@ -961,6 +962,7 @@ async fn main() {
                         };
                     } else if mq::is_key_pressed(mq::KeyCode::L) {
                         next_screen = Some(Screen::Loadout {
+                            character: CharacterKind::ALL[*selected],
                             selected_item: 0,
                             scroll: 0,
                             slot: 0,
@@ -985,6 +987,7 @@ async fn main() {
                 }
             }
             Screen::Loadout {
+                character,
                 selected_item,
                 scroll,
                 slot,
@@ -996,7 +999,7 @@ async fn main() {
                     .collect();
                 if mq::is_key_pressed(mq::KeyCode::Escape) {
                     next_screen = Some(Screen::Title {
-                        selected: 0,
+                        selected: character.index(),
                         difficulty: saved_difficulty,
                     });
                 } else {
@@ -1613,11 +1616,13 @@ async fn main() {
                     screen_size,
                 ),
                 Screen::Loadout {
+                    character,
                     selected_item,
                     scroll,
                     slot,
                 } => draw_loadout(
                     &meta,
+                    *character,
                     &loadout,
                     (&loadout_presets, selected_preset),
                     *selected_item,
@@ -3196,6 +3201,7 @@ fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
 
 fn draw_loadout(
     meta: &MetaProgress,
+    character: CharacterKind,
     loadout: &GearLoadout,
     preset_state: (&GearLoadoutPresets, usize),
     selected_item: usize,
@@ -3214,7 +3220,11 @@ fn draw_loadout(
         screen,
     );
     text_center(
-        "Выбирай найденные предметы из Кодекса. Набор действует в новых забегах.",
+        format!(
+            "{} · стартовое оружие: {} · метка «СИНЕРГИЯ» — бонус оружия героя",
+            character.name(),
+            character.starting_weapon().name()
+        ),
         screen.y * 0.12,
         16.0 * scale,
         mq::Color::new(0.62, 0.72, 0.82, 1.0),
@@ -3344,15 +3354,27 @@ fn draw_loadout(
                 mq::Color::new(0.20, 0.28, 0.36, 1.0)
             },
         );
+        let recommendation =
+            arena::gear::gear_recommendation(character.starting_weapon(), item);
+        let item_label = if recommendation.is_some() {
+            format!("{:02}. {}  [СИНЕРГИЯ]", index + 1, item.name())
+        } else {
+            format!("{:02}. {}", index + 1, item.name())
+        };
         mq::draw_text(
-            format!("{:02}. {}", index + 1, item.name()),
+            item_label,
             rect.x + 12.0 * scale,
             rect.y + 19.0 * scale,
             14.0 * scale,
-            mq::WHITE,
+            if recommendation.is_some() {
+                mq::Color::new(0.52, 0.96, 0.78, 1.0)
+            } else {
+                mq::WHITE
+            },
         );
         draw_text_clipped(
-            item.description(),
+            recommendation.unwrap_or(item.description()),
+
             rect.x + 12.0 * scale,
             rect.y + 37.0 * scale,
             10.5 * scale,
@@ -3362,7 +3384,8 @@ fn draw_loadout(
     }
     text_center(
         &format!(
-            "Найдено: {}/{} | Q/E — пресет | F5 — применить | F6 — сохранить | 1/2 слот | Enter надеть | X снять | Esc назад",
+            "Герой: {} | Найдено: {}/{} | Q/E пресет | F5 применить | F6 сохранить | 1/2 слот | Enter надеть | X снять | Esc назад",
+            character.name(),
             available.len(),
             GearKind::ALL.len()
         ),
