@@ -4494,6 +4494,119 @@ fn draw_eye(pos: Vec2, direction: Vec2, radius: f32, color: mq::Color) {
     );
 }
 
+
+// Boss bodies use six anatomical rig families with per-archetype proportions,
+// appendage counts and core placement. Phase changes open armor and extend forms.
+fn draw_boss_anatomy_v9(pos: Vec2, r: f32, archetype: arena::bosses::BossArchetype, time: f32, phase: u8, accent: mq::Color) {
+    let id=archetype.index();
+    let family=id%6;
+    let phase=phase.clamp(1,3);
+    let dark=shade(accent,0.38,1.0);
+    let mid=shade(accent,0.72,1.0);
+    let bright=shade(accent,1.35,1.0);
+    let spread=0.78+(id%5) as f32*0.075;
+    let lift=0.72+(id%4) as f32*0.10;
+    let pulse=(time*(1.3+id as f32*0.013)).sin()*0.06;
+    match family {
+        0 => { // plated tyrant: broad shoulders, heavy legs, crown horns
+            for s in [-1.0f32,1.0] {
+                let shoulder=pos+Vec2::new(s*r*spread,-r*0.22);
+                let elbow=pos+Vec2::new(s*r*(spread+0.38),r*0.10);
+                let fist=pos+Vec2::new(s*r*(spread+0.52),r*0.60);
+                draw_art_segment(shoulder,elbow,r*0.31,dark,bright);
+                draw_art_segment(elbow,fist,r*0.26,mid,bright);
+                draw_art_plate(shoulder,r*0.42,6,s*0.3,mid,bright);
+                draw_art_segment(pos+Vec2::new(s*r*0.38,r*0.45),pos+Vec2::new(s*r*0.48,r*(lift+0.55)),r*0.30,dark,bright);
+                let horn=pos+Vec2::new(s*r*0.44,-r*0.80);
+                draw_art_segment(horn,horn+Vec2::new(s*r*0.42,-r*(0.35+phase as f32*0.10)),r*0.16,mid,bright);
+            }
+            draw_art_plate(pos,r*0.70,7,time*0.05,dark,bright);
+        }
+        1 => { // quadruped beast: long spine, four articulated limbs, tail
+            for s in [-1.0f32,1.0] {
+                for front in [false,true] {
+                    let x=if front {0.40} else {-0.46};
+                    let hip=pos+Vec2::new(x*r,s*r*0.32);
+                    let knee=hip+Vec2::new(if front {0.28} else {-0.24},r*0.48)*s.signum();
+                    let paw=knee+Vec2::new(0.10*r,r*0.42);
+                    draw_art_segment(hip,knee,r*0.24,dark,bright);
+                    draw_art_segment(knee,paw,r*0.18,mid,bright);
+                    draw_art_plate(paw,r*0.20,4,0.0,dark,bright);
+                }
+            }
+            mq::draw_ellipse(pos.x,pos.y,r*1.52,r*0.76,0.0,mid);
+            draw_art_segment(pos+Vec2::new(-r*0.68,0.0),pos+Vec2::new(-r*(1.35+phase as f32*0.12),-r*0.38),r*0.18,dark,bright);
+            draw_art_plate(pos+Vec2::new(r*0.55,-r*0.18),r*0.42,5,0.0,mid,bright);
+        }
+        2 => { // crawler: radial limbs and armored dorsal shell
+            for i in 0..(6+phase as usize) {
+                let a=i as f32*std::f32::consts::TAU/(6+phase as usize) as f32+time*0.08;
+                let d=Vec2::from_angle(a);
+                let joint=pos+d*r*0.72;
+                let tip=pos+d*r*(1.34+phase as f32*0.12);
+                draw_art_segment(pos+d*r*0.34,joint,r*0.19,dark,bright);
+                draw_art_segment(joint,tip,r*0.12,mid,bright);
+                draw_art_plate(tip,r*0.16,3,a,mid,bright);
+            }
+            draw_art_plate(pos,r*(0.72+pulse),9,time*0.08,dark,bright);
+        }
+        3 => { // floating oracle: layered mantle, orbiting relics and tendrils
+            mq::draw_ellipse(pos.x,pos.y+r*0.18,r*1.12,r*1.42,0.0,dark);
+            draw_art_plate(pos+Vec2::new(0.0,-r*0.20),r*0.54,6,time*0.10,mid,bright);
+            for i in 0..(3+phase as usize) {
+                let a=time*(0.42+i as f32*0.04)+i as f32*std::f32::consts::TAU/(3+phase as usize) as f32;
+                let p=pos+Vec2::from_angle(a)*r*(1.0+0.14*phase as f32);
+                draw_art_plate(p,r*0.20,4,a,mid,bright);
+                draw_art_segment(pos+Vec2::from_angle(a)*r*0.42,p,r*0.055,bright,bright);
+            }
+            for s in [-1.0f32,1.0] { draw_art_segment(pos+Vec2::new(s*r*0.36,r*0.55),pos+Vec2::new(s*r*0.74,r*1.10),r*0.12,mid,bright); }
+        }
+        4 => { // serpent/dragon: segmented spine, horns, wing membranes
+            let segments=5+phase as usize;
+            for i in 0..segments {
+                let t=i as f32/(segments-1) as f32;
+                let p=pos+Vec2::new((t-0.5)*r*1.65,(t*2.0-1.0).sin()*r*0.24);
+                draw_art_plate(p,r*(0.34-t*0.10),5,t*0.4,if i%2==0 {mid} else {dark},bright);
+            }
+            for s in [-1.0f32,1.0] {
+                let root=pos+Vec2::new(s*r*0.22,-r*0.10);
+                let tip=pos+Vec2::new(s*r*(1.15+phase as f32*0.16),-r*(0.95+lift*0.20));
+                draw_triangle(root,tip,pos+Vec2::new(s*r*0.72,r*0.12),fade(mid,0.82));
+                draw_art_segment(root,tip,r*0.10,dark,bright);
+                draw_art_segment(pos+Vec2::new(s*r*0.42,-r*0.60),pos+Vec2::new(s*r*0.70,-r*1.05),r*0.13,mid,bright);
+            }
+        }
+        _ => { // ancient construct: stacked torso, arms, runic pylons
+            draw_art_plate(pos+Vec2::new(0.0,-r*0.30),r*0.64,6,time*0.04,dark,bright);
+            draw_art_plate(pos+Vec2::new(0.0,r*0.48),r*0.48,5,-time*0.05,mid,bright);
+            for s in [-1.0f32,1.0] {
+                let p=pos+Vec2::new(s*r*0.80,-r*0.18);
+                draw_art_segment(p,p+Vec2::new(s*r*0.35,r*0.38),r*0.25,dark,bright);
+                draw_art_plate(p+Vec2::new(s*r*0.34,r*0.38),r*0.26,5,0.0,mid,bright);
+                let pylon=pos+Vec2::new(s*r*(1.0+id as f32%3.0*0.08),-r*1.05);
+                draw_art_segment(p,pylon,r*0.13,mid,bright);
+                draw_art_plate(pylon,r*0.24,4,time*0.1,mid,bright);
+            }
+        }
+    }
+    // Phase 2 exposes the inner ribs; phase 3 fractures the shell around the core.
+    if phase>=2 {
+        for s in [-1.0f32,1.0] {
+            let a=pos+Vec2::new(s*r*0.30,-r*0.10);
+            let b=pos+Vec2::new(s*r*(0.52+phase as f32*0.08),r*0.35);
+            draw_art_segment(a,b,r*0.075,bright,bright);
+        }
+    }
+    if phase>=3 {
+        for i in 0..6 {
+            let a=i as f32*std::f32::consts::TAU/6.0+time*0.16;
+            let p=pos+Vec2::from_angle(a)*r*(0.92+pulse);
+            draw_art_plate(p,r*0.13,3,a,bright,glint_color_v9());
+        }
+    }
+}
+fn glint_color_v9() -> mq::Color { mq::Color::new(0.96,0.98,1.0,0.94) }
+
 fn draw_boss_signature(
     pos: Vec2,
     radius: f32,
@@ -4537,7 +4650,8 @@ fn draw_boss_signature(
         mq::draw_circle(point.x, point.y, node_radius, accent);
         mq::draw_line(pos.x, pos.y, point.x, point.y, 1.0, fade(accent, 0.18));
     }
-}
+
+    draw_boss_anatomy_v9(pos, radius, archetype, time, phase, accent);}
 
 
 // Eleven enemy constructions receive anatomical secondary masses, articulated
