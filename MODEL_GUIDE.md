@@ -1,88 +1,67 @@
-# MODEL GUIDE V9 — Procedural Art Production
+# MODEL GUIDE V9 — Procedural model implementation
 
-**База аудита:** `fc1294a` / `v8.0.0`  
-**Статус:** спецификация модели и rig API; не является свидетельством реализованных моделей.
+Target branch: v9.0.0-work
+Baseline: fc1294a03a6d7a0a9f2ac6c33fac7120b158416c
+Renderer: src/main.rs (macroquad); presentation metadata: src/visual.rs (std-only).
 
-## Production rule
+## Architecture and invariants
 
-Модель — не один draw call и не одна примитивная форма. Каждый персонаж/враг/босс состоит из именованных слоёв с локальными pivot, depth order, material recipe, silhouette mask и анимационными tracks. Общий renderer может переиспользовать технический rig, но не один и тот же визуальный prefab с заменой цвета.
+The game uses an immediate-mode macroquad renderer. Models are composed from deterministic vector geometry: ellipses, segments, faceted plates, highlights, seams and local glows. There is no new runtime asset dependency, GPU skeletal animation system or external sprite atlas. The original hero/gameplay enums and gameplay state remain authoritative; renderer branches consume those enums without changing their meaning.
 
-## Рекомендуемая иерархия rig
+src/characters.rs, src/game.rs, save codecs, RNG, balance tables and the fixed-step simulation are outside this visual pass. Macroquad calls remain in src/main.rs; src/visual.rs contains std-only motion/profile data.
 
-```text
-root
- ├─ shadow
- ├─ ground_contact / foot_L / foot_R
- ├─ pelvis
- │   ├─ torso
- │   │   ├─ chest_armor
- │   │   ├─ shoulder_L / arm_L / hand_L
- │   │   ├─ shoulder_R / arm_R / hand_R
- │   │   ├─ neck / head / face_or_visor
- │   │   └─ back_attachment / cloak_or_hair
- │   └─ belt / equipment
- ├─ held_weapon
- ├─ class_emitter
- └─ secondary_motion (straps, cloth, charms)
-```
+## Seven hero rigs and clips
 
-У каждого узла: parent index, local translation, rotation, scale, pivot, depth, material ID, optional sprite/mesh region, visibility/LOD flags. Риг должен иметь фиксированный порядок обхода, не аллоцировать память на каждом draw и не зависеть от симуляционного RNG.
+draw_hero_model_v9 has seven distinct geometry branches:
 
-## Pose clips
+| Character | Silhouette / construction |
+|---|---|
+| Ranger | slim torso, long legs, hood rim and quiver strap |
+| Juggernaut | broad shoulders, heavy forearms, low mass distribution and plated chest |
+| Oracle | floating robe, suspended core and paired focus relics |
+| Arcanist | tall mantle, offset staff and orbiting arcane nodes |
+| Vanguard | stable armoured body and large independent shield |
+| Engineer | compact tool pack, utility core and modular arm/leg silhouette |
+| Chronomancer | split trailing mantle and two offset time rings |
 
-Клипы хранят keyframes с нормализованным временем [0,1], easing per segment и transform overrides для узлов. Минимальный набор: Idle, Run, Dash, Attack, Hurt, Death, Victory. Восьми-десяти ключевых поз достаточно только при выразительном follow-through; целевой диапазон — 8–12 фаз/ключей для hero signature actions. Интерполяция должна быть bounded и finite.
+The same model function is used for in-run hero rendering and portrait cards. HeroAction includes Idle, Run, Dash, Attack, Hurt, Death and Victory. hero_animation provides character-specific cadence and bounded presentation envelopes. These are procedural poses and shape transforms; they are not seven authored skeletal armatures with 8–12 stored keyframes per clip.
 
-Attack обязана принимать visual-only параметры вида weapon family / direction / normalized phase. Она не читает damage, cooldown или combat RNG. Muzzle flash и trail являются отдельными effect events, которые renderer получает из уже существующего визуального состояния.
+## Eleven enemy models
 
-## Силуэтные семейства героев
+draw_enemy_model is the authoritative base renderer, with separate body plans for:
 
-| Герой | Масса/пропорция | Уникальный конструктивный маркер |
-|---|---|---|
-| Рейнджер | лёгкий, узкий | длинный split-coat, низкий профиль, пистолетная стойка |
-| Джаггернаут | широкий, тяжёлый | массивные наплечники, бронеплиты, короткая шея |
-| Оракул | высокий, текучий | парные фокусирующие реликвии и длинные ленты |
-| Арканист | вертикальный, асимметричный | высокий ворот/капюшон, рунический фокус |
-| Авангард | клиновидный, устойчивый | крупный щитовой модуль и тяжёлые ботинки |
-| Инженер | асимметричный, утилитарный | рюкзак-инструментарий и механическая рука |
-| Хрономант | диагональный, вытянутый | разнесённые временные кольца и ленты |
+1. Chaser — segmented insectoid with four articulated legs and antennae.
+2. Runner — long-legged sprinter, narrow ribcage and balancing tail.
+3. Tank — broad beetle shell, layered plates and tusks.
+4. Elite — upright asymmetrical champion with an oversized gauntlet.
+5. Boss base — armoured humanoid foundation before the archetype-specific model.
+6. EmberHound — quadruped furnace hound with muzzle and ember tail.
+7. BriarGuard — braided root trunk, branches and thorn crown.
+8. FrostWisp — floating faceted core with trailing veils and shards.
+9. RiftStalker — narrow hood, long limbs and split cloak.
+10. ArchiveSentinel — floating reliquary with stacked plates and orbiting glyphs.
+11. CrimsonDuelist — slim fighter with two blade arms and articulated legs.
 
-## Враги и боссы
+The previous separate anatomy overlay and primitive arrow/triangle base path have been removed.
 
-Для каждого из 11 врагов должен быть отдельный silhouette sheet: front/side/attack, scale reference рядом с героем, locomotion pose, death pose. Нельзя использовать общий контур с hue shift.
+## Thirty boss models and phase language
 
-30 боссов организуются в несколько технических rig families (например, biped, quadruped, crawler, floating, construct), но каждый получает уникальные пропорции, appendages, armor breakup, core placement и фазовую трансформацию. Family — это скелет/инструмент, не визуальный prefab.
+draw_boss_anatomy_v9 matches all 30 BossArchetype::index() values individually: Warden, Ravager, Artillerist, Broodmother, Stormcaller, Devourer, Harbinger, Eclipse Monarch, Abyssal Twin, Crystal Weaver, Tempest Archon, Obsidian Titan, Astral Weaver, Solar Seraph, Abyssal Leviathan, Aether Archmage, Marsh Hydra, Runic Golem, Starlight Wisp, Shadow Stalker, Venom Queen, Iron Colossus, Frost Monarch, Thunder Drake, Nexus Overlord, Dawn Herald, Dusk Reaper, Magma Behemoth, Glacier Warden and Tempest Empress.
 
-Фазы 1/2/3 меняют не только tint: меняются открытые/закрытые пластины, поза, геометрия конечностей, ядро и вторичные части. Телеграфы (wind-up, ground zone, beam, ring, minefield) рендерятся независимыми слоями и имеют собственную геометрию опасности.
+The model construction changes its plates, appendages, core visibility and energy attachments at phases 2 and 3. draw_boss_telegraph_v9 has a matching 30-way archetype dispatch for shield fan, cleaver arc, artillery reticle, brood cluster, forked lightning, sinkhole, cross-sweep, eclipse crescent, twin zones, crystal spokes, cyclone, seismic plates, astral web, sunburst, leviathan path, mage glyph, hydra strikes, rune grid, star cluster, shadow slit, poison pools, industrial crosshair, frost ring, thunder lanes, nexus portal, dawn spokes, scythe sweep, magma fractures, glacier shards and tempest crown.
 
-## 8 видов оружия
+## Weapons and fusion VFX
 
-- Pistol: компактный корпус, затвор/ствол, точечная вспышка и короткий streak.
-- Shotgun: тяжёлый двойной/широкий ствол, широкий конусный blast.
-- Orbit: отдельные реликвии с орбитальными путями и читаемыми следами.
-- Aura: локальный контурный импульс с мягким радиальным градиентом.
-- Knife: читаемая клинковая форма, arc trail по направлению замаха.
-- Lightning: ветвящийся разряд с узлами и коротким остаточным свечением.
-- Boomerang: узнаваемый изогнутый корпус, вращение вокруг центра масс и возвратный trail.
-- Mine: корпус с ножками/индикатором, arm state и геометрический blast.
+The held weapon render retains the eight existing WeaponKind forms. draw_weapon_discharge_v9 adds individual signatures for Pistol, Shotgun, Orbit, Aura, Knife, Lightning, Boomerang and Mine. draw_fusion_signature_v9 dispatches over fusion indices 0–27; each index has a different line/ring/arc/impact composition. The quality setting reduces decorative detail but leaves the primary signature visible.
 
-28 fusion effects должны иметь собственную комбинацию формы, движения, цвета и impact language, а не только параметры количества частиц/радиуса.
+## Biome renderer
 
-## Quality / LOD
+draw_run_backdrop includes 24 indexed distant scenes (forges, ramparts, archive colonnades, void gates, crystal skyline, storm towers, pylons and other distinct horizon structures). draw_arena selects surface engraving/floor motifs. draw_weather dispatches all 24 biome indices to different ambient particle motifs. The scene structures remain in the far background; the central combat field remains clear. Side landmark-tree props and abstract side blobs are not part of this design.
 
-- LOD0: hero/boss foreground, полный rig и вторичные элементы.
-- LOD1: обычные враги, основные части и крупные детали.
-- LOD2: дальняя толпа — упрощённые сегменты, silhouette-preserving.
-- LOD3: дальний декор — статичный baked/atlas representation.
+## LOD and runtime assets
 
-Снижение Quality удаляет мелкие частицы и вторичную анимацию, но сохраняет телеграфы, тип врага, контур героя и босса. Culling выполняется до построения draw list. Batch keys: atlas/material/shader/blend/LOD. Сортировка должна сохранять depth order внутри модели.
+Quality budgets cap background stars/weather and secondary VFX. Current geometry is procedural and is not atlas-batched; no claim of a dedicated mesh-batching/culling pipeline is made here. The CC0 reference atlas in assets/v9/production-atlas.svg is generated by tools/generate_v9_assets.py; it documents silhouette families and is not loaded by runtime.
 
-## Acceptance checklist
+## Remaining distinction from a sprite/rig production pipeline
 
-- [ ] 7 героев: 7 distinct silhouette sheets, 7 portrait/icon sets.
-- [ ] Каждый герой: 7 клипов, 8–12 ключей/фаз на ключевых движениях.
-- [ ] 11 врагов: distinct silhouette + locomotion/attack/death/hit.
-- [ ] 30 боссов: уникальные конструктивные признаки и 3 фазовых состояния.
-- [ ] 8 weapons + 28 fusions: индивидуальные эффекты и скриншоты.
-- [ ] Никаких triangle-arrow/circle placeholder персонажей.
-- [ ] Unit tests: finite transforms, bounded clips, stable hierarchy, deterministic presentation output.
-- [ ] Runtime captures доказывают, что модели реально подключены к игре.
+This delivery provides independent authored procedural silhouettes and per-class animation envelopes, not separately skinned skeletons, hand-keyed clip libraries, or 2D sprite sheets integrated into runtime. Runtime visuals and source geometry should be reviewed in the owner's build before final release acceptance.
