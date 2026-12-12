@@ -5476,13 +5476,7 @@ fn draw_loadout(
             active || !enabled,
         );
         if !enabled {
-            mq::draw_rectangle(
-                rect.x,
-                rect.y,
-                rect.w,
-                rect.h,
-                fade(mq::BLACK, 0.42),
-            );
+            mq::draw_rectangle(rect.x, rect.y, rect.w, rect.h, fade(mq::BLACK, 0.42));
         }
     }
     let gear_grid = loadout_gear_rects(screen);
