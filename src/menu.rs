@@ -1,5 +1,7 @@
 //! Навигация главного меню: чистые функции, которые можно тестировать без окна.
 
+use crate::ui::FocusRing;
+
 /// Пункты главного меню входа.
 pub const MAIN_MENU_OPTIONS: [&str; 7] = ["ИГРАТЬ", "ПРОДОЛЖИТЬ", "ЕЖЕДНЕВНО", "ПРОФИЛЬ", "МАСТЕРСКАЯ", "НАСТРОЙКИ", "ВЫХОД"];
 
@@ -8,12 +10,9 @@ pub fn step_selection(current: usize, delta: isize, len: usize) -> usize {
     if len == 0 {
         return 0;
     }
-    let len = len as isize;
-    let mut next = (current as isize + delta) % len;
-    if next < 0 {
-        next += len;
-    }
-    next as usize
+    let mut focus = FocusRing::new(len);
+    focus.select(current % len);
+    focus.step(delta)
 }
 
 #[cfg(test)]
