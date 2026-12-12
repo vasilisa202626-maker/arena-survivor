@@ -3945,301 +3945,99 @@ fn draw_title(meta:&MetaProgress,selected:usize,difficulty:Difficulty,mutator:Ru
     mq::draw_text("1–7 / клик — герой     Q/E — сложность     V — мутатор     D — ежедневно     C — продолжить     Esc — назад",48.0*scale,screen.y-20.0*scale,11.0*scale,mq::Color::new(0.50,0.59,0.69,1.0));
 }
 
-fn draw_loadout(
-    meta: &MetaProgress,
-    selected: usize,
-    slot: usize,
-    page: usize,
-    gear_cursor: usize,
-    screen: mq::Vec2,
-) {
-    let scale = ui_scale(screen);
-    draw_menu_background(screen, mq::get_time() as f32);
-    text_center(
-        "АРСЕНАЛ ГЕРОЕВ",
-        screen.y * 0.075,
-        40.0 * scale,
-        mq::WHITE,
-        screen,
-    );
-    text_center(
-        "Предбоевой комплект сохраняется отдельно для каждого героя",
-        screen.y * 0.075 + 30.0 * scale,
-        16.0 * scale,
-        mq::Color::new(0.56, 0.68, 0.80, 1.0),
-        screen,
-    );
-
-    for (index, character) in CharacterKind::ALL.iter().enumerate() {
-        let rect = loadout_hero_rects(screen)[index];
-        let active = index == selected;
-        let unlocked = character.is_unlocked(meta);
-        let accent = color(character.starting_weapon().color());
-        mq::draw_rectangle(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            if active {
-                mq::Color::new(0.10, 0.22, 0.24, 0.98)
-            } else {
-                mq::Color::new(0.05, 0.08, 0.13, 0.96)
-            },
-        );
-        mq::draw_rectangle_lines(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            if active { 2.5 * scale } else { 1.0 * scale },
-            if unlocked {
-                if active {
-                    accent
-                } else {
-                    mq::Color::new(0.22, 0.31, 0.40, 1.0)
-                }
-            } else {
-                mq::Color::new(0.32, 0.34, 0.38, 1.0)
-            },
-        );
-        draw_text_clipped(
-            character.name(),
-            rect.x + 8.0 * scale,
-            rect.y + rect.h * 0.62,
-            15.0 * scale,
-            if unlocked {
-                mq::WHITE
-            } else {
-                mq::Color::new(0.46, 0.48, 0.54, 1.0)
-            },
-            rect.w - 16.0 * scale,
-        );
+fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cursor:usize,screen:mq::Vec2){
+    let scale=ui_scale(screen);
+    draw_menu_background(screen,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32});
+    mq::draw_text("ЭКИПИРОВКА",48.0*scale,70.0*scale,34.0*scale,mq::WHITE);
+    mq::draw_text("ПРЕДБОЕВОЙ КОМПЛЕКТ  /  СОХРАНЯЕТСЯ ДЛЯ КАЖДОГО ГЕРОЯ",50.0*scale,98.0*scale,11.0*scale,mq::Color::new(0.56,0.68,0.79,1.0));
+    for(index,character)in CharacterKind::ALL.iter().enumerate(){
+        let rect=loadout_hero_rects(screen)[index];
+        let active=index==selected;
+        let unlocked=character.is_unlocked(meta);
+        let tint=color(character.starting_weapon().color());
+        panel(rect.x,rect.y,rect.w,rect.h,if active{tint}else{mq::Color::new(0.30,0.43,0.55,1.0)});
+        if active{mq::draw_rectangle(rect.x,rect.y,4.0*scale,rect.h,tint);}
+        draw_hero_icon(*character,Vec2::new(rect.x+22.0*scale,rect.y+rect.h*0.5),15.0*scale,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32+index as f32});
+        draw_text_clipped(character.name(),rect.x+42.0*scale,rect.y+rect.h*0.68,12.0*scale,if unlocked{mq::WHITE}else{mq::Color::new(0.46,0.53,0.62,1.0)},rect.w-48.0*scale);
+        if !unlocked{mq::draw_circle(rect.x+rect.w-12.0*scale,rect.y+rect.h*0.5,3.0*scale,mq::Color::new(0.96,0.60,0.34,1.0));}
     }
-
-    let character = CharacterKind::ALL[selected.min(CharacterKind::ALL.len() - 1)];
-    let panel_x = screen.x * 0.04;
-    let panel_y = screen.y * 0.225;
-    let panel_w = screen.x * 0.25;
-    let panel_h = screen.y * 0.59;
-    panel(
-        panel_x,
-        panel_y,
-        panel_w,
-        panel_h,
-        color(character.starting_weapon().color()),
-    );
-    let slots = meta.loadout(character);
-    let preview_time = mq::get_time() as f32;
-    let hero_center = Vec2::new(panel_x + panel_w * 0.5, panel_y + 58.0 * scale);
-    draw_hero_icon(character, hero_center, 50.0 * scale, preview_time);
-    for (index, item) in slots.iter().enumerate() {
-        if let Some(item) = item {
-            let offset = if index == 0 { -44.0 } else { 44.0 };
-            draw_gear_preview(
-                *item,
-                hero_center + Vec2::new(offset * scale, -7.0 * scale),
-                13.0 * scale,
-                preview_time + index as f32 * 0.7,
-            );
+    let character=CharacterKind::ALL[selected.min(CharacterKind::ALL.len()-1)];
+    let left=screen.x*0.04;
+    let top=screen.y*0.225;
+    let width=screen.x*0.25;
+    let height=screen.y*0.59;
+    panel(left,top,width,height,color(character.starting_weapon().color()));
+    let slots=meta.loadout(character);
+    let time=if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32};
+    let center=Vec2::new(left+width*0.5,top+62.0*scale);
+    draw_hero_icon(character,center,52.0*scale,time);
+    for(index,item)in slots.iter().enumerate(){
+        if let Some(item)=item{
+            let offset=if index==0{-42.0}else{42.0};
+            draw_gear_preview(*item,center+Vec2::new(offset*scale,-8.0*scale),14.0*scale,time+index as f32*0.5);
         }
     }
-    let hero_name_size = mq::measure_text(character.name(), None, (21.0 * scale) as u16, 1.0);
-    mq::draw_text(
-        character.name(),
-        panel_x + (panel_w - hero_name_size.width) * 0.5,
-        panel_y + 112.0 * scale,
-        21.0 * scale,
-        mq::WHITE,
-    );
-    mq::draw_text(
-        "СЛОТЫ ЭКИПИРОВКИ",
-        panel_x + 18.0 * scale,
-        panel_y + 148.0 * scale,
-        14.0 * scale,
-        mq::Color::new(0.58, 0.72, 0.84, 1.0),
-    );
-    let slot_rects = loadout_slot_rects(screen);
-    for index in 0..2 {
-        let rect = slot_rects[index];
-        let active = index == slot;
-        mq::draw_rectangle(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            if active {
-                mq::Color::new(0.10, 0.22, 0.24, 0.98)
-            } else {
-                mq::Color::new(0.045, 0.07, 0.11, 0.98)
-            },
-        );
-        mq::draw_rectangle_lines(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            if active { 2.5 * scale } else { 1.0 * scale },
-            if active {
-                mq::Color::new(0.35, 0.92, 0.82, 1.0)
-            } else {
-                mq::Color::new(0.28, 0.36, 0.46, 1.0)
-            },
-        );
-        let label = slots[index].map(GearKind::name).unwrap_or("пусто");
-        draw_text_clipped(
-            &format!("{}: {}", index + 1, label),
-            rect.x + 10.0 * scale,
-            rect.y + rect.h * 0.60,
-            14.0 * scale,
-            mq::WHITE,
-            rect.w - 20.0 * scale,
-        );
+    let name=character.name();
+    let m=mq::measure_text(name,None,(21.0*scale) as u16,1.0).width;
+    mq::draw_text(name,left+(width-m)*0.5,top+122.0*scale,21.0*scale,mq::WHITE);
+    let slot_rects=loadout_slot_rects(screen);
+    for index in 0..2{
+        let rect=slot_rects[index];
+        let active=index==slot;
+        panel(rect.x,rect.y,rect.w,rect.h,mq::Color::new(0.40,0.87,0.80,1.0));
+        if active{mq::draw_rectangle(rect.x,rect.y,4.0*scale,rect.h,mq::Color::new(0.42,0.94,0.82,1.0));}
+        let item=slots[index];
+        if let Some(item)=item{draw_gear_preview(item,Vec2::new(rect.x+22.0*scale,rect.y+rect.h*0.5),11.0*scale,time);}
+        draw_text_clipped(&format!("СЛОТ {}  {}",index+1,item.map(GearKind::name).unwrap_or("ПУСТО")),rect.x+42.0*scale,rect.y+rect.h*0.63,11.5*scale,mq::WHITE,rect.w-50.0*scale);
+        mq::draw_text(if active{"ВЫБРАН"}else{"КЛИК / Q-E"},rect.x+12.0*scale,rect.y+rect.h-7.0*scale,8.5*scale,mq::Color::new(0.58,0.76,0.80,1.0));
     }
-
-    let equipped = loadout_stats(meta, character, slots);
-    let candidate_index = page * 20 + gear_cursor.min(19);
-    let candidate = GearKind::ALL
-        .get(candidate_index)
-        .copied()
-        .filter(|item| meta.is_gear_discovered(*item));
-    let mut preview_slots = slots;
-    if let Some(item) = candidate {
-        preview_slots[slot.min(1)] = Some(item);
-    }
-    let preview = loadout_stats(meta, character, preview_slots);
-    let stat_rows = [
-        ("Здоровье", equipped.max_hp, preview.max_hp),
-        ("Броня", equipped.armor, preview.armor),
-        ("Скорость", equipped.move_speed, preview.move_speed),
-        ("Мощь", equipped.might * 100.0, preview.might * 100.0),
-        ("Площадь", equipped.area * 100.0, preview.area * 100.0),
-        (
-            "Крит. шанс",
-            equipped.crit_chance * 100.0,
-            preview.crit_chance * 100.0,
-        ),
+    let candidate_index=page*20+gear_cursor.min(19);
+    let candidate=GearKind::ALL.get(candidate_index).copied().filter(|item|meta.is_gear_discovered(*item));
+    let equipped=loadout_stats(meta,character,slots);
+    let mut preview_slots=slots;
+    if let Some(item)=candidate{preview_slots[slot.min(1)]=Some(item);}
+    let preview=loadout_stats(meta,character,preview_slots);
+    mq::draw_text("СРАВНЕНИЕ ХАРАКТЕРИСТИК",left+16.0*scale,top+height-148.0*scale,11.0*scale,mq::Color::new(0.62,0.75,0.85,1.0));
+    let rows=[
+        ("ЗДОРОВЬЕ",equipped.max_hp,preview.max_hp),
+        ("БРОНЯ",equipped.armor,preview.armor),
+        ("СКОРОСТЬ",equipped.move_speed,preview.move_speed),
+        ("МОЩЬ",equipped.might*100.0,preview.might*100.0),
+        ("ПЛОЩАДЬ",equipped.area*100.0,preview.area*100.0),
+        ("КРИТ",equipped.crit_chance*100.0,preview.crit_chance*100.0),
     ];
-    let stats_y = panel_y + panel_h - 138.0 * scale;
-    mq::draw_text(
-        "СТАТЫ / СРАВНЕНИЕ",
-        panel_x + 18.0 * scale,
-        stats_y,
-        14.0 * scale,
-        mq::Color::new(0.58, 0.72, 0.84, 1.0),
-    );
-    for (row, (label, current, next)) in stat_rows.iter().enumerate() {
-        let delta = next - current;
-        let sign = if delta > 0.01 { "+" } else { "" };
-        let value = if delta.abs() < 0.01 {
-            format!("{current:.0}")
-        } else {
-            format!("{current:.0}  ->  {next:.0} ({sign}{delta:.0})")
-        };
-        mq::draw_text(
-            format!("{label}: {value}"),
-            panel_x + 18.0 * scale,
-            stats_y + (22.0 + row as f32 * 17.0) * scale,
-            12.0 * scale,
-            if delta > 0.01 {
-                mq::Color::new(0.42, 0.94, 0.72, 1.0)
-            } else if delta < -0.01 {
-                mq::Color::new(1.0, 0.62, 0.48, 1.0)
-            } else {
-                mq::Color::new(0.74, 0.80, 0.88, 1.0)
-            },
-        );
+    for(index,(label,current,next))in rows.iter().enumerate(){
+        let delta=next-current;
+        let y=top+height-(123.0-index as f32*18.0)*scale;
+        mq::draw_text(*label,left+16.0*scale,y,9.5*scale,mq::Color::new(0.55,0.65,0.75,1.0));
+        mq::draw_text(format!("{:.0}  →  {:.0}",current,next),left+width*0.48,y,10.5*scale,if delta>0.01{mq::Color::new(0.40,0.94,0.74,1.0)}else if delta< -0.01{mq::Color::new(0.98,0.59,0.48,1.0)}else{mq::Color::new(0.78,0.84,0.91,1.0)});
     }
-
-    let grid = loadout_gear_rects(screen);
-    mq::draw_text(
-        format!(
-            "КАТАЛОГ СНАРЯЖЕНИЯ  |  СТРАНИЦА {}/2  |  ЯЧЕЙКА {}",
-            page + 1,
-            slot + 1
-        ),
-        screen.x * 0.31,
-        screen.y * 0.205,
-        16.0 * scale,
-        mq::Color::new(0.70, 0.82, 0.92, 1.0),
-    );
-    for (index, rect) in grid.iter().enumerate() {
-        let gear_index = page * 20 + index;
-        let item = GearKind::ALL[gear_index];
-        let active = index == gear_cursor;
-        let is_equipped = slots.contains(&Some(item));
-        let unlocked = meta.is_gear_discovered(item);
-        let card_fill = if !unlocked {
-            mq::Color::new(0.035, 0.045, 0.065, 0.96)
-        } else if is_equipped {
-            mq::Color::new(0.08, 0.17, 0.16, 0.98)
-        } else if active {
-            mq::Color::new(0.10, 0.19, 0.25, 0.98)
-        } else {
-            mq::Color::new(0.045, 0.07, 0.11, 0.96)
-        };
-        let card_border = if !unlocked {
-            mq::Color::new(0.18, 0.22, 0.28, 1.0)
-        } else if is_equipped {
-            mq::Color::new(0.34, 0.86, 0.68, 1.0)
-        } else if active {
-            mq::Color::new(0.38, 0.78, 1.0, 1.0)
-        } else {
-            mq::Color::new(0.22, 0.31, 0.42, 1.0)
-        };
-        mq::draw_rectangle(rect.x, rect.y, rect.w, rect.h, card_fill);
-        mq::draw_rectangle_lines(
-            rect.x,
-            rect.y,
-            rect.w,
-            rect.h,
-            if active { 2.2 * scale } else { 1.0 * scale },
-            card_border,
-        );
-        let name = if !unlocked {
-            format!("ЗАКРЫТО · {}", item.name())
-        } else if is_equipped {
-            format!("НАДЕТО · {}", item.name())
-        } else {
-            item.name().to_owned()
-        };
-        draw_text_clipped(
-            &name,
-            rect.x + 10.0 * scale,
-            rect.y + 24.0 * scale,
-            14.0 * scale,
-            if unlocked {
-                mq::WHITE
-            } else {
-                mq::Color::new(0.42, 0.48, 0.58, 1.0)
-            },
-            rect.w - 20.0 * scale,
-        );
-        draw_text_clipped(
-            if unlocked {
-                item.description()
-            } else {
-                "Откройте предмет, найдя его в забеге"
-            },
-            rect.x + 10.0 * scale,
-            rect.y + 48.0 * scale,
-            11.0 * scale,
-            mq::Color::new(0.58, 0.68, 0.80, 1.0),
-            rect.w - 20.0 * scale,
-        );
+    let gear_grid=loadout_gear_rects(screen);
+    mq::draw_text("КАТАЛОГ  /  40 ПРЕДМЕТОВ",screen.x*0.31,screen.y*0.205,14.0*scale,mq::Color::new(0.75,0.84,0.92,1.0));
+    let page_rects=[
+        UiRect{x:screen.x*0.69,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
+        UiRect{x:screen.x*0.69+112.0*scale,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
+    ];
+    for index in 0..2{
+        draw_action_button(page_rects[index],if index==0{"СТР. 1"}else{"СТР. 2"},mq::Color::new(0.48,0.77,0.95,1.0),page==index);
     }
-    draw_action_button(
-        loadout_start_rect(screen),
-        "В БОЙ",
-        mq::Color::new(0.35, 0.92, 0.82, 1.0),
-        false,
-    );
-    text_center(
-        "1-7 — герой | Q/E — слот | стрелки — предмет | Enter — надеть | Backspace — снять | TAB — каталог | F — в бой",
-        screen.y - 12.0 * scale,
-        12.0 * scale,
-        mq::Color::new(0.52, 0.62, 0.74, 1.0),
-        screen,
-    );
+    for(index,rect)in gear_grid.iter().enumerate(){
+        let item=GearKind::ALL[page*20+index];
+        let active=index==gear_cursor;
+        let discovered=meta.is_gear_discovered(item);
+        let equipped_item=slots.contains(&Some(item));
+        let accent=if equipped_item{mq::Color::new(0.42,0.91,0.72,1.0)}else if discovered{mq::Color::new(0.46,0.76,0.96,1.0)}else{mq::Color::new(0.32,0.40,0.52,1.0)};
+        panel(rect.x,rect.y,rect.w,rect.h,accent);
+        if active{mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.4*scale,mq::Color::new(1.0,0.83,0.42,1.0));}
+        draw_gear_preview(item,Vec2::new(rect.x+26.0*scale,rect.y+30.0*scale),17.0*scale,time+index as f32*0.08);
+        let name=if !discovered{"ЗАКРЫТО"}else if equipped_item{"НАДЕТО"}else{"ДОСТУПНО"};
+        mq::draw_text(name,rect.x+52.0*scale,rect.y+18.0*scale,8.5*scale,accent);
+        draw_text_clipped(item.name(),rect.x+52.0*scale,rect.y+38.0*scale,12.0*scale,if discovered{mq::WHITE}else{mq::Color::new(0.51,0.58,0.67,1.0)},rect.w-62.0*scale);
+        draw_wrapped_text(if discovered{item.description()}else{"Откройте предмет во время забега."},rect.x+12.0*scale,rect.y+61.0*scale,9.5*scale,mq::Color::new(0.66,0.75,0.84,1.0),rect.w-24.0*scale,12.0*scale,3);
+        mq::draw_text("БАЗОВОЕ КАЧЕСТВО",rect.x+12.0*scale,rect.y+rect.h-7.0*scale,8.0*scale,mq::Color::new(0.74,0.69,0.52,1.0));
+    }
+    draw_action_button(loadout_start_rect(screen),"В БОЙ",mq::Color::new(0.36,0.92,0.82,1.0),pointer_hover(loadout_start_rect(screen)));
+    mq::draw_text("1–7 — герой  •  Q/E — слот  •  ↑/↓/←/→ — предмет  •  Enter — надеть  •  Backspace — снять  •  Tab — страница  •  F — в бой",screen.x*0.22,screen.y-14.0*scale,10.5*scale,mq::Color::new(0.51,0.62,0.74,1.0));
 }
 
 fn draw_meta_shop(meta:&MetaProgress,message:&str,selected:usize,screen:mq::Vec2){
