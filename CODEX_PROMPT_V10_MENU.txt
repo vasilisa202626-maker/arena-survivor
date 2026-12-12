@@ -1,0 +1,22 @@
+Продолжай Arena Survivor от main 646f266 / v9.0.1. Задача — V10: полный редизайн
+меню и UX от запуска до экрана итогов. Прочитай TASK_V10_MENU_UX.md.
+
+Сделай СРАЗУ ВСЕ экраны в одном milestone, не по очереди и без «часть 1/10»:
+Boot/Splash, Main Menu, Play Setup/Hero Select, Loadout, Profile/Codex/Arsenal/
+Achievements, Workshop, Settings, Pause, Level Up, Intermission Shop, Victory/Defeat,
+HUD в контексте меню.
+
+Требования:
+- единая дизайн-система: панели, кнопки, карточки, иконки, тултипы, focus/hover/pressed;
+- мышь + клавиатура везде, back stack, подтверждение выхода, никаких тупиков;
+- 1920×1080 / 2560×1440 / 3840×2160, DPI 100/125/150/200%, без налезаний;
+- длинные русские строки переносятся, tooltips не уходят за экран;
+- Loadout: 7 героев, 2 слота, 40 предметов, сравнение статов, сохранение;
+- Profile: сводка/кодекс/арсенал/достижения; Workshop: покупки; Settings сохраняются;
+- 60 FPS, без per-frame allocations в меню.
+
+Не меняй баланс, правила, RNG, сейвы и src/characters.rs. Новых крейтов нет;
+macroquad только в main.rs; visual.rs std-only. Ассеты только generated/CC0.
+Не переписывай историю. Сдай полное дерево 9.1.0 + bundle, UI_SYSTEM_V10.md,
+MENU_FLOW.md, MILESTONE_REPORT_MENU.md и zip. Тесты/4K/профили не присылай —
+проверю я. Не создавай тег 9.1.0.
