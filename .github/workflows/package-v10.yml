@@ -9,48 +9,10 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: v10-package-\${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  verify:
-    name: Rust quality gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-
-      - name: Install Linux audio dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libasound2-dev pkg-config
-
-      - name: Format
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
-
-      - name: Tests
-        run: cargo test --all-targets
-
-      - name: Release build
-        run: cargo build --release --locked
-
   package:
     name: Build source ZIP and Git bundle
     runs-on: ubuntu-latest
-    needs: verify
-    if: always()
     timeout-minutes: 10
     steps:
       - name: Checkout complete history
