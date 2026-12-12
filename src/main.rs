@@ -651,8 +651,544 @@ async fn main() {
         let frame_dt_f32 = frame_dt as f32;
         for toast in &mut toasts {
             toast.1 -= frame_dt_f32;
-            }
         }
+        toasts.retain(|toast| toast.1 > 0.0);
+        bank.tick(frame_dt_f32, &mut cooldowns);
+
+        let mut next_screen: Option<Screen> = None;
+        let mut back_navigation = false;
+        let mut confirm_leave_requested: Option<LeaveTarget> = None;
+        if run.is_none() || matches!(screen, Screen::Settings { .. } | Screen::ConfirmLeaveRun { .. }) {
+        match &mut screen {
+            Screen::Splash { elapsed, .. } => {
+                *elapsed += frame_dt as f32;
+                if *elapsed >= 1.05 {
+                    next_screen = Some(Screen::MainMenu { selected: 0 });
+                    back_navigation = true;
+                }
+            },
+            Screen::MainMenu { selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(Screen::ConfirmExit { selected: 1 });
+                }
+                if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
+                    *selected = menu::step_selection(*selected, -1, menu::MAIN_MENU_OPTIONS.len());
+                }
+                if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) {
+                    *selected = menu::step_selection(*selected, 1, menu::MAIN_MENU_OPTIONS.len());
+                }
+                if let Some(digit) = pressed_digit() {
+                    if digit < menu::MAIN_MENU_OPTIONS.len() { *selected = digit; }
+                }
+                let mut activate = pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer) = pointer_click() {
+                    for (index, rect) in main_menu_rects(screen_size).iter().enumerate() {
+                        if rect.contains(pointer) { *selected = index; activate = true; break; }
+                    }
+                }
+                if activate && next_screen.is_none() {
+                    match *selected {
+                        0 => next_screen = Some(Screen::Title { selected: 0, difficulty: saved_difficulty }),
+                        1 => {
+                            if let Some(saved) = checkpoint.take() {
+                                run = Some(saved.restore(&meta));
+                                run_banked = false;
+                                checkpoint_saved_wave = None;
+                                clock = FixedTimestep::new(STEP as f64, 5);
+                                navigation.clear();
+                            } else { toasts.push(("Нет сохранённой контрольной точки".to_string(), 1.8)); }
+                        }
+                        2 => {
+                            run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                            run_banked = false; checkpoint = None; checkpoint_saved_wave = None;
+                            navigation.clear();
+                            if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                        }
+                        3 => { profile_tab = 0; next_screen = Some(Screen::Profile { origin: MenuOrigin::Main }); }
+                        4 => next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Main, selected: 0 }),
+                        5 => next_screen = Some(Screen::Settings {
+                            selected: 0, draft: SettingsDraft::from_meta(&meta, fullscreen), origin: SettingsOrigin::Main,
+                        }),
+                        _ => next_screen = Some(Screen::ConfirmExit { selected: 1 }),
+                    }
+                }
+            },
+            Screen::Title { selected, difficulty } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 }));
+                    back_navigation = true;
+                } else {
+                    if mq::is_key_pressed(mq::KeyCode::Left) {
+                        *selected = menu::step_selection(*selected, -1, CharacterKind::ALL.len());
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Right) {
+                        *selected = menu::step_selection(*selected, 1, CharacterKind::ALL.len());
+                    }
+                    if let Some(digit) = pressed_digit() {
+                        if digit < CharacterKind::ALL.len() && CharacterKind::ALL[digit].is_unlocked(&meta) {
+                            *selected = digit;
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Q) {
+                        *difficulty = Difficulty::from_index((difficulty.index() + Difficulty::ALL.len() - 1) % Difficulty::ALL.len());
+                        saved_difficulty = *difficulty; meta.difficulty = difficulty.index() as u8; save_meta(&meta, save_path.as_deref());
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::E) {
+                        *difficulty = Difficulty::from_index((difficulty.index() + 1) % Difficulty::ALL.len());
+                        saved_difficulty = *difficulty; meta.difficulty = difficulty.index() as u8; save_meta(&meta, save_path.as_deref());
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::V) {
+                        saved_mutator = RunMutator::from_index((saved_mutator.index() + 1) % RunMutator::ALL.len());
+                    }
+                    let mut clicked_action = None;
+                    if let Some(pointer) = pointer_click() {
+                        if let Some(index) = hero_card_rects(screen_size).iter().position(|rect| rect.contains(pointer)) {
+                            if CharacterKind::ALL[index].is_unlocked(&meta) { *selected = index; }
+                        }
+                        for (index, rect) in title_difficulty_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) { *difficulty = Difficulty::from_index(index); }
+                        }
+                        if title_mutator_rect(screen_size).contains(pointer) {
+                            saved_mutator = RunMutator::from_index((saved_mutator.index() + 1) % RunMutator::ALL.len());
+                        }
+                        for (index, rect) in title_action_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) { clicked_action = Some(index); break; }
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::D) {
+                        run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                        run_banked = false; checkpoint = None; checkpoint_saved_wave = None; navigation.clear();
+                        if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                    } else if mq::is_key_pressed(mq::KeyCode::C) {
+                        if let Some(saved) = checkpoint.take() {
+                            run = Some(saved.restore(&meta)); run_banked = false; checkpoint_saved_wave = None; navigation.clear();
+                        }
+                    } else if mq::is_key_pressed(mq::KeyCode::P) {
+                        profile_tab = 0; next_screen = Some(Screen::Profile { origin: MenuOrigin::Title });
+                    } else if mq::is_key_pressed(mq::KeyCode::Tab) {
+                        next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Title, selected: 0 });
+                    } else if mq::is_key_pressed(mq::KeyCode::O) {
+                        next_screen = Some(Screen::Settings { selected: 0, draft: SettingsDraft::from_meta(&meta, fullscreen), origin: SettingsOrigin::Title });
+                    }
+                    match clicked_action {
+                        Some(0) if run.is_none() => {
+                            let hero = CharacterKind::ALL[*selected];
+                            if hero.is_unlocked(&meta) {
+                                run = Some(Game::new_with_mutator(hero, &meta, *difficulty, saved_mutator, next_seed()));
+                                run_banked = false; checkpoint = None; checkpoint_saved_wave = None; navigation.clear();
+                                if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                            } else { toasts.push(("Этот герой ещё не открыт".to_string(), 2.0)); }
+                        }
+                        Some(1) => next_screen = Some(Screen::Loadout {
+                            selected: *selected, slot: 0, page: 0, gear_cursor: 0, filter: 0,
+                            difficulty: *difficulty, origin: MenuOrigin::Title,
+                        }),
+                        Some(2) => {
+                            next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 }));
+                            back_navigation = true;
+                        }
+                        _ => {}
+                    }
+                    if pressed_enter() && run.is_none() && next_screen.is_none() {
+                        let hero = CharacterKind::ALL[*selected];
+                        if hero.is_unlocked(&meta) {
+                            run = Some(Game::new_with_mutator(hero, &meta, *difficulty, saved_mutator, next_seed()));
+                            run_banked = false; checkpoint = None; checkpoint_saved_wave = None; navigation.clear();
+                            if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                        } else { toasts.push(("Этот герой ещё не открыт".to_string(), 2.0)); }
+                    }
+                }
+            },
+            Screen::Settings { selected, draft, origin } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(navigation.pop().unwrap_or(match *origin {
+                        SettingsOrigin::Main => Screen::MainMenu { selected: 5 },
+                        SettingsOrigin::Title => Screen::Title { selected: 0, difficulty: saved_difficulty },
+                        SettingsOrigin::Pause => Screen::MainMenu { selected: 0 },
+                    }));
+                    back_navigation = true;
+                } else {
+                    if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
+                        *selected = (*selected + 8) % 9;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) || mq::is_key_pressed(mq::KeyCode::Tab) {
+                        *selected = (*selected + 1) % 9;
+                    }
+                    let mut clicked = None;
+                    if let Some(pointer) = pointer_click() {
+                        for (index, rect) in settings_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) { clicked = Some(index); break; }
+                        }
+                    }
+                    if let Some(index) = clicked { *selected = index; }
+                    let change = mq::is_key_pressed(mq::KeyCode::Left) || mq::is_key_pressed(mq::KeyCode::Right)
+                        || pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space) || clicked.is_some_and(|i| i < 7);
+                    if change && *selected < 7 {
+                        match *selected {
+                            0 => draft.music_enabled = !draft.music_enabled,
+                            1 => draft.muted = !draft.muted,
+                            2 => draft.quality = (draft.quality + if mq::is_key_pressed(mq::KeyCode::Left) { 3 } else { 1 }) % 4,
+                            3 => draft.fullscreen = !draft.fullscreen,
+                            4 => draft.resolution_index = (draft.resolution_index + if mq::is_key_pressed(mq::KeyCode::Left) { 2 } else { 1 }) % 3,
+                            5 => draft.camera_shake = !draft.camera_shake,
+                            6 => draft.reduced_motion = !draft.reduced_motion,
+                            _ => {}
+                        }
+                    } else if *selected == 7 && (pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space) || clicked == Some(7)) {
+                        meta.music_enabled = draft.music_enabled; meta.muted = draft.muted;
+                        meta.visual_quality = draft.quality.min(3); meta.fullscreen = draft.fullscreen;
+                        meta.resolution_index = draft.resolution_index.min(2);
+                        meta.camera_shake = draft.camera_shake; meta.reduced_motion = draft.reduced_motion;
+                        muted = draft.muted; music_on = draft.music_enabled;
+                        visual_quality = arena::visual::Quality::from_index(draft.quality as usize);
+                        fullscreen = draft.fullscreen;
+                        CAMERA_SHAKE_ENABLED.store(draft.camera_shake, Ordering::Relaxed);
+                        REDUCED_MOTION.store(draft.reduced_motion, Ordering::Relaxed);
+                        mq::set_fullscreen(fullscreen);
+                        if offscreen.is_none() {
+                            let sizes = [(1920.0,1080.0),(2560.0,1440.0),(3840.0,2160.0)];
+                            let (w,h) = sizes[draft.resolution_index.min(2) as usize];
+                            mq::request_new_screen_size(w,h);
+                        }
+                        bank.restart_music(muted, music_on); save_meta(&meta, save_path.as_deref());
+                        next_screen = Some(navigation.pop().unwrap_or(match *origin {
+                            SettingsOrigin::Main => Screen::MainMenu { selected: 5 },
+                            SettingsOrigin::Title => Screen::Title { selected: 0, difficulty: saved_difficulty },
+                            SettingsOrigin::Pause => Screen::MainMenu { selected: 0 },
+                        }));
+                        back_navigation = true;
+                    } else if *selected == 8 && (pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space) || clicked == Some(8)) {
+                        next_screen = Some(navigation.pop().unwrap_or(match *origin {
+                            SettingsOrigin::Main => Screen::MainMenu { selected: 5 },
+                            SettingsOrigin::Title => Screen::Title { selected: 0, difficulty: saved_difficulty },
+                            SettingsOrigin::Pause => Screen::MainMenu { selected: 0 },
+                        }));
+                        back_navigation = true;
+                    }
+                }
+            },
+            Screen::ConfirmExit { selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Left) || mq::is_key_pressed(mq::KeyCode::Right) { *selected = 1 - *selected; }
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true;
+                }
+                let mut activate = pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer) = pointer_click() {
+                    for (index, rect) in confirmation_rects(screen_size).iter().enumerate() {
+                        if rect.contains(pointer) { *selected = index; activate = true; }
+                    }
+                }
+                if activate {
+                    if *selected == 0 { save_meta(&meta, save_path.as_deref()); break; }
+                    next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true;
+                }
+            },
+            Screen::ConfirmLeaveRun { selected, target } => {
+                if mq::is_key_pressed(mq::KeyCode::Left) || mq::is_key_pressed(mq::KeyCode::Right) { *selected = 1 - *selected; }
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true;
+                }
+                let mut activate = pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer) = pointer_click() {
+                    for (index, rect) in confirmation_rects(screen_size).iter().enumerate() {
+                        if rect.contains(pointer) { *selected = index; activate = true; }
+                    }
+                }
+                if activate {
+                    if *selected == 0 { confirm_leave_requested = Some(*target); }
+                    else { next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true; }
+                }
+            },
+            Screen::Loadout { selected, slot, page, gear_cursor, filter, difficulty, origin } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                        MenuOrigin::Main=>Screen::MainMenu{selected:4},
+                        MenuOrigin::Title=>Screen::Title{selected:*selected,difficulty:*difficulty},
+                    }));
+                    back_navigation=true;
+                }else{
+                    if let Some(digit)=pressed_digit(){
+                        if digit<CharacterKind::ALL.len(){*selected=digit;}
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Q){*slot=0;}
+                    if mq::is_key_pressed(mq::KeyCode::E){*slot=1;}
+                    if mq::is_key_pressed(mq::KeyCode::V){*filter=(*filter+1)%3;*page=0;*gear_cursor=0;}
+                    if mq::is_key_pressed(mq::KeyCode::Tab){
+                        let pages=loadout_page_count(&meta,CharacterKind::ALL[*selected],*filter);
+                        *page=(*page+1)%pages;
+                        *gear_cursor=0;
+                    }
+                    let character=CharacterKind::ALL[*selected];
+                    let count=loadout_filtered_count(&meta,character,*filter);
+                    let pages=loadout_page_count(&meta,character,*filter);
+                    *page=(*page).min(pages-1);
+                    let local_count=count.saturating_sub(*page*20).min(20);
+                    if local_count>0{*gear_cursor=(*gear_cursor).min(local_count-1);}else{*gear_cursor=0;}
+                    if mq::is_key_pressed(mq::KeyCode::Left)&&local_count>0{*gear_cursor=(*gear_cursor+local_count-1)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Right)&&local_count>0{*gear_cursor=(*gear_cursor+1)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Up)&&local_count>0{*gear_cursor=(*gear_cursor+local_count-4%local_count)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Down)&&local_count>0{*gear_cursor=(*gear_cursor+4)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Backspace){
+                        match meta.set_loadout_slot(character,*slot,None){
+                            Ok(())=>save_meta(&meta,save_path.as_deref()),
+                            Err(error)=>toasts.push((error.to_string(),2.0)),
+                        }
+                    }
+                    if pressed_enter(){
+                        if let Some(item)=loadout_filtered_item(&meta,character,*filter,*page,*gear_cursor){
+                            match meta.set_loadout_slot(character,*slot,Some(item)){
+                                Ok(())=>{save_meta(&meta,save_path.as_deref());toasts.push((format!("Надето: {}",item.name()),1.8));}
+                                Err(error)=>toasts.push((error.to_string(),2.0)),
+                            }
+                        }
+                    }
+                    let mouse=mq::mouse_position();
+                    let hover=(mouse.0,mouse.1);
+                    if let Some(index)=loadout_hero_rects(screen_size).iter().position(|rect|rect.contains(hover)){*selected=index;}
+                    if let Some(index)=loadout_slot_rects(screen_size).iter().position(|rect|rect.contains(hover)){*slot=index;}
+                    if let Some(index)=loadout_gear_rects(screen_size).iter().position(|rect|rect.contains(hover)){
+                        if index<local_count{*gear_cursor=index;}
+                    }
+                    let mut start_requested=mq::is_key_pressed(mq::KeyCode::F);
+                    if let Some(pointer)=pointer_click(){
+                        if loadout_start_rect(screen_size).contains(pointer){
+                            start_requested=true;
+                        }else if let Some(index)=loadout_filter_rects(screen_size).iter().position(|rect|rect.contains(pointer)){
+                            *filter=index;*page=0;*gear_cursor=0;
+                        }else if let Some(index)=loadout_page_rects(screen_size).iter().position(|rect|rect.contains(pointer)){
+                            let page_count=loadout_page_count(&meta,CharacterKind::ALL[*selected],*filter);
+                            if index<page_count{*page=index;*gear_cursor=0;}
+                        }else{
+                            for(index,rect)in loadout_hero_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){*selected=index;}
+                            }
+                            for(index,rect)in loadout_slot_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){*slot=index;}
+                            }
+                            for(index,rect)in loadout_gear_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){
+                                    if let Some(item)=loadout_filtered_item(&meta,CharacterKind::ALL[*selected],*filter,*page,index){
+                                        *gear_cursor=index;
+                                        match meta.set_loadout_slot(CharacterKind::ALL[*selected],*slot,Some(item)){
+                                            Ok(())=>{save_meta(&meta,save_path.as_deref());toasts.push((format!("Надето: {}",item.name()),1.8));}
+                                            Err(error)=>toasts.push((error.to_string(),2.0)),
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if start_requested{
+                        let hero=CharacterKind::ALL[*selected];
+                        if hero.is_unlocked(&meta){
+                            run=Some(Game::new_with_mutator(hero,&meta,*difficulty,saved_mutator,next_seed()));
+                            run_banked=false;checkpoint=None;checkpoint_saved_wave=None;
+                            if let Some(path)=run_save_path.as_ref(){RunCheckpoint::clear(path);}
+                        }else{toasts.push(("этот герой ещё не открыт".to_string(),2.0));}
+                    }
+                }
+            },
+
+            Screen::MetaShop { message, origin, selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::Tab) {
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                        MenuOrigin::Main=>Screen::MainMenu{selected:4},
+                        MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                    }));
+                    back_navigation=true;
+                }else{
+                    if mq::is_key_pressed(mq::KeyCode::Up)||mq::is_key_pressed(mq::KeyCode::W){
+                        *selected=(*selected+MetaUpgrade::ALL.len()-2)%MetaUpgrade::ALL.len();
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::S){
+                        *selected=(*selected+2)%MetaUpgrade::ALL.len();
+                    }
+                    let mut activate=pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space);
+                    if let Some(digit)=pressed_digit(){
+                        if digit<MetaUpgrade::ALL.len(){*selected=digit;activate=true;}
+                    }
+                    if let Some(pointer)=pointer_click(){
+                        if meta_shop_back_rect(screen_size).contains(pointer){
+                            next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                                MenuOrigin::Main=>Screen::MainMenu{selected:4},
+                                MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                            }));
+                            back_navigation=true;
+                            activate=false;
+                        }else{
+                            for(index,rect)in meta_shop_row_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){*selected=index;activate=true;break;}
+                            }
+                        }
+                    }
+                    if activate && next_screen.is_none(){
+                        let upgrade=MetaUpgrade::ALL[*selected];
+                        if let Some(cost)=meta.next_cost(upgrade){
+                            if meta.gold>=cost{
+                                next_screen=Some(Screen::ConfirmPurchase{upgrade,selected:1});
+                            }else{
+                                *message=format!("Нужно {} золота, сейчас {}",cost,meta.gold);
+                                toasts.push((message.clone(),2.0));
+                            }
+                        }else{
+                            *message=format!("{} уже улучшена до максимума",upgrade.name());
+                            toasts.push((message.clone(),2.0));
+                        }
+                    }
+                }
+            },
+            Screen::ConfirmPurchase { upgrade, selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Right){*selected=1-*selected;}
+                if mq::is_key_pressed(mq::KeyCode::Escape){
+                    next_screen=Some(navigation.pop().unwrap_or(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:upgrade.index()}));
+                    back_navigation=true;
+                }
+                let mut activate=pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer)=pointer_click(){
+                    for(index,rect)in confirmation_rects(screen_size).iter().enumerate(){
+                        if rect.contains(pointer){*selected=index;activate=true;break;}
+                    }
+                }
+                if activate{
+                    if *selected==0{
+                        match meta.buy(*upgrade){
+                            Ok(())=>{
+                                save_meta(&meta,save_path.as_deref());
+                                toasts.push((format!("Куплено: {}",upgrade.name()),2.2));
+                                if let Some(sound)=bank.coin.as_ref(){
+                                    play_sound(sound,PlaySoundParams{looped:false,volume:0.65});
+                                }
+                            }
+                            Err(error)=>toasts.push((error,2.4)),
+                        }
+                    }
+                    next_screen=Some(navigation.pop().unwrap_or(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:upgrade.index()}));
+                    back_navigation=true;
+                }
+            },
+            Screen::Profile { origin } => {
+                let filter=achievement_filter.min(2);
+                let achievements_len=Achievement::ALL.iter().filter(|a|match filter{1=>meta.unlocked(**a),2=>!meta.unlocked(**a),_=>true}).count();
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                        MenuOrigin::Main=>Screen::MainMenu{selected:3},
+                        MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                    }));
+                    back_navigation=true;
+                } else {
+                    if let Some(digit)=pressed_digit(){
+                        if digit<4{profile_tab=digit;codex_selected=0;codex_scroll=0;}
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::C){profile_tab=(profile_tab+1)%4;}
+                    if profile_tab==1 {
+                        if mq::is_key_pressed(mq::KeyCode::Q)||mq::is_key_pressed(mq::KeyCode::Left){
+                            codex_tab=CodexTab::ALL[(codex_tab.index()+3)%4];codex_selected=0;codex_scroll=0;
+                        }else if mq::is_key_pressed(mq::KeyCode::E)||mq::is_key_pressed(mq::KeyCode::Right){
+                            codex_tab=CodexTab::ALL[(codex_tab.index()+1)%4];codex_selected=0;codex_scroll=0;
+                        }else if mq::is_key_pressed(mq::KeyCode::Up)||mq::is_key_pressed(mq::KeyCode::W){
+                            codex_selected=codex_selected.saturating_sub(1);
+                            if codex_selected<codex_scroll{codex_scroll=codex_selected;}
+                        }else if mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::S){
+                            codex_selected=(codex_selected+1).min(codex_tab.total_count().saturating_sub(1));
+                            if codex_selected>=codex_scroll+10{codex_scroll=codex_selected.saturating_sub(9);}
+                        }
+                    }else if profile_tab==3{
+                        if mq::is_key_pressed(mq::KeyCode::F){achievement_filter=(achievement_filter+1)%3;codex_selected=0;codex_scroll=0;}
+                        if mq::is_key_pressed(mq::KeyCode::Up)||mq::is_key_pressed(mq::KeyCode::W){
+                            codex_selected=codex_selected.saturating_sub(1);
+                            if codex_selected<codex_scroll{codex_scroll=codex_selected;}
+                        }else if mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::S){
+                            codex_selected=(codex_selected+1).min(achievements_len.saturating_sub(1));
+                            if codex_selected>=codex_scroll+10{codex_scroll=codex_selected.saturating_sub(9);}
+                        }
+                    }else if profile_tab==0{
+                        if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Q){profile_tab=3;}
+                        if mq::is_key_pressed(mq::KeyCode::Right)||mq::is_key_pressed(mq::KeyCode::E){profile_tab=1;}
+                    }else if profile_tab==2{
+                        if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Q){profile_tab=1;}
+                        if mq::is_key_pressed(mq::KeyCode::Right)||mq::is_key_pressed(mq::KeyCode::E){profile_tab=3;}
+                    }
+                    if let Some(pointer)=pointer_click(){
+                        let (back,workshop)=profile_action_rects(screen_size);
+                        if back.contains(pointer){
+                            next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                                MenuOrigin::Main=>Screen::MainMenu{selected:3},
+                                MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                            }));
+                            back_navigation=true;
+                        }else if workshop.contains(pointer){
+                            next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:0});
+                        }else{
+                            let right_x=screen_size.x*0.52;
+                            let right_w=screen_size.x*0.42;
+                            let top=screen_size.y*0.13;
+                            let scale=ui_scale(screen_size);
+                            let tab_w=(right_w-48.0*scale)/4.0;
+                            for index in 0..4{
+                                let rect=UiRect{x:right_x+12.0*scale+index as f32*(tab_w+8.0*scale),y:top+7.0*scale,w:tab_w,h:30.0*scale};
+                                if rect.contains(pointer){profile_tab=index;codex_selected=0;codex_scroll=0;}
+                            }
+                            if profile_tab==1{
+                                let sub_w=(right_w-36.0*scale-18.0*scale)/4.0;
+                                for(index,tab)in CodexTab::ALL.iter().enumerate(){
+                                    let rect=UiRect{x:right_x+18.0*scale+index as f32*(sub_w+6.0*scale),y:top+40.0*scale,w:sub_w,h:22.0*scale};
+                                    if rect.contains(pointer){codex_tab=*tab;codex_selected=0;codex_scroll=0;}
+                                }
+                                for row in 0..10{
+                                    let rect=UiRect{x:right_x+18.0*scale,y:top+72.0*scale+row as f32*24.0*scale,w:right_w-36.0*scale,h:22.0*scale};
+                                    if rect.contains(pointer){codex_selected=(codex_scroll+row).min(codex_tab.total_count().saturating_sub(1));}
+                                }
+                            }else if profile_tab==3{
+                                let inner_x=right_x+18.0*scale;
+                                let inner_w=right_w-36.0*scale;
+                                let filter_w=(inner_w-16.0*scale)/3.0;
+                                for index in 0..3{
+                                    let rect=UiRect{x:inner_x+index as f32*(filter_w+8.0*scale),y:top+38.0*scale,w:filter_w,h:28.0*scale};
+                                    if rect.contains(pointer){achievement_filter=index;codex_selected=0;codex_scroll=0;}
+                                }
+                                for row in 0..10{
+                                    let rect=UiRect{x:inner_x,y:top+74.0*scale+row as f32*28.0*scale,w:inner_w,h:26.0*scale};
+                                    if rect.contains(pointer){codex_selected=(codex_scroll+row).min(achievements_len.saturating_sub(1));}
+                                }
+                            }else if profile_tab==2{
+                                let inner_x=right_x+18.0*scale;
+                                let inner_w=right_w-36.0*scale;
+                                let gap=12.0*scale;
+                                let card_w=(inner_w-gap)/2.0;
+                                let card_h=118.0*scale;
+                                for index in 0..WeaponKind::ALL.len(){
+                                    let col=index%2;let row=index/2;
+                                    let rect=UiRect{x:right_x+22.0*scale+col as f32*(right_w*0.5-12.0*scale),y:top+122.0*scale+row as f32*104.0*scale,w:right_w*0.5-38.0*scale,h:88.0*scale};
+                                    if rect.contains(pointer){
+                                        let kind=WeaponKind::ALL[index];
+                                        match meta.upgrade_weapon(kind){
+                                            Ok(())=>{save_meta(&meta,save_path.as_deref());toasts.push((format!("{}: мастерство {}/{}",kind.name(),meta.weapon_level(kind),WEAPON_MAX_LEVEL),2.5));}
+                                            Err(error)=>toasts.push((error,2.8)),
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if profile_tab==2 {
+                        if let Some(digit)=pressed_digit(){
+                            if digit<WeaponKind::ALL.len(){
+                                let kind=WeaponKind::ALL[digit];
+                                match meta.upgrade_weapon(kind){
+                                    Ok(())=>{save_meta(&meta,save_path.as_deref());toasts.push((format!("{}: мастерство {}/{}",kind.name(),meta.weapon_level(kind),WEAPON_MAX_LEVEL),2.5));}
+                                    Err(error)=>toasts.push((error,2.8)),
+                                }
+                            }
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Tab){
+                        next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:0});
+                    }
+                }
+            },
+
+        }
+
         if let Some(next) = next_screen {
             if back_navigation {
                 screen = next;
@@ -1474,32 +2010,6 @@ fn title_difficulty_rects(screen: mq::Vec2) -> [UiRect; 3] {
 fn title_mutator_rect(screen: mq::Vec2) -> UiRect {
     let scale = ui_scale(screen);
     UiRect { x: screen.x * 0.58, y: screen.y * 0.52, w: screen.x * 0.34, h: 62.0 * scale }
-}
-
-fn settings_rects(screen: mq::Vec2) -> [UiRect; 9] {
-    let scale = ui_scale(screen);
-    let x = screen.x * 0.22;
-    let width = screen.x * 0.56;
-    let row_h = 52.0 * scale;
-    let gap = 8.0 * scale;
-    let top = screen.y * 0.245;
-    std::array::from_fn(|index| {
-        if index < 7 {
-            UiRect { x, y: top + index as f32 * (row_h + gap), w: width, h: row_h }
-        } else {
-            let button_w = (width - 16.0 * scale) * 0.5;
-            UiRect { x: x + (index - 7) as f32 * (button_w + 16.0 * scale), y: screen.y * 0.82, w: button_w, h: 52.0 * scale }
-        }
-    })
-}
-
-fn confirmation_rects(screen: mq::Vec2) -> [UiRect; 2] {
-    let scale = ui_scale(screen);
-    let width = 230.0 * scale;
-    let gap = 20.0 * scale;
-    let x = (screen.x - width * 2.0 - gap) * 0.5;
-    let y = screen.y * 0.57;
-    [UiRect {x,y,w:width,h:56.0*scale}, UiRect{x:x+width+gap,y,w:width,h:56.0*scale}]
 }
 
 fn settings_rects(screen: mq::Vec2) -> [UiRect; 9] {
@@ -9293,160 +9803,6 @@ fn draw_level_up(game:&Game,choices:&[Choice],screen:mq::Vec2){
         draw_text_wrapped(&format!("ПОДСКАЗКА  {}  —  {}",choice.title(),choice.description()),screen.x*0.25,screen.y*0.66,12.0*scale,mq::Color::new(0.84,0.90,0.97,1.0),screen.x*0.50,16.0*scale,2);
     }
     mq::draw_text("↑/↓ или ←/→ — фокус  •  Enter / Space — выбрать  •  R — переброс  •  S — пропуск",screen.x*0.20,screen.y*0.92,11.0*scale,mq::Color::new(0.53,0.63,0.75,1.0));
-}
-
-fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
-    let scale = ui_scale(screen);
-    let level_rects = level_up_card_rects(screen, choices.len());
-    let mouse = mq::mouse_position();
-    mq::draw_rectangle(
-        0.0,
-        0.0,
-        screen.x,
-        screen.y,
-        mq::Color::new(0.02, 0.02, 0.05, 0.82),
-    );
-    text_center(
-        "НОВЫЙ УРОВЕНЬ",
-        screen.y * 0.24,
-        52.0 * scale,
-        mq::WHITE,
-        screen,
-    );
-    text_center(
-        &format!(
-            "уровень {} | рероллы {} | R - реролл | S - пропуск (+15 золота)",
-            game.level, game.rerolls
-        ),
-        screen.y * 0.24 + 30.0 * scale,
-        18.0 * scale,
-        mq::Color::new(0.60, 0.68, 0.78, 1.0),
-        screen,
-    );
-
-    let card_width = 280.0 * scale;
-    let card_height = 170.0 * scale;
-    let gap = 24.0 * scale;
-    let total = card_width * 3.0 + gap * 2.0;
-    let start_x = (screen.x - total) / 2.0;
-    let card_y = screen.y * 0.36;
-
-    let (mx, my) = mq::mouse_position();
-    for (index, choice) in choices.iter().enumerate() {
-        let x = start_x + index as f32 * (card_width + gap);
-        let (accent, badge) = match choice {
-            Choice::Evolve(_) | Choice::EvolveAlt(_) => {
-                (mq::Color::new(0.98, 0.85, 0.30, 1.0), "ЭВОЛЮЦИЯ")
-            }
-            Choice::Weapon(kind) => (color(kind.color()), "ОРУЖИЕ"),
-            Choice::Passive(_) => (mq::Color::new(0.30, 0.85, 0.80, 1.0), "ПАССИВ"),
-            Choice::Gold(_) => (color(COLOR_COIN), "ЗОЛОТО"),
-            Choice::Relic(kind) => (color(kind.color()), "РЕЛИКВИЯ"),
-            Choice::Gear(_, tier) => (
-                match ItemRarity::from_tier(*tier) {
-                    ItemRarity::Common => mq::Color::new(0.30, 0.92, 0.72, 1.0),
-                    ItemRarity::Rare => mq::Color::new(0.25, 0.62, 1.0, 1.0),
-                    ItemRarity::Epic => mq::Color::new(0.72, 0.38, 1.0, 1.0),
-                    ItemRarity::Legendary => mq::Color::new(1.0, 0.72, 0.18, 1.0),
-                },
-                "СНАРЯЖЕНИЕ",
-            ),
-        };
-        let hovered = mx >= x && mx <= x + card_width && my >= card_y && my <= card_y + card_height;
-        let cy = if hovered { card_y - 5.0 } else { card_y };
-        if hovered {
-            mq::draw_rectangle(
-                x - 3.0 * scale,
-                cy - 3.0 * scale,
-                card_width + 6.0 * scale,
-                card_height + 6.0 * scale,
-                fade(accent, 0.18),
-            );
-        }
-        draw_vertical_gradient(
-            x,
-            cy,
-            card_width,
-            card_height,
-            mq::Color::new(0.11, 0.14, 0.21, 0.98),
-            mq::Color::new(0.06, 0.08, 0.13, 0.98),
-        );
-        mq::draw_rectangle(x, cy, card_width, 6.0 * scale, accent);
-        mq::draw_rectangle_lines(
-            x,
-            cy,
-            card_width,
-            card_height,
-            if hovered { 3.0 * scale } else { 2.0 * scale },
-            accent,
-        );
-        mq::draw_rectangle(
-            x + 14.0 * scale,
-            cy + 18.0 * scale,
-            28.0 * scale,
-            26.0 * scale,
-            fade(accent, 0.20),
-        );
-        mq::draw_text(
-            (index + 1).to_string(),
-            x + 22.0 * scale,
-            cy + 37.0 * scale,
-            22.0 * scale,
-            accent,
-        );
-        let badge_w = mq::measure_text(badge, None, (11.0 * scale) as u16, 1.0).width;
-        mq::draw_text(
-            badge,
-            x + card_width - badge_w - 14.0 * scale,
-            cy + 28.0 * scale,
-            11.0 * scale,
-            fade(accent, 0.90),
-        );
-        draw_text_clipped(
-            &choice.title(),
-            x + 50.0 * scale,
-            cy + 38.0 * scale,
-            19.0 * scale,
-            mq::WHITE,
-            card_width - 64.0,
-        );
-        draw_text_clipped(
-            &choice.description(),
-            x + 16.0 * scale,
-            cy + 86.0 * scale,
-            15.5 * scale,
-            mq::Color::new(0.76, 0.82, 0.90, 1.0),
-            card_width - 32.0,
-        );
-        mq::draw_text(
-            if hovered {
-                "клик или клавиша выбора"
-            } else {
-                "нажмите, чтобы взять"
-            },
-            x + 16.0,
-            cy + card_height - 16.0 * scale,
-            13.5 * scale,
-            if hovered {
-                accent
-            } else {
-                mq::Color::new(0.45, 0.52, 0.62, 1.0)
-            },
-        );
-    }
-    if let Some((_, choice)) = choices
-        .iter()
-        .enumerate()
-        .find(|(idx, _)| level_rects.get(*idx).is_some_and(|r| r.contains(mouse)))
-    {
-        text_center(
-            &format!("ПОДСКАЗКА: {} — {}", choice.title(), choice.description()),
-            screen.y * 0.82,
-            15.0 * scale,
-            mq::Color::new(0.88, 0.93, 0.98, 1.0),
-            screen,
-        );
-    }
 }
 
 fn draw_end_screen(game:&Game,victory:bool,meta:&MetaProgress,screen:mq::Vec2){
