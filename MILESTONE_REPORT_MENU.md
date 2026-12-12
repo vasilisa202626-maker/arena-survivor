@@ -66,7 +66,7 @@ meta.sav остаётся в текстовом формате save_version=2. �
 ## Windows verification + auto-fit (2026-12-12)
 
 - `cargo build --release` — pass.
-- `cargo test` — **335 тестов** (328 lib + 7 bin), 0 падений.
+- `cargo test` — **338 тестов** (328 lib + 7 bin), 0 падений.
 - `cargo clippy --all-targets -- -D warnings` — чисто.
 - Окно само подстраивается: на мониторе 1920×1200 клиент 1766×993 (16:9, 92%),
   меню и hitbox не выходят за экран. Фиксированные 1920/1440p/4K при старте убраны.
