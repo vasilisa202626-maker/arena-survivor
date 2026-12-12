@@ -337,6 +337,7 @@ async fn main() {
     let mut codex_tab = CodexTab::ALL[0];
     let mut codex_selected: usize = 0;
     let mut codex_scroll: usize = 0;
+    let mut achievement_filter: usize = 0;
     // Разовые нажатия копятся до первого шага симуляции: на 144 Гц в большинстве
     // кадров 0 шагов, и нажатие иначе просто терялось.
     let mut pending_edges = InputState::default();
@@ -1552,6 +1553,7 @@ async fn main() {
                 codex_tab,
                 codex_selected,
                 codex_scroll,
+                achievement_filter,
                 checkpoint.is_some(),
                 screen_size,
             );
@@ -4512,7 +4514,7 @@ fn draw_splash(screen:mq::Vec2,elapsed:f32,has_save:bool){
 
 fn draw_ui_screen(
     screen:&Screen,meta:&MetaProgress,saved_mutator:RunMutator,profile_tab:usize,
-    codex_tab:CodexTab,codex_selected:usize,codex_scroll:usize,
+    codex_tab:CodexTab,codex_selected:usize,codex_scroll:usize,achievement_filter:usize,
     checkpoint_available:bool,screen_size:mq::Vec2,
 ){
     match screen {
@@ -4521,7 +4523,7 @@ fn draw_ui_screen(
         Screen::Title{selected,difficulty}=>draw_title(meta,*selected,*difficulty,saved_mutator,screen_size),
         Screen::MetaShop{message,..}=>draw_meta_shop(meta,message,screen_size),
         Screen::Loadout{selected,slot,page,gear_cursor,..}=>draw_loadout(meta,*selected,*slot,*page,*gear_cursor,screen_size),
-        Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,screen_size),
+        Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,achievement_filter,screen_size),
         Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,false),
         Screen::ConfirmExit{selected}=>draw_confirm_dialog(screen_size,"ВЫХОД ИЗ ИГРЫ","Закрыть Arena Survivor? Несохранённые изменения настроек будут отменены.",*selected),
         Screen::ConfirmLeaveRun{selected}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Текущий забег будет завершён, заработанное золото будет зачислено в профиль.",*selected),
