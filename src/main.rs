@@ -3258,6 +3258,22 @@ fn draw_hero_icon(character: CharacterKind, center: Vec2, size: f32, time: f32) 
         character,
     );
 }
+fn draw_wrapped_text(text:&str,x:f32,y:f32,size:f32,tint:mq::Color,max_width:f32,line_height:f32,max_lines:usize){
+    let mut line=String::new();
+    let mut index=0usize;
+    for word in text.split_whitespace(){
+        let candidate=if line.is_empty(){word.to_owned()}else{format!("{} {}",line,word)};
+        if !line.is_empty() && mq::measure_text(&candidate,None,size as u16,1.0).width>max_width{
+            mq::draw_text(&line,x,y+index as f32*line_height,size,tint);
+            index+=1;
+            if index>=max_lines{return;}
+            line.clear();
+            line.push_str(word);
+        }else{line=candidate;}
+    }
+    if !line.is_empty() && index<max_lines{mq::draw_text(&line,x,y+index as f32*line_height,size,tint);}
+}
+
 fn draw_profile(
     meta: &MetaProgress,
     profile_tab: usize,
@@ -3714,6 +3730,41 @@ fn draw_profile(
             mq::draw_text(cost,x+56.0*scale,y+72.0*scale,10.5*scale,if meta.weapon_upgrade_cost(*kind).is_some_and(|c|meta.gold>=c){color(COLOR_COIN)}else{mq::Color::new(0.52,0.58,0.66,1.0)});
         }
         mq::draw_text("Клик по записи или клавиша 1–8 — улучшить",right_x+22.0*scale,top+right_h-16.0*scale,11.0*scale,mq::Color::new(0.54,0.65,0.75,1.0));
+        return;
+    }
+    if profile_tab==3 {
+        let filter=achievement_filter.min(2);
+        let filter_names=["ВСЕ","ПОЛУЧЕНО","НЕ ПОЛУЧЕНО"];
+        let filter_w=(right_w-48.0*scale)/3.0;
+        for(index,label)in filter_names.iter().enumerate(){
+            let rect=UiRect{x:right_x+18.0*scale+index as f32*(filter_w+6.0*scale),y:top+38.0*scale,w:filter_w,h:28.0*scale};
+            draw_action_button(rect,label,mq::Color::new(0.94,0.76,0.38,1.0),filter==index);
+        }
+        let count=Achievement::ALL.iter().filter(|a|match filter{1=>meta.unlocked(**a),2=>!meta.unlocked(**a),_=>true}).count();
+        let selected=codex_selected.min(count.saturating_sub(1));
+        let row_top=top+74.0*scale;
+        let row_h=28.0*scale;
+        for row in 0..10{
+            let idx=codex_scroll+row;
+            if idx>=count{break;}
+            let Some(achievement)=Achievement::ALL.iter().copied().filter(|a|match filter{1=>meta.unlocked(*a),2=>!meta.unlocked(*a),_=>true}).nth(idx) else{break;};
+            let rect=UiRect{x:right_x+18.0*scale,y:row_top+row as f32*row_h,w:right_w-36.0*scale,h:row_h-2.0*scale};
+            let unlocked=meta.unlocked(achievement);
+            panel(rect.x,rect.y,rect.w,rect.h,if unlocked{mq::Color::new(0.38,0.82,0.72,1.0)}else{mq::Color::new(0.34,0.44,0.58,1.0)});
+            if idx==selected{
+                mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.0*scale,mq::Color::new(1.0,0.82,0.42,1.0));
+            }
+            mq::draw_circle(rect.x+13.0*scale,rect.y+rect.h*0.5,4.0*scale,if unlocked{mq::Color::new(0.43,0.96,0.75,1.0)}else{mq::Color::new(0.42,0.49,0.60,1.0)});
+            draw_text_clipped(achievement.name(),rect.x+27.0*scale,rect.y+rect.h*0.69,11.5*scale,if unlocked{mq::WHITE}else{mq::Color::new(0.65,0.73,0.82,1.0)},rect.w-42.0*scale);
+        }
+        if let Some(achievement)=Achievement::ALL.iter().copied().filter(|a|match filter{1=>meta.unlocked(*a),2=>!meta.unlocked(*a),_=>true}).nth(selected){
+            let box_y=top+right_h-122.0*scale;
+            panel(right_x+18.0*scale,box_y,right_w-36.0*scale,108.0*scale,mq::Color::new(0.88,0.69,0.34,1.0));
+            mq::draw_text(achievement.name(),right_x+30.0*scale,box_y+24.0*scale,14.0*scale,mq::WHITE);
+            draw_wrapped_text(achievement.description(),right_x+30.0*scale,box_y+48.0*scale,11.5*scale,mq::Color::new(0.76,0.84,0.92,1.0),right_w-60.0*scale,15.0*scale,3);
+            mq::draw_text(if meta.unlocked(achievement){"ПОЛУЧЕНО"}else{"УСЛОВИЕ НЕ ВЫПОЛНЕНО"},right_x+30.0*scale,box_y+96.0*scale,9.5*scale,if meta.unlocked(achievement){mq::Color::new(0.42,0.95,0.76,1.0)}else{mq::Color::new(0.67,0.73,0.82,1.0)});
+        }
+        mq::draw_text(format!("{} / 80 ОТКРЫТО  •  F — ФИЛЬТР  •  ↑/↓ — СПИСОК",summary.achievements),right_x+18.0*scale,top+right_h-4.0*scale,10.5*scale,mq::Color::new(0.55,0.67,0.78,1.0));
         return;
     }
     progress_bar(
