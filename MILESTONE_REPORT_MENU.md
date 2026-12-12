@@ -45,6 +45,8 @@ meta.sav остаётся в текстовом формате save_version=2. �
 
 ## Проверка и упаковка
 
+Отдельный branch workflow `format-v10` успешно выполнил rustfmt для `src/main.rs`, `src/menu.rs`, `src/ui.rs` и `src/meta.rs`. Это только форматирование, не результат cargo fmt/clippy/tests/build.
+
 Rust toolchain в среде редактирования недоступен. Поэтому здесь не заявляются результаты cargo fmt, cargo clippy, cargo test, release-сборки, 4K-прогона или performance-профилей. Они оставлены владельцу проекта. Веточная workflow-упаковка должна сохранить полный git history от базового commit и выдать ZIP, Git bundle и SHA256SUMS как GitHub Actions artifact.
 
 ## Известные ограничения
