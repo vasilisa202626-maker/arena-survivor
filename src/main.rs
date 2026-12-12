@@ -1153,9 +1153,8 @@ Screen::Settings { selected, draft, origin } => {
                 }
             }
             Screen::Profile { origin } => {
-                if mq::is_key_pressed(mq::KeyCode::C) {
-                    profile_tab = 1 - profile_tab;
-                }
+                if let Some(digit)=pressed_digit() { if digit<4 {profile_tab=digit;} }
+                if mq::is_key_pressed(mq::KeyCode::C) { profile_tab=(profile_tab+1)%4; }
                 if profile_tab == 1 {
                     let entries_len = codex_tab.total_count();
                     if mq::is_key_pressed(mq::KeyCode::Q) || mq::is_key_pressed(mq::KeyCode::Left) {
@@ -1193,14 +1192,17 @@ Screen::Settings { selected, draft, origin } => {
                     let right_x = screen_size.x * 0.52;
                     let right_w = screen_size.x * 0.42;
                     let top = screen_size.y * 0.13;
-                    let tab_w = (right_w - 44.0) * 0.5;
-                    let tab0 = mq::Rect::new(right_x + 18.0, top + 8.0, tab_w, 24.0);
-                    let tab1 = mq::Rect::new(right_x + 26.0 + tab_w, top + 8.0, tab_w, 24.0);
+                    let tab_w=(right_w-48.0)/4.0;
+                    let mut clicked_tab=None;
+                    for idx in 0..4 {
+                        let tab=mq::Rect::new(right_x+12.0+idx as f32*(tab_w+8.0),top+8.0,tab_w,28.0);
+                        if tab.contains(pointer_pos){clicked_tab=Some(idx);break;}
+                    }
                     let (back, shop) = profile_action_rects(screen_size);
-                    if tab0.contains(pointer_pos) {
-                        profile_tab = 0;
-                    } else if tab1.contains(pointer_pos) {
-                        profile_tab = 1;
+                    if let Some(index)=clicked_tab {
+                        profile_tab=index;
+                        codex_selected=0;
+                        codex_scroll=0;
                     } else if profile_tab == 1 {
                         let sub_w = (right_w - 36.0 - 18.0) / 4.0;
                         for (idx, tab) in CodexTab::ALL.iter().enumerate() {
@@ -1400,16 +1402,24 @@ Screen::Settings { selected, draft, origin } => {
                         .map(|position| pause_buttons[index].contains(position))
                         .unwrap_or(false)
                 };
-                if mq::is_key_pressed(mq::KeyCode::R) || clicked(1) {
+                if mq::is_key_pressed(mq::KeyCode::R) {
                     restart_run = Some((game.character, game.difficulty));
                 }
-                if clicked(0) {
+                if clicked(0) || mq::is_key_pressed(mq::KeyCode::P) {
                     game.state = State::Playing;
+                }
+                if clicked(1) || mq::is_key_pressed(mq::KeyCode::Tab) {
+                    let previous=std::mem::replace(&mut screen,Screen::Settings{
+                        selected:0,draft:SettingsDraft::from_meta(&meta,fullscreen),origin:SettingsOrigin::Pause,
+                    });
+                    navigation.push(previous);
+                }
+                if mq::is_key_pressed(mq::KeyCode::E) || clicked(3) {
+                    let previous=std::mem::replace(&mut screen,Screen::ConfirmLeaveRun{selected:1});
+                    navigation.push(previous);
                 }
                 let leave_to = if mq::is_key_pressed(mq::KeyCode::Q) || clicked(2) {
                     Some(LeaveTarget::Profile)
-                } else if mq::is_key_pressed(mq::KeyCode::E) || clicked(3) {
-                    Some(LeaveTarget::Menu)
                 } else {
                     None
                 };
@@ -1578,7 +1588,12 @@ Screen::Settings { selected, draft, origin } => {
                 .map(|(_, _, target)| target)
                 .or_else(|| run_target.as_ref().map(|(_, _, target)| target));
             draw_run(game, screen_size, muted, visual_quality, draw_target);
-            if matches!(game.state, State::Playing) && !tutorial.is_done() {
+            match &screen {
+                Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,true),
+                Screen::ConfirmLeaveRun{selected}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Заработанное золото будет зачислено в профиль. Прогресс забега после выхода не сохраняется.",*selected),
+                _=>{}
+            }
+            if matches!(game.state, State::Playing) && !tutorial.is_done() && !matches!(screen,Screen::Settings{..}) {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
                 let by = screen_size.y - 84.0;
@@ -1640,6 +1655,7 @@ Screen::Settings { selected, draft, origin } => {
                 codex_tab,
                 codex_selected,
                 codex_scroll,
+                checkpoint.is_some(),
                 screen_size,
             );
         }
@@ -4737,37 +4753,15 @@ fn pointer_hover(rect: UiRect) -> bool {
 }
 
 fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
-    let scale = ui_scale(screen);
-    let width = 560.0 * scale;
-    let height = 330.0 * scale;
-    let x = (screen.x - width) / 2.0;
-    let y = (screen.y - height) / 2.0;
-    [
-        UiRect {
-            x: x + 20.0 * scale,
-            y: y + 98.0 * scale,
-            w: width - 40.0 * scale,
-            h: 30.0 * scale,
-        },
-        UiRect {
-            x: x + 20.0 * scale,
-            y: y + 130.0 * scale,
-            w: width - 40.0 * scale,
-            h: 30.0 * scale,
-        },
-        UiRect {
-            x: x + 20.0 * scale,
-            y: y + 162.0 * scale,
-            w: width - 40.0 * scale,
-            h: 30.0 * scale,
-        },
-        UiRect {
-            x: x + 20.0 * scale,
-            y: y + 194.0 * scale,
-            w: width - 40.0 * scale,
-            h: 30.0 * scale,
-        },
-    ]
+    let scale=ui_scale(screen);
+    let width=600.0*scale;
+    let height=390.0*scale;
+    let x=(screen.x-width)*0.5;
+    let y=(screen.y-height)*0.5;
+    std::array::from_fn(|index| UiRect{
+        x:x+22.0*scale,y:y+(104.0+index as f32*64.0)*scale,
+        w:width-44.0*scale,h:52.0*scale,
+    })
 }
 
 fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
@@ -4915,58 +4909,21 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
 }
 
 fn draw_pause_screen(screen: mq::Vec2) {
-    let scale = ui_scale(screen);
-    mq::draw_rectangle(
-        0.0,
-        0.0,
-        screen.x,
-        screen.y,
-        mq::Color::new(0.02, 0.02, 0.05, 0.82),
-    );
-    let width = 560.0 * scale;
-    let height = 330.0 * scale;
-    let x = (screen.x - width) / 2.0;
-    let y = (screen.y - height) / 2.0;
-    panel(x, y, width, height, mq::Color::new(0.35, 0.85, 0.78, 1.0));
-    mq::draw_text(
-        "ПАУЗА",
-        x + 24.0 * scale,
-        y + 52.0 * scale,
-        40.0 * scale,
-        mq::WHITE,
-    );
-    mq::draw_text(
-        "забег сохранён — можно вернуться к охоте",
-        x + 26.0 * scale,
-        y + 78.0 * scale,
-        14.0 * scale,
-        mq::Color::new(0.58, 0.68, 0.76, 1.0),
-    );
-    let buttons = pause_action_rects(screen);
-    let entries = [
-        ("ПРОДОЛЖИТЬ", "Esc / P"),
-        ("ЗАНОВО", "R"),
-        ("В ПРОФИЛЬ ИГРОКА", "Q"),
-        ("В ГЛАВНОЕ МЕНЮ", "E"),
-    ];
-    for (index, (label, key)) in entries.iter().enumerate() {
-        let rect = buttons[index];
-        draw_action_button(rect, label, mq::Color::new(0.35, 0.92, 0.82, 1.0), false);
-        mq::draw_text(
-            *key,
-            rect.x + rect.w - 64.0 * scale,
-            rect.y + 26.0 * scale,
-            13.0 * scale,
-            mq::Color::new(0.55, 0.72, 0.72, 1.0),
-        );
+    let scale=ui_scale(screen);
+    mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.01,0.02,0.04,0.82));
+    let width=640.0*scale; let height=420.0*scale;
+    let x=(screen.x-width)*0.5; let y=(screen.y-height)*0.5;
+    panel(x,y,width,height,mq::Color::new(0.37,0.91,0.82,1.0));
+    mq::draw_text("ПАУЗА",x+28.0*scale,y+53.0*scale,36.0*scale,mq::WHITE);
+    mq::draw_text("АРЕНА ЗАМОРОЖЕНА  /  ЗАБЕГ НЕ ОБНОВЛЯЕТСЯ",x+30.0*scale,y+78.0*scale,11.0*scale,mq::Color::new(0.57,0.69,0.79,1.0));
+    let buttons=pause_action_rects(screen);
+    let entries=[("ПРОДОЛЖИТЬ","Esc / P"),("НАСТРОЙКИ","Tab"),("В ПРОФИЛЬ","Q"),("В МЕНЮ","E")];
+    for(index,(label,key))in entries.iter().enumerate(){
+        let hot=pointer_hover(buttons[index]);
+        draw_action_button(buttons[index],label,mq::Color::new(0.36,0.91,0.82,1.0),hot);
+        mq::draw_text(*key,buttons[index].x+buttons[index].w-72.0*scale,buttons[index].y+33.0*scale,11.0*scale,mq::Color::new(0.54,0.73,0.75,1.0));
     }
-    mq::draw_text(
-        "M — звук | F11 — полный экран | клик мышью тоже работает",
-        x + 24.0 * scale,
-        y + height - 22.0 * scale,
-        13.0 * scale,
-        mq::Color::new(0.62, 0.70, 0.78, 1.0),
-    );
+    mq::draw_text("F11 — полный экран   •   F6 — качество   •   Esc — продолжить",x+26.0*scale,y+height-18.0*scale,11.0*scale,mq::Color::new(0.56,0.65,0.75,1.0));
 }
 
 fn draw_confirm_dialog(screen:mq::Vec2,title:&str,body:&str,selected:usize){
