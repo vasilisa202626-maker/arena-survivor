@@ -272,12 +272,12 @@ enum Screen {
     ConfirmPurchase { upgrade: MetaUpgrade, selected: usize },
     Profile { origin: MenuOrigin },
     Loadout {
-        selected: usize, slot: usize, page: usize, gear_cursor: usize,
+        selected: usize, slot: usize, page: usize, gear_cursor: usize, filter: usize,
         difficulty: Difficulty, origin: MenuOrigin,
     },
     Settings { selected: usize, draft: SettingsDraft, origin: SettingsOrigin },
     ConfirmExit { selected: usize },
-    ConfirmLeaveRun { selected: usize },
+    ConfirmLeaveRun { selected: usize, target: LeaveTarget },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -656,7 +656,7 @@ async fn main() {
 
         let mut next_screen: Option<Screen> = None;
         let mut back_navigation = false;
-        let mut confirm_leave_requested=false;
+        let mut confirm_leave_requested: Option<LeaveTarget> = None;
         let mut confirm_leave_requested = false;
         match &mut screen {
             Screen::Splash { elapsed, .. } => {
@@ -882,7 +882,7 @@ async fn main() {
                     next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true;
                 }
             },
-            Screen::ConfirmLeaveRun { selected } => {
+            Screen::ConfirmLeaveRun { selected, target } => {
                 if mq::is_key_pressed(mq::KeyCode::Left) || mq::is_key_pressed(mq::KeyCode::Right) { *selected = 1 - *selected; }
                 if mq::is_key_pressed(mq::KeyCode::Escape) {
                     next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true;
@@ -894,7 +894,7 @@ async fn main() {
                     }
                 }
                 if activate {
-                    if *selected == 0 { confirm_leave_requested = true; }
+                    if *selected == 0 { confirm_leave_requested = Some(*target); }
                     else { next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true; }
                 }
             },
@@ -1245,13 +1245,13 @@ async fn main() {
 
         let mut leave_run: Option<(usize, Difficulty, LeaveTarget)> = None;
         let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
-        if confirm_leave_requested {
+        if let Some(leave_target) = confirm_leave_requested {
             if let Some(game)=run.as_ref() {
                 meta.gold+=game.gold_earned();
                 meta.unlock_secret_bosses(game.secret_boss_mask);
                 save_meta(&meta,save_path.as_deref());
                 run_banked=true;
-                leave_run=Some((game.character.index(),game.difficulty,LeaveTarget::Menu));
+                leave_run=Some((game.character.index(),game.difficulty,leave_target));
             }
         }
         if let Some(game) = run.as_mut() {
@@ -1346,27 +1346,16 @@ async fn main() {
                     });
                     navigation.push(previous);
                 }
-                if mq::is_key_pressed(mq::KeyCode::E) || clicked(3) {
-                    let previous=std::mem::replace(&mut screen,Screen::ConfirmLeaveRun{selected:1});
-                    navigation.push(previous);
-                }
-                let leave_to = if mq::is_key_pressed(mq::KeyCode::Q) || clicked(2) {
+                let requested_leave = if mq::is_key_pressed(mq::KeyCode::Q) || clicked(2) {
                     Some(LeaveTarget::Profile)
+                } else if mq::is_key_pressed(mq::KeyCode::E) || clicked(3) {
+                    Some(LeaveTarget::Menu)
                 } else {
                     None
                 };
-                if let Some(target) = leave_to {
-                    meta.gold += game.gold_earned();
-                    let trophies = meta.unlock_secret_bosses(game.secret_boss_mask);
-                    if trophies > 0 {
-                        toasts.push((
-                            format!("ТАЙНЫЕ ТРОФЕИ: открыто {} постоянных бонуса", trophies),
-                            4.5,
-                        ));
-                    }
-                    save_meta(&meta, save_path.as_deref());
-                    run_banked = true;
-                    leave_run = Some((game.character.index(), game.difficulty, target));
+                if let Some(target) = requested_leave {
+                    let previous=std::mem::replace(&mut screen,Screen::ConfirmLeaveRun{selected:1,target});
+                    navigation.push(previous);
                 }
             }
             if matches!(game.state, State::Victory) && mq::is_key_pressed(mq::KeyCode::C) {
