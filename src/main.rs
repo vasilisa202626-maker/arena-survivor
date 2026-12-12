@@ -4591,7 +4591,7 @@ fn draw_boss_anatomy_v9(
             for i in 0..5 {
                 let t=i as f32/4.0;
                 let p=pos+Vec2::new(-r*0.70+t*r*1.30,(t*2.0).sin()*r*0.38+t*r*0.25);
-                draw_art_plate(p,r*(0.52-t*0.055),6,0.0,i32::from(i)%2==0?mid:dark,bright);
+                draw_art_plate(p,r*(0.52-t*0.055),6,0.0,if i % 2 == 0 { mid } else { dark },bright);
             }
             mq::draw_ellipse(pos.x+r*0.46,pos.y-r*0.18,r*0.48,r*0.40,0.0,dark);
             mq::draw_ellipse(pos.x+r*0.58,pos.y-r*0.18,r*0.27,r*0.22,0.0,mq::BLACK);
