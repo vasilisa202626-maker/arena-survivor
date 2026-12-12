@@ -1,0 +1,1872 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="2508" viewBox="0 0 1024 2508">
+<title>Arena Survivor V9 procedural model and VFX reference atlas</title>
+<desc>Original deterministic vector reference glyphs. Runtime rendering remains procedural in src/main.rs.</desc>
+<rect width="100%" height="100%" fill="#07101c"/>
+<g data-category="heroes" data-index="0" transform="translate(0 0)">
+<rect x="4" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 52)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22 -8 Q -17.6 -29.7 0 -24.2 Q 17.6 -29.7 22 -8 L 12.1 22 L -12.1 22 Z" fill="#ed985d" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-9.9" rx="6.2" ry="5.3" fill="#152438"/>
+<circle cx="31.0" cy="0.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-15.5" cy="26.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-15.5" cy="-26.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Ranger</text>
+</g>
+<g data-category="heroes" data-index="1" transform="translate(0 0)">
+<rect x="132" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 52)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -32.4 L 18.2 -8.4 L 14.9 18.7 L 0 31.2 L -14.9 18.7 L -18.2 -8.4 Z" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -24.0 L 0 22.8" stroke="#152438" stroke-width="4"/>
+<circle cx="31.6" cy="9.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-24.1" cy="22.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-7.4" cy="-32.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Juggernaut</text>
+</g>
+<g data-category="heroes" data-index="2" transform="translate(0 0)">
+<rect x="260" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 52)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="23.4" ry="15.1" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="13.5" ry="7.8" fill="#152438"/>
+<ellipse rx="5.2" ry="3.1" fill="#f0eee6"/>
+<circle cx="29.0" cy="19.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.5" cy="15.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="2.4" cy="-34.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Oracle</text>
+</g>
+<g data-category="heroes" data-index="3" transform="translate(0 0)">
+<rect x="388" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 52)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.2 -11.2 Q -33.6 -25.2 -32.2 19.6" fill="none" stroke="#55c99d" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="-30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<path d="M 6.2 -11.2 Q 33.6 -25.2 32.2 19.6" fill="none" stroke="#55c99d" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<circle r="11.8" fill="#152438" stroke="#55c99d" stroke-width="4"/>
+<circle cx="23.3" cy="28.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-36.5" cy="5.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="13.3" cy="-34.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Arcanist</text>
+</g>
+<g data-category="heroes" data-index="4" transform="translate(0 0)">
+<rect x="516" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 52)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -27.6 -13.5 L 24.6 -13.5 L 19.5 21.6 L -20.4 21.6 Z" fill="#152438" stroke="#e9c16f" stroke-width="4"/>
+<path d="M -19.8 0 L 19.2 0 M 0 -13.2 L 0 21.0" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="14.6" cy="36.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-38.6" cy="-5.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="24.0" cy="-30.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Vanguard</text>
+</g>
+<g data-category="heroes" data-index="5" transform="translate(0 0)">
+<rect x="644" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 52)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="19.8" fill="none" stroke="#ced9e4" stroke-width="5"/>
+<circle r="12.8" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -22 0 L 22 0 M 0 -22 L 0 22" stroke="#ced9e4" stroke-width="2"/>
+<circle cx="2.7" cy="30.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-28.1" cy="-13.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="25.4" cy="-17.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Engineer</text>
+</g>
+<g data-category="heroes" data-index="6" transform="translate(0 0)">
+<rect x="772" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 52)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.7 -14.4 L -4.3 -26.4 L 5.3 -10.8 L 20.6 -1.2 L 9.1 20.6 L -12.5 20.6 Z" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -9.6 0 L 9.6 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-6.9" cy="32.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-24.5" cy="-22.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="31.4" cy="-10.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Chronomancer</text>
+</g>
+<g data-category="enemies" data-index="0" transform="translate(0 0)">
+<rect x="900" y="4" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 52)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="19.8" ry="12.8" fill="#e36c76" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="11.4" ry="6.6" fill="#152438"/>
+<ellipse rx="4.4" ry="2.6" fill="#f0eee6"/>
+<circle cx="30.2" cy="7.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-21.1" cy="22.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-9.1" cy="-29.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="112" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Chaser</text>
+</g>
+<g data-category="enemies" data-index="1" transform="translate(0 0)">
+<rect x="4" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 184)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.3 -9.6 Q -28.8 -21.6 -27.6 16.8" fill="none" stroke="#ed985d" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="-25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<path d="M 5.3 -9.6 Q 28.8 -21.6 27.6 16.8" fill="none" stroke="#ed985d" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<circle r="10.1" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<circle cx="28.6" cy="16.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-28.6" cy="16.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-0.0" cy="-33.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Runner</text>
+</g>
+<g data-category="enemies" data-index="2" transform="translate(0 0)">
+<rect x="132" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 184)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.9 -11.7 L 21.3 -11.7 L 16.9 18.7 L -17.7 18.7 Z" fill="#152438" stroke="#ad8be7" stroke-width="4"/>
+<path d="M -17.2 0 L 16.6 0 M 0 -11.4 L 0 18.2" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="23.9" cy="25.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-34.1" cy="7.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="10.2" cy="-33.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Tank</text>
+</g>
+<g data-category="enemies" data-index="3" transform="translate(0 0)">
+<rect x="260" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 184)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="25.2" fill="none" stroke="#6dd8d0" stroke-width="5"/>
+<circle r="16.2" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -28 0 L 28 0 M 0 -28 L 0 28" stroke="#6dd8d0" stroke-width="2"/>
+<circle cx="16.2" cy="33.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-36.9" cy="-2.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="20.7" cy="-30.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Elite</text>
+</g>
+<g data-category="enemies" data-index="4" transform="translate(0 0)">
+<rect x="388" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 184)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24.6 -18.0 L -5.4 -33.0 L 6.6 -13.5 L 25.8 -1.5 L 11.4 25.8 L -15.6 25.8 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 0 L 12.0 0" stroke="#152438" stroke-width="4"/>
+<circle cx="6.1" cy="38.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-36.4" cy="-14.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.3" cy="-24.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Boss</text>
+</g>
+<g data-category="enemies" data-index="5" transform="translate(0 0)">
+<rect x="516" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 184)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.4 -11.0 Q 0 -31.9 19.4 -11.0 L 14.3 15.4 Q 0 22.0 -14.3 15.4 Z" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.0 -2.2 Q 0 6.6 11.0 -2.2" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-4.3" cy="30.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-24.4" cy="-19.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="28.7" cy="-11.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">EmberHound</text>
+</g>
+<g data-category="enemies" data-index="6" transform="translate(0 0)">
+<rect x="644" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 184)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24 -8 Q -19.2 -32.4 0 -26.4 Q 19.2 -32.4 24 -8 L 13.2 24 L -13.2 24 Z" fill="#ced9e4" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-10.8" rx="6.7" ry="5.8" fill="#152438"/>
+<circle cx="-13.9" cy="29.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-18.9" cy="-27.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.9" cy="-2.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">BriarGuard</text>
+</g>
+<g data-category="enemies" data-index="7" transform="translate(0 0)">
+<rect x="772" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 184)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -35.1 L 19.8 -9.1 L 16.1 20.3 L 0 33.8 L -16.1 20.3 L -19.8 -9.1 Z" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -26.0 L 0 24.7" stroke="#152438" stroke-width="4"/>
+<circle cx="-23.4" cy="26.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-10.8" cy="-33.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.2" cy="7.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">FrostWisp</text>
+</g>
+<g data-category="enemies" data-index="8" transform="translate(0 0)">
+<rect x="900" y="136" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 184)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="25.2" ry="16.2" fill="#e36c76" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="14.6" ry="8.4" fill="#152438"/>
+<ellipse rx="5.6" ry="3.4" fill="#f0eee6"/>
+<circle cx="-31.7" cy="19.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-0.6" cy="-37.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.4" cy="17.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="244" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">RiftStalker</text>
+</g>
+<g data-category="enemies" data-index="9" transform="translate(0 0)">
+<rect x="4" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 316)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.6 -12.0 Q -36.0 -27.0 -34.5 21.0" fill="none" stroke="#ed985d" stroke-width="5.4" stroke-linecap="round"/>
+<circle cx="-32.4" cy="21.6" r="3.9" fill="#f0eee6"/>
+<path d="M 6.6 -12.0 Q 36.0 -27.0 34.5 21.0" fill="none" stroke="#ed985d" stroke-width="5.4" stroke-linecap="round"/>
+<circle cx="32.4" cy="21.6" r="3.9" fill="#f0eee6"/>
+<circle r="12.6" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<circle cx="-37.8" cy="9.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="10.7" cy="-37.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.1" cy="28.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ArchiveSentinel</text>
+</g>
+<g data-category="enemies" data-index="10" transform="translate(0 0)">
+<rect x="132" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 316)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -20.2 -9.9 L 18.0 -9.9 L 14.3 15.8 L -15.0 15.8 Z" fill="#152438" stroke="#ad8be7" stroke-width="4"/>
+<path d="M -14.5 0 L 14.1 0 M 0 -9.7 L 0 15.4" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-31.0" cy="-1.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="16.9" cy="-26.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="14.1" cy="27.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrimsonDuelist</text>
+</g>
+<g data-category="bosses" data-index="0" transform="translate(0 0)">
+<rect x="260" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 316)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -20.2 -9.9 L 18.0 -9.9 L 14.3 15.8 L -15.0 15.8 Z" fill="#152438" stroke="#78c5ef" stroke-width="4"/>
+<path d="M -14.5 0 L 14.1 0 M 0 -9.7 L 0 15.4" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="27.9" cy="13.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-25.7" cy="17.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-2.2" cy="-30.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Warden</text>
+</g>
+<g data-category="bosses" data-index="1" transform="translate(0 0)">
+<rect x="388" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 316)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="21.6" fill="none" stroke="#e36c76" stroke-width="5"/>
+<circle r="13.9" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -24 0 L 24 0 M 0 -24 L 0 24" stroke="#e36c76" stroke-width="2"/>
+<circle cx="24.1" cy="22.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.6" cy="9.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="7.4" cy="-32.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Ravager</text>
+</g>
+<g data-category="bosses" data-index="2" transform="translate(0 0)">
+<rect x="516" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 316)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.3 -15.6 L -4.7 -28.6 L 5.7 -11.7 L 22.4 -1.3 L 9.9 22.4 L -13.5 22.4 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -10.4 0 L 10.4 0" stroke="#152438" stroke-width="4"/>
+<circle cx="17.5" cy="30.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-35.0" cy="0.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="17.5" cy="-30.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Artillerist</text>
+</g>
+<g data-category="bosses" data-index="3" transform="translate(0 0)">
+<rect x="644" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 316)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24.6 -14.0 Q 0 -40.6 24.6 -14.0 L 18.2 19.6 Q 0 28.0 -18.2 19.6 Z" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -14.0 -2.8 Q 0 8.4 14.0 -2.8" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="8.3" cy="36.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-35.4" cy="-10.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.1" cy="-25.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Broodmother</text>
+</g>
+<g data-category="bosses" data-index="4" transform="translate(0 0)">
+<rect x="772" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 316)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -30 -8 Q -24.0 -40.5 0 -33.0 Q 24.0 -40.5 30 -8 L 16.5 30 L -16.5 30 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-13.5" rx="8.4" ry="7.2" fill="#152438"/>
+<circle cx="-2.7" cy="38.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.3" cy="-21.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="35.1" cy="-17.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Stormcaller</text>
+</g>
+<g data-category="bosses" data-index="5" transform="translate(0 0)">
+<rect x="900" y="268" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 316)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -29.7 L 16.7 -7.7 L 13.6 17.2 L 0 28.6 L -13.6 17.2 L -16.7 -7.7 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -22.0 L 0 20.9" stroke="#152438" stroke-width="4"/>
+<circle cx="-11.1" cy="28.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-19.5" cy="-24.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.6" cy="-4.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="376" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Devourer</text>
+</g>
+<g data-category="bosses" data-index="6" transform="translate(0 0)">
+<rect x="4" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 448)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="21.6" ry="13.9" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="12.5" ry="7.2" fill="#152438"/>
+<ellipse rx="4.8" ry="2.9" fill="#f0eee6"/>
+<circle cx="-20.3" cy="26.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-12.4" cy="-30.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.7" cy="4.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Harbinger</text>
+</g>
+<g data-category="bosses" data-index="7" transform="translate(0 0)">
+<rect x="132" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 448)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.7 -10.4 Q -31.2 -23.4 -29.9 18.2" fill="none" stroke="#ced9e4" stroke-width="4.7" stroke-linecap="round"/>
+<circle cx="-28.1" cy="18.7" r="3.4" fill="#f0eee6"/>
+<path d="M 5.7 -10.4 Q 31.2 -23.4 29.9 18.2" fill="none" stroke="#ced9e4" stroke-width="4.7" stroke-linecap="round"/>
+<circle cx="28.1" cy="18.7" r="3.4" fill="#f0eee6"/>
+<circle r="10.9" fill="#152438" stroke="#ced9e4" stroke-width="4"/>
+<circle cx="-28.7" cy="20.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-3.1" cy="-34.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="31.7" cy="14.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">EclipseMonarch</text>
+</g>
+<g data-category="bosses" data-index="8" transform="translate(0 0)">
+<rect x="260" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 448)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -25.8 -12.6 L 23.0 -12.6 L 18.2 20.2 L -19.0 20.2 Z" fill="#152438" stroke="#78c5ef" stroke-width="4"/>
+<path d="M -18.5 0 L 17.9 0 M 0 -12.3 L 0 19.6" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-35.2" cy="11.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="7.7" cy="-36.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.5" cy="24.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AbyssalTwin</text>
+</g>
+<g data-category="bosses" data-index="9" transform="translate(0 0)">
+<rect x="388" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 448)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="27.0" fill="none" stroke="#e36c76" stroke-width="5"/>
+<circle r="17.4" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -30 0 L 30 0 M 0 -30 L 0 30" stroke="#e36c76" stroke-width="2"/>
+<circle cx="-39.0" cy="0.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="18.9" cy="-34.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="20.1" cy="33.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrystalWeaver</text>
+</g>
+<g data-category="bosses" data-index="10" transform="translate(0 0)">
+<rect x="516" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 448)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -18.0 -13.2 L -4.0 -24.2 L 4.8 -9.9 L 18.9 -1.1 L 8.4 18.9 L -11.4 18.9 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -8.8 0 L 8.8 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-29.8" cy="-8.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="22.3" cy="-21.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="7.5" cy="30.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">TempestArchon</text>
+</g>
+<g data-category="bosses" data-index="11" transform="translate(0 0)">
+<rect x="644" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 448)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.1 -12.0 Q 0 -34.8 21.1 -12.0 L 15.6 16.8 Q 0 24.0 -15.6 16.8 Z" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 -2.4 Q 0 7.2 12.0 -2.4" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-27.7" cy="-18.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.4" cy="-15.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-1.7" cy="33.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ObsidianTitan</text>
+</g>
+<g data-category="bosses" data-index="12" transform="translate(0 0)">
+<rect x="772" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 448)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26 -8 Q -20.8 -35.1 0 -28.6 Q 20.8 -35.1 26 -8 L 14.3 26 L -14.3 26 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-11.7" rx="7.3" ry="6.2" fill="#152438"/>
+<circle cx="-22.5" cy="-26.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.5" cy="-6.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-12.0" cy="32.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AstralWeaver</text>
+</g>
+<g data-category="bosses" data-index="13" transform="translate(0 0)">
+<rect x="900" y="400" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 448)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -37.8 L 21.3 -9.8 L 17.4 21.8 L 0 36.4 L -17.4 21.8 L -21.3 -9.8 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -28.0 L 0 26.6" stroke="#152438" stroke-width="4"/>
+<circle cx="-14.5" cy="-34.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="36.7" cy="4.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-22.3" cy="29.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="508" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">SolarSeraph</text>
+</g>
+<g data-category="bosses" data-index="14" transform="translate(0 0)">
+<rect x="4" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 580)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="27.0" ry="17.4" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="15.6" ry="9.0" fill="#152438"/>
+<ellipse rx="6.0" ry="3.6" fill="#f0eee6"/>
+<circle cx="-4.1" cy="-38.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="35.6" cy="15.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.6" cy="22.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AbyssalLeviathan</text>
+</g>
+<g data-category="bosses" data-index="15" transform="translate(0 0)">
+<rect x="132" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 580)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -4.8 -8.8 Q -26.4 -19.8 -25.3 15.4" fill="none" stroke="#ced9e4" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="-23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<path d="M 4.8 -8.8 Q 26.4 -19.8 25.3 15.4" fill="none" stroke="#ced9e4" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<circle r="9.2" fill="#152438" stroke="#ced9e4" stroke-width="4"/>
+<circle cx="5.9" cy="-30.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="23.4" cy="20.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-29.3" cy="10.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AetherArchmage</text>
+</g>
+<g data-category="bosses" data-index="16" transform="translate(0 0)">
+<rect x="260" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 580)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.1 -10.8 L 19.7 -10.8 L 15.6 17.3 L -16.3 17.3 Z" fill="#152438" stroke="#78c5ef" stroke-width="4"/>
+<path d="M -15.8 0 L 15.4 0 M 0 -10.6 L 0 16.8" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="15.5" cy="-29.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="17.5" cy="28.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-33.0" cy="1.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">MarshHydra</text>
+</g>
+<g data-category="bosses" data-index="17" transform="translate(0 0)">
+<rect x="388" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 580)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="23.4" fill="none" stroke="#e36c76" stroke-width="5"/>
+<circle r="15.1" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -26 0 L 26 0 M 0 -26 L 0 26" stroke="#e36c76" stroke-width="2"/>
+<circle cx="24.7" cy="-24.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="9.1" cy="33.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-33.8" cy="-9.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">RunicGolem</text>
+</g>
+<g data-category="bosses" data-index="18" transform="translate(0 0)">
+<rect x="516" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 580)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.0 -16.8 L -5.0 -30.8 L 6.2 -12.6 L 24.1 -1.4 L 10.6 24.1 L -14.6 24.1 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.2 0 L 11.2 0" stroke="#152438" stroke-width="4"/>
+<circle cx="32.7" cy="-17.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-1.3" cy="37.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.4" cy="-19.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">StarlightWisp</text>
+</g>
+<g data-category="bosses" data-index="19" transform="translate(0 0)">
+<rect x="644" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 580)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26.4 -15.0 Q 0 -43.5 26.4 -15.0 L 19.5 21.0 Q 0 30.0 -19.5 21.0 Z" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -15.0 -3.0 Q 0 9.0 15.0 -3.0" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="38.3" cy="-7.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-12.7" cy="36.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-25.6" cy="-29.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ShadowStalker</text>
+</g>
+<g data-category="bosses" data-index="20" transform="translate(0 0)">
+<rect x="772" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 580)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22 -8 Q -17.6 -29.7 0 -24.2 Q 17.6 -29.7 22 -8 L 12.1 22 L -12.1 22 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-9.9" rx="6.2" ry="5.3" fill="#152438"/>
+<circle cx="30.8" cy="3.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-18.2" cy="25.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-12.6" cy="-28.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VenomQueen</text>
+</g>
+<g data-category="bosses" data-index="21" transform="translate(0 0)">
+<rect x="900" y="532" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 580)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -32.4 L 18.2 -8.4 L 14.9 18.7 L 0 31.2 L -14.9 18.7 L -18.2 -8.4 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -24.0 L 0 22.8" stroke="#152438" stroke-width="4"/>
+<circle cx="30.4" cy="12.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-26.4" cy="19.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-4.0" cy="-32.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="640" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">IronColossus</text>
+</g>
+<g data-category="bosses" data-index="22" transform="translate(0 0)">
+<rect x="4" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 712)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="23.4" ry="15.1" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="13.5" ry="7.8" fill="#152438"/>
+<ellipse rx="5.2" ry="3.1" fill="#f0eee6"/>
+<circle cx="26.8" cy="22.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.9" cy="12.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="6.1" cy="-34.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">FrostMonarch</text>
+</g>
+<g data-category="bosses" data-index="23" transform="translate(0 0)">
+<rect x="132" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 712)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.2 -11.2 Q -33.6 -25.2 -32.2 19.6" fill="none" stroke="#ced9e4" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="-30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<path d="M 6.2 -11.2 Q 33.6 -25.2 32.2 19.6" fill="none" stroke="#ced9e4" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<circle r="11.8" fill="#152438" stroke="#ced9e4" stroke-width="4"/>
+<circle cx="20.2" cy="31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-36.9" cy="1.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="16.8" cy="-33.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ThunderDrake</text>
+</g>
+<g data-category="bosses" data-index="24" transform="translate(0 0)">
+<rect x="260" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 712)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -27.6 -13.5 L 24.6 -13.5 L 19.5 21.6 L -20.4 21.6 Z" fill="#152438" stroke="#78c5ef" stroke-width="4"/>
+<path d="M -19.8 0 L 19.2 0 M 0 -13.2 L 0 21.0" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="10.7" cy="37.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-37.8" cy="-9.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.1" cy="-28.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">NexusOverlord</text>
+</g>
+<g data-category="bosses" data-index="25" transform="translate(0 0)">
+<rect x="388" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 712)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="19.8" fill="none" stroke="#e36c76" stroke-width="5"/>
+<circle r="12.8" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -22 0 L 22 0 M 0 -22 L 0 22" stroke="#e36c76" stroke-width="2"/>
+<circle cx="-0.5" cy="31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-26.6" cy="-16.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.1" cy="-15.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">DawnHerald</text>
+</g>
+<g data-category="bosses" data-index="26" transform="translate(0 0)">
+<rect x="516" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 712)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.7 -14.4 L -4.3 -26.4 L 5.3 -10.8 L 20.6 -1.2 L 9.1 20.6 L -12.5 20.6 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -9.6 0 L 9.6 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-10.2" cy="31.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-22.1" cy="-24.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.3" cy="-6.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">DuskReaper</text>
+</g>
+<g data-category="bosses" data-index="27" transform="translate(0 0)">
+<rect x="644" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 712)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.9 -13.0 Q 0 -37.7 22.9 -13.0 L 16.9 18.2 Q 0 26.0 -16.9 18.2 Z" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -13.0 -2.6 Q 0 7.8 13.0 -2.6" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-20.1" cy="28.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-14.8" cy="-31.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.9" cy="3.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">MagmaBehemoth</text>
+</g>
+<g data-category="bosses" data-index="28" transform="translate(0 0)">
+<rect x="772" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 712)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -28 -8 Q -22.4 -37.8 0 -30.8 Q 22.4 -37.8 28 -8 L 15.4 28 L -15.4 28 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-12.6" rx="7.8" ry="6.7" fill="#152438"/>
+<circle cx="-29.2" cy="22.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-5.1" cy="-36.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.3" cy="13.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">GlacierWarden</text>
+</g>
+<g data-category="bosses" data-index="29" transform="translate(0 0)">
+<rect x="900" y="664" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 712)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -40.5 L 22.8 -10.5 L 18.6 23.4 L 0 39.0 L -18.6 23.4 L -22.8 -10.5 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -30.0 L 0 28.5" stroke="#152438" stroke-width="4"/>
+<circle cx="-36.4" cy="14.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="6.1" cy="-38.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.3" cy="24.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="772" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">TempestEmpress</text>
+</g>
+<g data-category="biomes" data-index="0" transform="translate(0 0)">
+<rect x="4" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 844)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -18.0 -13.2 L -4.0 -24.2 L 4.8 -9.9 L 18.9 -1.1 L 8.4 18.9 L -11.4 18.9 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -8.8 0 L 8.8 0" stroke="#152438" stroke-width="4"/>
+<circle cx="24.1" cy="19.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-28.9" cy="11.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="4.8" cy="-30.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AshenFoundry</text>
+</g>
+<g data-category="biomes" data-index="1" transform="translate(0 0)">
+<rect x="132" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 844)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.1 -12.0 Q 0 -34.8 21.1 -12.0 L 15.6 16.8 Q 0 24.0 -15.6 16.8 Z" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 -2.4 Q 0 7.2 12.0 -2.4" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="18.5" cy="27.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.9" cy="2.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="14.5" cy="-29.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VerdantRift</text>
+</g>
+<g data-category="biomes" data-index="2" transform="translate(0 0)">
+<rect x="260" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 844)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26 -8 Q -20.8 -35.1 0 -28.6 Q 20.8 -35.1 26 -8 L 14.3 26 L -14.3 26 Z" fill="#e36c76" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-11.7" rx="7.3" ry="6.2" fill="#152438"/>
+<circle cx="10.2" cy="33.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-34.1" cy="-7.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="23.9" cy="-25.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">FrozenSanctum</text>
+</g>
+<g data-category="biomes" data-index="3" transform="translate(0 0)">
+<rect x="388" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 844)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -37.8 L 21.3 -9.8 L 17.4 21.8 L 0 36.4 L -17.4 21.8 L -21.3 -9.8 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -28.0 L 0 26.6" stroke="#152438" stroke-width="4"/>
+<circle cx="0.0" cy="37.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.0" cy="-18.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.0" cy="-18.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VoidCore</text>
+</g>
+<g data-category="biomes" data-index="4" transform="translate(0 0)">
+<rect x="516" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 844)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="27.0" ry="17.4" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="15.6" ry="9.0" fill="#152438"/>
+<ellipse rx="6.0" ry="3.6" fill="#f0eee6"/>
+<circle cx="-11.4" cy="37.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-26.6" cy="-28.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="38.0" cy="-8.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">SunkenArchive</text>
+</g>
+<g data-category="biomes" data-index="5" transform="translate(0 0)">
+<rect x="644" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 844)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -4.8 -8.8 Q -26.4 -19.8 -25.3 15.4" fill="none" stroke="#6dd8d0" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="-23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<path d="M 4.8 -8.8 Q 26.4 -19.8 25.3 15.4" fill="none" stroke="#6dd8d0" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<circle r="9.2" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<circle cx="-17.3" cy="25.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-13.6" cy="-27.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.9" cy="2.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrimsonCitadel</text>
+</g>
+<g data-category="biomes" data-index="6" transform="translate(0 0)">
+<rect x="772" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 844)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.1 -10.8 L 19.7 -10.8 L 15.6 17.3 L -16.3 17.3 Z" fill="#152438" stroke="#55c99d" stroke-width="4"/>
+<path d="M -15.8 0 L 15.4 0 M 0 -10.6 L 0 16.8" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-25.6" cy="20.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-5.2" cy="-32.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.8" cy="11.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrystalAbyss</text>
+</g>
+<g data-category="biomes" data-index="7" transform="translate(0 0)">
+<rect x="900" y="796" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 844)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="23.4" fill="none" stroke="#e9c16f" stroke-width="5"/>
+<circle r="15.1" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -26 0 L 26 0 M 0 -26 L 0 26" stroke="#e9c16f" stroke-width="2"/>
+<circle cx="-32.5" cy="13.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="4.9" cy="-34.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.6" cy="21.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="904" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">StormSpire</text>
+</g>
+<g data-category="biomes" data-index="8" transform="translate(0 0)">
+<rect x="4" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 976)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.0 -16.8 L -5.0 -30.8 L 6.2 -12.6 L 24.1 -1.4 L 10.6 24.1 L -14.6 24.1 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.2 0 L 11.2 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-36.9" cy="3.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="15.6" cy="-33.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="21.2" cy="30.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ObsidianForge</text>
+</g>
+<g data-category="biomes" data-index="9" transform="translate(0 0)">
+<rect x="132" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 976)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26.4 -15.0 Q 0 -43.5 26.4 -15.0 L 19.5 21.0 Q 0 30.0 -19.5 21.0 Z" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -15.0 -3.0 Q 0 9.0 15.0 -3.0" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-38.1" cy="-8.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="26.1" cy="-29.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="12.1" cy="37.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AstralVault</text>
+</g>
+<g data-category="biomes" data-index="10" transform="translate(0 0)">
+<rect x="260" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 976)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22 -8 Q -17.6 -29.7 0 -24.2 Q 17.6 -29.7 22 -8 L 12.1 22 L -12.1 22 Z" fill="#e36c76" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-9.9" rx="6.2" ry="5.3" fill="#152438"/>
+<circle cx="-27.1" cy="-15.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="26.6" cy="-16.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="0.5" cy="31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">SolarBastion</text>
+</g>
+<g data-category="biomes" data-index="11" transform="translate(0 0)">
+<rect x="388" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 976)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -32.4 L 18.2 -8.4 L 14.9 18.7 L 0 31.2 L -14.9 18.7 L -18.2 -8.4 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -24.0 L 0 22.8" stroke="#152438" stroke-width="4"/>
+<circle cx="-22.9" cy="-23.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.0" cy="-8.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-9.1" cy="31.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AbyssalRift</text>
+</g>
+<g data-category="biomes" data-index="12" transform="translate(0 0)">
+<rect x="516" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 976)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="23.4" ry="15.1" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="13.5" ry="7.8" fill="#152438"/>
+<ellipse rx="5.2" ry="3.1" fill="#f0eee6"/>
+<circle cx="-15.9" cy="-31.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="35.0" cy="1.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-19.1" cy="29.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AetherSpire</text>
+</g>
+<g data-category="biomes" data-index="13" transform="translate(0 0)">
+<rect x="644" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 976)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.2 -11.2 Q -33.6 -25.2 -32.2 19.6" fill="none" stroke="#6dd8d0" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="-30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<path d="M 6.2 -11.2 Q 33.6 -25.2 32.2 19.6" fill="none" stroke="#6dd8d0" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<circle r="11.8" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<circle cx="-6.4" cy="-36.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.8" cy="12.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-28.3" cy="23.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrimsonMarsh</text>
+</g>
+<g data-category="biomes" data-index="14" transform="translate(0 0)">
+<rect x="772" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 976)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -27.6 -13.5 L 24.6 -13.5 L 19.5 21.6 L -20.4 21.6 Z" fill="#152438" stroke="#55c99d" stroke-width="4"/>
+<path d="M -19.8 0 L 19.2 0 M 0 -13.2 L 0 21.0" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="4.8" cy="-38.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="31.1" cy="23.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-35.9" cy="15.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">RunicSanctuary</text>
+</g>
+<g data-category="biomes" data-index="15" transform="translate(0 0)">
+<rect x="900" y="928" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 976)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="19.8" fill="none" stroke="#e9c16f" stroke-width="5"/>
+<circle r="12.8" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -22 0 L 22 0 M 0 -22 L 0 22" stroke="#e9c16f" stroke-width="2"/>
+<circle cx="12.6" cy="-28.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="18.2" cy="25.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.8" cy="3.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1036" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">StarlightGlade</text>
+</g>
+<g data-category="biomes" data-index="16" transform="translate(0 0)">
+<rect x="4" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1108)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.7 -14.4 L -4.3 -26.4 L 5.3 -10.8 L 20.6 -1.2 L 9.1 20.6 L -12.5 20.6 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -9.6 0 L 9.6 0" stroke="#152438" stroke-width="4"/>
+<circle cx="21.6" cy="-24.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="10.7" cy="31.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.4" cy="-6.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ShadowCatacomb</text>
+</g>
+<g data-category="biomes" data-index="17" transform="translate(0 0)">
+<rect x="132" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1108)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.9 -13.0 Q 0 -37.7 22.9 -13.0 L 16.9 18.2 Q 0 26.0 -16.9 18.2 Z" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -13.0 -2.6 Q 0 7.8 13.0 -2.6" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="29.7" cy="-18.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="1.2" cy="35.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.9" cy="-16.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VenomHollow</text>
+</g>
+<g data-category="biomes" data-index="18" transform="translate(0 0)">
+<rect x="260" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1108)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -28 -8 Q -22.4 -37.8 0 -30.8 Q 22.4 -37.8 28 -8 L 15.4 28 L -15.4 28 Z" fill="#e36c76" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-12.6" rx="7.8" ry="6.7" fill="#152438"/>
+<circle cx="35.7" cy="-9.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-9.6" cy="35.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-26.2" cy="-26.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">IronCitadel</text>
+</g>
+<g data-category="biomes" data-index="19" transform="translate(0 0)">
+<rect x="388" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1108)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -40.5 L 22.8 -10.5 L 18.6 23.4 L 0 39.0 L -18.6 23.4 L -22.8 -10.5 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -30.0 L 0 28.5" stroke="#152438" stroke-width="4"/>
+<circle cx="39.0" cy="1.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-20.7" cy="33.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-18.3" cy="-34.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">FrostPeak</text>
+</g>
+<g data-category="biomes" data-index="20" transform="translate(0 0)">
+<rect x="516" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1108)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="19.8" ry="12.8" fill="#ad8be7" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="11.4" ry="6.6" fill="#152438"/>
+<ellipse rx="4.4" ry="2.6" fill="#f0eee6"/>
+<circle cx="29.3" cy="10.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-23.4" cy="20.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-5.9" cy="-30.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ThunderPlateau</text>
+</g>
+<g data-category="biomes" data-index="21" transform="translate(0 0)">
+<rect x="644" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1108)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.3 -9.6 Q -28.8 -21.6 -27.6 16.8" fill="none" stroke="#6dd8d0" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="-25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<path d="M 5.3 -9.6 Q 28.8 -21.6 27.6 16.8" fill="none" stroke="#6dd8d0" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<circle r="10.1" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<circle cx="26.7" cy="19.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.1" cy="13.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="3.4" cy="-32.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AstralNexus</text>
+</g>
+<g data-category="biomes" data-index="22" transform="translate(0 0)">
+<rect x="772" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1108)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.9 -11.7 L 21.3 -11.7 L 16.9 18.7 L -17.7 18.7 Z" fill="#152438" stroke="#55c99d" stroke-width="4"/>
+<path d="M -17.2 0 L 16.6 0 M 0 -11.4 L 0 18.2" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="21.1" cy="28.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-34.7" cy="4.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="13.7" cy="-32.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">DawnCitadel</text>
+</g>
+<g data-category="biomes" data-index="23" transform="translate(0 0)">
+<rect x="900" y="1060" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1108)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="25.2" fill="none" stroke="#e9c16f" stroke-width="5"/>
+<circle r="16.2" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -28 0 L 28 0 M 0 -28 L 0 28" stroke="#e9c16f" stroke-width="2"/>
+<circle cx="12.7" cy="34.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-36.4" cy="-6.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="23.8" cy="-28.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1168" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">DuskHollow</text>
+</g>
+<g data-category="gear" data-index="0" transform="translate(0 0)">
+<rect x="4" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1240)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22 -8 Q -17.6 -29.7 0 -24.2 Q 17.6 -29.7 22 -8 L 12.1 22 L -12.1 22 Z" fill="#e9c16f" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-9.9" rx="6.2" ry="5.3" fill="#152438"/>
+<circle cx="19.1" cy="24.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.7" cy="4.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="11.6" cy="-28.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">WarDrum</text>
+</g>
+<g data-category="gear" data-index="1" transform="translate(0 0)">
+<rect x="132" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1240)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -32.4 L 18.2 -8.4 L 14.9 18.7 L 0 31.2 L -14.9 18.7 L -18.2 -8.4 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -24.0 L 0 22.8" stroke="#152438" stroke-width="4"/>
+<circle cx="11.8" cy="30.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.6" cy="-5.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="20.8" cy="-25.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AegisCoil</text>
+</g>
+<g data-category="gear" data-index="2" transform="translate(0 0)">
+<rect x="260" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1240)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="23.4" ry="15.1" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="13.5" ry="7.8" fill="#152438"/>
+<ellipse rx="5.2" ry="3.1" fill="#f0eee6"/>
+<circle cx="2.4" cy="34.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.5" cy="-15.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.0" cy="-19.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">PhaseBoots</text>
+</g>
+<g data-category="gear" data-index="3" transform="translate(0 0)">
+<rect x="388" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1240)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.2 -11.2 Q -33.6 -25.2 -32.2 19.6" fill="none" stroke="#e36c76" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="-30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<path d="M 6.2 -11.2 Q 33.6 -25.2 32.2 19.6" fill="none" stroke="#e36c76" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<circle r="11.8" fill="#152438" stroke="#e36c76" stroke-width="4"/>
+<circle cx="-8.3" cy="36.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-27.1" cy="-25.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="35.4" cy="-10.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">PrismLens</text>
+</g>
+<g data-category="gear" data-index="4" transform="translate(0 0)">
+<rect x="516" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1240)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -27.6 -13.5 L 24.6 -13.5 L 19.5 21.6 L -20.4 21.6 Z" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<path d="M -19.8 0 L 19.2 0 M 0 -13.2 L 0 21.0" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-19.5" cy="33.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-19.5" cy="-33.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="39.0" cy="-0.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ChronoSpindle</text>
+</g>
+<g data-category="gear" data-index="5" transform="translate(0 0)">
+<rect x="644" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1240)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="19.8" fill="none" stroke="#ad8be7" stroke-width="5"/>
+<circle r="12.8" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -22 0 L 22 0 M 0 -22 L 0 22" stroke="#ad8be7" stroke-width="2"/>
+<circle cx="-22.7" cy="21.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-7.0" cy="-30.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.6" cy="9.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">GreedEngine</text>
+</g>
+<g data-category="gear" data-index="6" transform="translate(0 0)">
+<rect x="772" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1240)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.7 -14.4 L -4.3 -26.4 L 5.3 -10.8 L 20.6 -1.2 L 9.1 20.6 L -12.5 20.6 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -9.6 0 L 9.6 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-29.7" cy="14.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="2.3" cy="-32.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="27.4" cy="18.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrystalCore</text>
+</g>
+<g data-category="gear" data-index="7" transform="translate(0 0)">
+<rect x="900" y="1192" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1240)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.9 -13.0 Q 0 -37.7 22.9 -13.0 L 16.9 18.2 Q 0 26.0 -16.9 18.2 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -13.0 -2.6 Q 0 7.8 13.0 -2.6" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-34.6" cy="5.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="12.5" cy="-32.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="22.0" cy="27.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1300" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">StormHarness</text>
+</g>
+<g data-category="gear" data-index="8" transform="translate(0 0)">
+<rect x="4" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1372)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -28 -8 Q -22.4 -37.8 0 -30.8 Q 22.4 -37.8 28 -8 L 15.4 28 L -15.4 28 Z" fill="#e9c16f" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-12.6" rx="7.8" ry="6.7" fill="#152438"/>
+<circle cx="-36.6" cy="-5.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="22.8" cy="-29.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="13.9" cy="34.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">TemporalOrb</text>
+</g>
+<g data-category="gear" data-index="9" transform="translate(0 0)">
+<rect x="132" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1372)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -40.5 L 22.8 -10.5 L 18.6 23.4 L 0 39.0 L -18.6 23.4 L -22.8 -10.5 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -30.0 L 0 28.5" stroke="#152438" stroke-width="4"/>
+<circle cx="-35.3" cy="-16.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="31.9" cy="-22.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="3.4" cy="38.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">BastionPlate</text>
+</g>
+<g data-category="gear" data-index="10" transform="translate(0 0)">
+<rect x="260" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1372)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="19.8" ry="12.8" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="11.4" ry="6.6" fill="#152438"/>
+<ellipse rx="4.4" ry="2.6" fill="#f0eee6"/>
+<circle cx="-23.0" cy="-20.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.5" cy="-9.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-6.4" cy="30.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VoidRing</text>
+</g>
+<g data-category="gear" data-index="11" transform="translate(0 0)">
+<rect x="388" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1372)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.3 -9.6 Q -28.8 -21.6 -27.6 16.8" fill="none" stroke="#e36c76" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="-25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<path d="M 5.3 -9.6 Q 28.8 -21.6 27.6 16.8" fill="none" stroke="#e36c76" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<circle r="10.1" fill="#152438" stroke="#e36c76" stroke-width="4"/>
+<circle cx="-17.0" cy="-28.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="33.0" cy="-0.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-16.0" cy="28.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ThunderGauntlet</text>
+</g>
+<g data-category="gear" data-index="12" transform="translate(0 0)">
+<rect x="516" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1372)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.9 -11.7 L 21.3 -11.7 L 16.9 18.7 L -17.7 18.7 Z" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<path d="M -17.2 0 L 16.6 0 M 0 -11.4 L 0 18.2" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-8.5" cy="-34.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="33.6" cy="9.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-25.2" cy="24.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">FrostMantle</text>
+</g>
+<g data-category="gear" data-index="13" transform="translate(0 0)">
+<rect x="644" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1372)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="25.2" fill="none" stroke="#ad8be7" stroke-width="5"/>
+<circle r="16.2" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -28 0 L 28 0 M 0 -28 L 0 28" stroke="#ad8be7" stroke-width="2"/>
+<circle cx="1.9" cy="-36.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="31.0" cy="20.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-33.0" cy="16.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ObsidianGreaves</text>
+</g>
+<g data-category="gear" data-index="14" transform="translate(0 0)">
+<rect x="772" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1372)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24.6 -18.0 L -5.4 -33.0 L 6.6 -13.5 L 25.8 -1.5 L 11.4 25.8 L -15.6 25.8 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 0 L 12.0 0" stroke="#152438" stroke-width="4"/>
+<circle cx="13.3" cy="-36.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="25.1" cy="29.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-38.4" cy="6.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AetherCrown</text>
+</g>
+<g data-category="gear" data-index="15" transform="translate(0 0)">
+<rect x="900" y="1324" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1372)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.4 -11.0 Q 0 -31.9 19.4 -11.0 L 14.3 15.4 Q 0 22.0 -14.3 15.4 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.0 -2.2 Q 0 6.6 11.0 -2.2" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="18.7" cy="-24.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="12.1" cy="28.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.8" cy="-3.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1432" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">CrimsonCloak</text>
+</g>
+<g data-category="gear" data-index="16" transform="translate(0 0)">
+<rect x="4" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1504)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24 -8 Q -19.2 -32.4 0 -26.4 Q 19.2 -32.4 24 -8 L 13.2 24 L -13.2 24 Z" fill="#e9c16f" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-10.8" rx="6.7" ry="5.8" fill="#152438"/>
+<circle cx="26.7" cy="-19.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="3.4" cy="32.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.1" cy="-13.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">RunicShield</text>
+</g>
+<g data-category="gear" data-index="17" transform="translate(0 0)">
+<rect x="132" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1504)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -35.1 L 19.8 -9.1 L 16.1 20.3 L 0 33.8 L -16.1 20.3 L -19.8 -9.1 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -26.0 L 0 24.7" stroke="#152438" stroke-width="4"/>
+<circle cx="33.1" cy="-11.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-6.7" cy="34.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-26.4" cy="-23.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">GaleGreaves</text>
+</g>
+<g data-category="gear" data-index="18" transform="translate(0 0)">
+<rect x="260" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1504)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="25.2" ry="16.2" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="14.6" ry="8.4" fill="#152438"/>
+<ellipse rx="5.6" ry="3.4" fill="#f0eee6"/>
+<circle cx="37.0" cy="-1.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-17.4" cy="32.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-19.6" cy="-31.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">StarlightPendant</text>
+</g>
+<g data-category="gear" data-index="19" transform="translate(0 0)">
+<rect x="388" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1504)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.6 -12.0 Q -36.0 -27.0 -34.5 21.0" fill="none" stroke="#e36c76" stroke-width="5.4" stroke-linecap="round"/>
+<circle cx="-32.4" cy="21.6" r="3.9" fill="#f0eee6"/>
+<path d="M 6.6 -12.0 Q 36.0 -27.0 34.5 21.0" fill="none" stroke="#e36c76" stroke-width="5.4" stroke-linecap="round"/>
+<circle cx="32.4" cy="21.6" r="3.9" fill="#f0eee6"/>
+<circle r="12.6" fill="#152438" stroke="#e36c76" stroke-width="4"/>
+<circle cx="37.7" cy="10.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-27.6" cy="27.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-10.1" cy="-37.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VenomBracers</text>
+</g>
+<g data-category="gear" data-index="20" transform="translate(0 0)">
+<rect x="516" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1504)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -20.2 -9.9 L 18.0 -9.9 L 14.3 15.8 L -15.0 15.8 Z" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<path d="M -14.5 0 L 14.1 0 M 0 -9.7 L 0 15.4" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="26.3" cy="16.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-27.4" cy="14.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="1.1" cy="-31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AstralAstrolabe</text>
+</g>
+<g data-category="gear" data-index="21" transform="translate(0 0)">
+<rect x="644" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1504)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="21.6" fill="none" stroke="#ad8be7" stroke-width="5"/>
+<circle r="13.9" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -24 0 L 24 0 M 0 -24 L 0 24" stroke="#ad8be7" stroke-width="2"/>
+<circle cx="21.6" cy="24.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.4" cy="6.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="10.7" cy="-31.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">IronPauldrons</text>
+</g>
+<g data-category="gear" data-index="22" transform="translate(0 0)">
+<rect x="772" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1504)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.3 -15.6 L -4.7 -28.6 L 5.7 -11.7 L 22.4 -1.3 L 9.9 22.4 L -13.5 22.4 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -10.4 0 L 10.4 0" stroke="#152438" stroke-width="4"/>
+<circle cx="14.2" cy="32.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-34.8" cy="-3.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="20.6" cy="-28.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">SunfireBelt</text>
+</g>
+<g data-category="gear" data-index="23" transform="translate(0 0)">
+<rect x="900" y="1456" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1504)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24.6 -14.0 Q 0 -40.6 24.6 -14.0 L 18.2 19.6 Q 0 28.0 -18.2 19.6 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -14.0 -2.8 Q 0 8.4 14.0 -2.8" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="4.5" cy="36.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-34.1" cy="-14.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.5" cy="-22.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1564" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ShadowHood</text>
+</g>
+<g data-category="gear" data-index="24" transform="translate(0 0)">
+<rect x="4" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1636)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -30 -8 Q -24.0 -40.5 0 -33.0 Q 24.0 -40.5 30 -8 L 16.5 30 L -16.5 30 Z" fill="#e9c16f" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-13.5" rx="8.4" ry="7.2" fill="#152438"/>
+<circle cx="-6.8" cy="38.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-29.9" cy="-25.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="36.6" cy="-13.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ArcaneCodex</text>
+</g>
+<g data-category="gear" data-index="25" transform="translate(0 0)">
+<rect x="132" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1636)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -29.7 L 16.7 -7.7 L 13.6 17.2 L 0 28.6 L -13.6 17.2 L -16.7 -7.7 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -22.0 L 0 20.9" stroke="#152438" stroke-width="4"/>
+<circle cx="-14.1" cy="27.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-16.9" cy="-26.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="31.0" cy="-1.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">TitanGauntlets</text>
+</g>
+<g data-category="gear" data-index="26" transform="translate(0 0)">
+<rect x="260" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1636)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="21.6" ry="13.9" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="12.5" ry="7.2" fill="#152438"/>
+<ellipse rx="4.8" ry="2.9" fill="#f0eee6"/>
+<circle cx="-22.9" cy="23.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-9.1" cy="-31.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.0" cy="8.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">DawnBlade</text>
+</g>
+<g data-category="gear" data-index="27" transform="translate(0 0)">
+<rect x="388" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1636)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.7 -10.4 Q -31.2 -23.4 -29.9 18.2" fill="none" stroke="#e36c76" stroke-width="4.7" stroke-linecap="round"/>
+<circle cx="-28.1" cy="18.7" r="3.4" fill="#f0eee6"/>
+<path d="M 5.7 -10.4 Q 31.2 -23.4 29.9 18.2" fill="none" stroke="#e36c76" stroke-width="4.7" stroke-linecap="round"/>
+<circle cx="28.1" cy="18.7" r="3.4" fill="#f0eee6"/>
+<circle r="10.9" fill="#152438" stroke="#e36c76" stroke-width="4"/>
+<circle cx="-30.6" cy="17.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="0.6" cy="-35.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.0" cy="18.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">GlacierHelm</text>
+</g>
+<g data-category="gear" data-index="28" transform="translate(0 0)">
+<rect x="516" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1636)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -25.8 -12.6 L 23.0 -12.6 L 18.2 20.2 L -19.0 20.2 Z" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<path d="M -18.5 0 L 17.9 0 M 0 -12.3 L 0 19.6" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-36.2" cy="7.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="11.4" cy="-35.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="24.8" cy="27.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">TempestBoots</text>
+</g>
+<g data-category="gear" data-index="29" transform="translate(0 0)">
+<rect x="644" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1636)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="27.0" fill="none" stroke="#ad8be7" stroke-width="5"/>
+<circle r="17.4" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -30 0 L 30 0 M 0 -30 L 0 30" stroke="#ad8be7" stroke-width="2"/>
+<circle cx="-38.9" cy="-3.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="22.4" cy="-31.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="16.5" cy="35.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">VoidAmulet</text>
+</g>
+<g data-category="gear" data-index="30" transform="translate(0 0)">
+<rect x="772" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1636)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -18.0 -13.2 L -4.0 -24.2 L 4.8 -9.9 L 18.9 -1.1 L 8.4 18.9 L -11.4 18.9 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -8.8 0 L 8.8 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-28.7" cy="-11.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="24.4" cy="-19.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="4.3" cy="30.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">GoldenCrown</text>
+</g>
+<g data-category="gear" data-index="31" transform="translate(0 0)">
+<rect x="900" y="1588" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1636)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.1 -12.0 Q 0 -34.8 21.1 -12.0 L 15.6 16.8 Q 0 24.0 -15.6 16.8 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 -2.4 Q 0 7.2 12.0 -2.4" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-25.6" cy="-20.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.8" cy="-11.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-5.2" cy="32.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1696" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">EmeraldCloak</text>
+</g>
+<g data-category="gear" data-index="32" transform="translate(0 0)">
+<rect x="4" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1768)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26 -8 Q -20.8 -35.1 0 -28.6 Q 20.8 -35.1 26 -8 L 14.3 26 L -14.3 26 Z" fill="#e9c16f" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-11.7" rx="7.3" ry="6.2" fill="#152438"/>
+<circle cx="-19.6" cy="-29.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.9" cy="-2.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-15.3" cy="31.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">SolarPauldrons</text>
+</g>
+<g data-category="gear" data-index="33" transform="translate(0 0)">
+<rect x="132" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1768)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -37.8 L 21.3 -9.8 L 17.4 21.8 L 0 36.4 L -17.4 21.8 L -21.3 -9.8 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -28.0 L 0 26.6" stroke="#152438" stroke-width="4"/>
+<circle cx="-10.8" cy="-35.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="36.1" cy="8.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-25.2" cy="27.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AbyssalHelm</text>
+</g>
+<g data-category="gear" data-index="34" transform="translate(0 0)">
+<rect x="260" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1768)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="27.0" ry="17.4" fill="#78c5ef" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="15.6" ry="9.0" fill="#152438"/>
+<ellipse rx="6.0" ry="3.6" fill="#f0eee6"/>
+<circle cx="-0.0" cy="-39.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="33.8" cy="19.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-33.8" cy="19.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">MagnetGloves</text>
+</g>
+<g data-category="gear" data-index="35" transform="translate(0 0)">
+<rect x="388" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1768)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -4.8 -8.8 Q -26.4 -19.8 -25.3 15.4" fill="none" stroke="#e36c76" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="-23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<path d="M 4.8 -8.8 Q 26.4 -19.8 25.3 15.4" fill="none" stroke="#e36c76" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<circle r="9.2" fill="#152438" stroke="#e36c76" stroke-width="4"/>
+<circle cx="9.1" cy="-29.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="21.1" cy="22.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.2" cy="7.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">StarlightMantle</text>
+</g>
+<g data-category="gear" data-index="36" transform="translate(0 0)">
+<rect x="516" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1768)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.1 -10.8 L 19.7 -10.8 L 15.6 17.3 L -16.3 17.3 Z" fill="#152438" stroke="#ed985d" stroke-width="4"/>
+<path d="M -15.8 0 L 15.4 0 M 0 -10.6 L 0 16.8" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="18.5" cy="-27.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="14.5" cy="29.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.9" cy="-2.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ArcaneOrb</text>
+</g>
+<g data-category="gear" data-index="37" transform="translate(0 0)">
+<rect x="644" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1768)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="23.4" fill="none" stroke="#ad8be7" stroke-width="5"/>
+<circle r="15.1" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -26 0 L 26 0 M 0 -26 L 0 26" stroke="#ad8be7" stroke-width="2"/>
+<circle cx="27.2" cy="-22.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="5.5" cy="34.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-32.7" cy="-12.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">FrostAmulet</text>
+</g>
+<g data-category="gear" data-index="38" transform="translate(0 0)">
+<rect x="772" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1768)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.0 -16.8 L -5.0 -30.8 L 6.2 -12.6 L 24.1 -1.4 L 10.6 24.1 L -14.6 24.1 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.2 0 L 11.2 0" stroke="#152438" stroke-width="4"/>
+<circle cx="34.3" cy="-13.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-5.1" cy="36.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-29.2" cy="-22.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">ThunderBelt</text>
+</g>
+<g data-category="gear" data-index="39" transform="translate(0 0)">
+<rect x="900" y="1720" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1768)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26.4 -15.0 Q 0 -43.5 26.4 -15.0 L 19.5 21.0 Q 0 30.0 -19.5 21.0 Z" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -15.0 -3.0 Q 0 9.0 15.0 -3.0" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="38.9" cy="-3.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-16.5" cy="35.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-22.4" cy="-31.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1828" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">AstralCrown</text>
+</g>
+<g data-category="weapons" data-index="0" transform="translate(0 0)">
+<rect x="4" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 1900)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="19.8" ry="12.8" fill="#55c99d" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="11.4" ry="6.6" fill="#152438"/>
+<ellipse rx="4.4" ry="2.6" fill="#f0eee6"/>
+<circle cx="13.1" cy="28.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.9" cy="-2.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="17.8" cy="-25.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Pistol</text>
+</g>
+<g data-category="weapons" data-index="1" transform="translate(0 0)">
+<rect x="132" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 1900)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.3 -9.6 Q -28.8 -21.6 -27.6 16.8" fill="none" stroke="#e9c16f" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="-25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<path d="M 5.3 -9.6 Q 28.8 -21.6 27.6 16.8" fill="none" stroke="#e9c16f" stroke-width="4.3" stroke-linecap="round"/>
+<circle cx="25.9" cy="17.3" r="3.1" fill="#f0eee6"/>
+<circle r="10.1" fill="#152438" stroke="#e9c16f" stroke-width="4"/>
+<circle cx="4.6" cy="32.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-30.6" cy="-12.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="26.0" cy="-20.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Shotgun</text>
+</g>
+<g data-category="weapons" data-index="2" transform="translate(0 0)">
+<rect x="260" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 1900)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.9 -11.7 L 21.3 -11.7 L 16.9 18.7 L -17.7 18.7 Z" fill="#152438" stroke="#ced9e4" stroke-width="4"/>
+<path d="M -17.2 0 L 16.6 0 M 0 -11.4 L 0 18.2" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-5.5" cy="34.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-27.2" cy="-22.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="32.7" cy="-12.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Orbit</text>
+</g>
+<g data-category="weapons" data-index="3" transform="translate(0 0)">
+<rect x="388" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 1900)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="25.2" fill="none" stroke="#78c5ef" stroke-width="5"/>
+<circle r="16.2" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -28 0 L 28 0 M 0 -28 L 0 28" stroke="#78c5ef" stroke-width="2"/>
+<circle cx="-16.2" cy="33.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-20.7" cy="-30.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="36.9" cy="-2.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Aura</text>
+</g>
+<g data-category="weapons" data-index="4" transform="translate(0 0)">
+<rect x="516" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 1900)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24.6 -18.0 L -5.4 -33.0 L 6.6 -13.5 L 25.8 -1.5 L 11.4 25.8 L -15.6 25.8 Z" fill="#e36c76" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 0 L 12.0 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-26.6" cy="28.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-11.4" cy="-37.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="38.0" cy="8.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Knife</text>
+</g>
+<g data-category="weapons" data-index="5" transform="translate(0 0)">
+<rect x="644" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 1900)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.4 -11.0 Q 0 -31.9 19.4 -11.0 L 14.3 15.4 Q 0 22.0 -14.3 15.4 Z" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.0 -2.2 Q 0 6.6 11.0 -2.2" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-26.8" cy="15.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-0.0" cy="-31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="26.8" cy="15.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Lightning</text>
+</g>
+<g data-category="weapons" data-index="6" transform="translate(0 0)">
+<rect x="772" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 1900)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24 -8 Q -19.2 -32.4 0 -26.4 Q 19.2 -32.4 24 -8 L 13.2 24 L -13.2 24 Z" fill="#ad8be7" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-10.8" rx="6.7" ry="5.8" fill="#152438"/>
+<circle cx="-32.2" cy="7.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="9.6" cy="-31.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="22.5" cy="24.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Boomerang</text>
+</g>
+<g data-category="weapons" data-index="7" transform="translate(0 0)">
+<rect x="900" y="1852" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 1900)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -35.1 L 19.8 -9.1 L 16.1 20.3 L 0 33.8 L -16.1 20.3 L -19.8 -9.1 Z" fill="#6dd8d0" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -26.0 L 0 24.7" stroke="#152438" stroke-width="4"/>
+<circle cx="-34.9" cy="-2.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="19.6" cy="-29.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="15.3" cy="31.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="1960" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Mine</text>
+</g>
+<g data-category="fusions" data-index="0" transform="translate(0 0)">
+<rect x="4" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 2032)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -20.2 -9.9 L 18.0 -9.9 L 14.3 15.8 L -15.0 15.8 Z" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<path d="M -14.5 0 L 14.1 0 M 0 -9.7 L 0 15.4" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="6.4" cy="30.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-29.5" cy="-9.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="23.0" cy="-20.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion01</text>
+</g>
+<g data-category="fusions" data-index="1" transform="translate(0 0)">
+<rect x="132" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 2032)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="21.6" fill="none" stroke="#55c99d" stroke-width="5"/>
+<circle r="13.9" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -24 0 L 24 0 M 0 -24 L 0 24" stroke="#55c99d" stroke-width="2"/>
+<circle cx="-2.9" cy="32.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-27.0" cy="-18.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.9" cy="-13.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion02</text>
+</g>
+<g data-category="fusions" data-index="2" transform="translate(0 0)">
+<rect x="260" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 2032)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.3 -15.6 L -4.7 -28.6 L 5.7 -11.7 L 22.4 -1.3 L 9.9 22.4 L -13.5 22.4 Z" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -10.4 0 L 10.4 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-13.1" cy="32.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-21.5" cy="-27.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="34.7" cy="-4.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion03</text>
+</g>
+<g data-category="fusions" data-index="3" transform="translate(0 0)">
+<rect x="388" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 2032)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -24.6 -14.0 Q 0 -40.6 24.6 -14.0 L 18.2 19.6 Q 0 28.0 -18.2 19.6 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -14.0 -2.8 Q 0 8.4 14.0 -2.8" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-23.3" cy="28.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-13.3" cy="-34.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="36.5" cy="5.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion04</text>
+</g>
+<g data-category="fusions" data-index="4" transform="translate(0 0)">
+<rect x="516" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 2032)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -30 -8 Q -24.0 -40.5 0 -33.0 Q 24.0 -40.5 30 -8 L 16.5 30 L -16.5 30 Z" fill="#78c5ef" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-13.5" rx="8.4" ry="7.2" fill="#152438"/>
+<circle cx="-32.3" cy="21.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-2.7" cy="-38.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="35.1" cy="17.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion05</text>
+</g>
+<g data-category="fusions" data-index="5" transform="translate(0 0)">
+<rect x="644" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 2032)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -29.7 L 16.7 -7.7 L 13.6 17.2 L 0 28.6 L -13.6 17.2 L -16.7 -7.7 Z" fill="#e36c76" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -22.0 L 0 20.9" stroke="#152438" stroke-width="4"/>
+<circle cx="-29.6" cy="9.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="7.0" cy="-30.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="22.7" cy="21.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion06</text>
+</g>
+<g data-category="fusions" data-index="6" transform="translate(0 0)">
+<rect x="772" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 2032)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="21.6" ry="13.9" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="12.5" ry="7.2" fill="#152438"/>
+<ellipse rx="4.8" ry="2.9" fill="#f0eee6"/>
+<circle cx="-33.0" cy="0.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="16.5" cy="-28.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="16.5" cy="28.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion07</text>
+</g>
+<g data-category="fusions" data-index="7" transform="translate(0 0)">
+<rect x="900" y="1984" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 2032)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -5.7 -10.4 Q -31.2 -23.4 -29.9 18.2" fill="none" stroke="#ad8be7" stroke-width="4.7" stroke-linecap="round"/>
+<circle cx="-28.1" cy="18.7" r="3.4" fill="#f0eee6"/>
+<path d="M 5.7 -10.4 Q 31.2 -23.4 29.9 18.2" fill="none" stroke="#ad8be7" stroke-width="4.7" stroke-linecap="round"/>
+<circle cx="28.1" cy="18.7" r="3.4" fill="#f0eee6"/>
+<circle r="10.9" fill="#152438" stroke="#ad8be7" stroke-width="4"/>
+<circle cx="-33.5" cy="-10.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="25.6" cy="-23.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="7.9" cy="34.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="2092" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion08</text>
+</g>
+<g data-category="fusions" data-index="8" transform="translate(0 0)">
+<rect x="4" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 2164)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -25.8 -12.6 L 23.0 -12.6 L 18.2 20.2 L -19.0 20.2 Z" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<path d="M -18.5 0 L 17.9 0 M 0 -12.3 L 0 19.6" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-30.7" cy="-20.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="33.3" cy="-16.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-2.6" cy="36.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion09</text>
+</g>
+<g data-category="fusions" data-index="9" transform="translate(0 0)">
+<rect x="132" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 2164)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="27.0" fill="none" stroke="#55c99d" stroke-width="5"/>
+<circle r="17.4" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -30 0 L 30 0 M 0 -30 L 0 30" stroke="#55c99d" stroke-width="2"/>
+<circle cx="-24.5" cy="-30.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="38.5" cy="-6.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-14.0" cy="36.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion10</text>
+</g>
+<g data-category="fusions" data-index="10" transform="translate(0 0)">
+<rect x="260" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 2164)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -18.0 -13.2 L -4.0 -24.2 L 4.8 -9.9 L 18.9 -1.1 L 8.4 18.9 L -11.4 18.9 Z" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -8.8 0 L 8.8 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-11.6" cy="-28.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.7" cy="4.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-19.1" cy="24.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion11</text>
+</g>
+<g data-category="fusions" data-index="11" transform="translate(0 0)">
+<rect x="388" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 2164)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -21.1 -12.0 Q 0 -34.8 21.1 -12.0 L 15.6 16.8 Q 0 24.0 -15.6 16.8 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -12.0 -2.4 Q 0 7.2 12.0 -2.4" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-2.9" cy="-32.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="29.9" cy="13.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-27.0" cy="18.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion12</text>
+</g>
+<g data-category="fusions" data-index="12" transform="translate(0 0)">
+<rect x="516" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 2164)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26 -8 Q -20.8 -35.1 0 -28.6 Q 20.8 -35.1 26 -8 L 14.3 26 L -14.3 26 Z" fill="#78c5ef" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-11.7" rx="7.3" ry="6.2" fill="#152438"/>
+<circle cx="7.3" cy="-34.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="26.0" cy="23.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-33.3" cy="10.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion13</text>
+</g>
+<g data-category="fusions" data-index="13" transform="translate(0 0)">
+<rect x="644" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 2164)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -37.8 L 21.3 -9.8 L 17.4 21.8 L 0 36.4 L -17.4 21.8 L -21.3 -9.8 Z" fill="#e36c76" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -28.0 L 0 26.6" stroke="#152438" stroke-width="4"/>
+<circle cx="17.9" cy="-32.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="19.1" cy="31.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-37.0" cy="0.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion14</text>
+</g>
+<g data-category="fusions" data-index="14" transform="translate(0 0)">
+<rect x="772" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 2164)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="27.0" ry="17.4" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="15.6" ry="9.0" fill="#152438"/>
+<ellipse rx="6.0" ry="3.6" fill="#f0eee6"/>
+<circle cx="28.1" cy="-27.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="9.4" cy="37.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-37.5" cy="-10.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion15</text>
+</g>
+<g data-category="fusions" data-index="15" transform="translate(0 0)">
+<rect x="900" y="2116" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 2164)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -4.8 -8.8 Q -26.4 -19.8 -25.3 15.4" fill="none" stroke="#ad8be7" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="-23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<path d="M 4.8 -8.8 Q 26.4 -19.8 25.3 15.4" fill="none" stroke="#ad8be7" stroke-width="4.0" stroke-linecap="round"/>
+<circle cx="23.8" cy="15.8" r="2.9" fill="#f0eee6"/>
+<circle r="9.2" fill="#152438" stroke="#ad8be7" stroke-width="4"/>
+<circle cx="27.6" cy="-14.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-1.6" cy="31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-26.0" cy="-16.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="2224" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion16</text>
+</g>
+<g data-category="fusions" data-index="16" transform="translate(0 0)">
+<rect x="4" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 2296)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.1 -10.8 L 19.7 -10.8 L 15.6 17.3 L -16.3 17.3 Z" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<path d="M -15.8 0 L 15.4 0 M 0 -10.6 L 0 16.8" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="32.5" cy="-5.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-11.3" cy="31.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-21.2" cy="-25.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion17</text>
+</g>
+<g data-category="fusions" data-index="17" transform="translate(0 0)">
+<rect x="132" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 2296)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="23.4" fill="none" stroke="#55c99d" stroke-width="5"/>
+<circle r="15.1" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -26 0 L 26 0 M 0 -26 L 0 26" stroke="#55c99d" stroke-width="2"/>
+<circle cx="34.7" cy="4.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-21.1" cy="28.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-13.7" cy="-32.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion18</text>
+</g>
+<g data-category="fusions" data-index="18" transform="translate(0 0)">
+<rect x="260" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 2296)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -23.0 -16.8 L -5.0 -30.8 L 6.2 -12.6 L 24.1 -1.4 L 10.6 24.1 L -14.6 24.1 Z" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -11.2 0 L 11.2 0" stroke="#152438" stroke-width="4"/>
+<circle cx="33.8" cy="15.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-29.9" cy="21.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-3.9" cy="-36.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion19</text>
+</g>
+<g data-category="fusions" data-index="19" transform="translate(0 0)">
+<rect x="388" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 2296)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -26.4 -15.0 Q 0 -43.5 26.4 -15.0 L 19.5 21.0 Q 0 30.0 -19.5 21.0 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -15.0 -3.0 Q 0 9.0 15.0 -3.0" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="29.4" cy="25.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-36.9" cy="12.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="7.4" cy="-38.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion20</text>
+</g>
+<g data-category="fusions" data-index="20" transform="translate(0 0)">
+<rect x="516" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(576 2296)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22 -8 Q -17.6 -29.7 0 -24.2 Q 17.6 -29.7 22 -8 L 12.1 22 L -12.1 22 Z" fill="#78c5ef" stroke="#f0eee6" stroke-opacity=".72" stroke-width="2"/>
+<ellipse cx="0" cy="-9.9" rx="6.2" ry="5.3" fill="#152438"/>
+<circle cx="16.4" cy="26.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.0" cy="1.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="14.6" cy="-27.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="576" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion21</text>
+</g>
+<g data-category="fusions" data-index="21" transform="translate(0 0)">
+<rect x="644" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(704 2296)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M 0 -32.4 L 18.2 -8.4 L 14.9 18.7 L 0 31.2 L -14.9 18.7 L -18.2 -8.4 Z" fill="#e36c76" stroke="#f0eee6" stroke-width="2"/>
+<path d="M 0 -24.0 L 0 22.8" stroke="#152438" stroke-width="4"/>
+<circle cx="8.5" cy="31.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-31.9" cy="-8.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="23.3" cy="-23.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="704" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion22</text>
+</g>
+<g data-category="fusions" data-index="22" transform="translate(0 0)">
+<rect x="772" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(832 2296)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<ellipse rx="23.4" ry="15.1" fill="#ed985d" stroke="#f0eee6" stroke-width="2"/>
+<ellipse rx="13.5" ry="7.8" fill="#152438"/>
+<ellipse rx="5.2" ry="3.1" fill="#f0eee6"/>
+<circle cx="-1.2" cy="35.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-29.7" cy="-18.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="30.9" cy="-16.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="832" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion23</text>
+</g>
+<g data-category="fusions" data-index="23" transform="translate(0 0)">
+<rect x="900" y="2248" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(960 2296)">
+<ellipse cx="0" cy="27" rx="24.6" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -6.2 -11.2 Q -33.6 -25.2 -32.2 19.6" fill="none" stroke="#ad8be7" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="-30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<path d="M 6.2 -11.2 Q 33.6 -25.2 32.2 19.6" fill="none" stroke="#ad8be7" stroke-width="5.0" stroke-linecap="round"/>
+<circle cx="30.2" cy="20.2" r="3.6" fill="#f0eee6"/>
+<circle r="11.8" fill="#152438" stroke="#ad8be7" stroke-width="4"/>
+<circle cx="-12.0" cy="35.0" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-24.3" cy="-27.9" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="36.3" cy="-7.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="960" y="2356" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion24</text>
+</g>
+<g data-category="fusions" data-index="24" transform="translate(0 0)">
+<rect x="4" y="2380" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(64 2428)">
+<ellipse cx="0" cy="27" rx="26.4" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -27.6 -13.5 L 24.6 -13.5 L 19.5 21.6 L -20.4 21.6 Z" fill="#152438" stroke="#6dd8d0" stroke-width="4"/>
+<path d="M -19.8 0 L 19.2 0 M 0 -13.2 L 0 21.0" stroke="#f0eee6" stroke-width="3"/>
+<circle cx="-22.9" cy="31.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-15.9" cy="-35.6" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="38.8" cy="4.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="64" y="2488" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion25</text>
+</g>
+<g data-category="fusions" data-index="25" transform="translate(0 0)">
+<rect x="132" y="2380" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(192 2428)">
+<ellipse cx="0" cy="27" rx="19.4" ry="5" fill="#050a12" opacity=".58"/>
+<circle r="19.8" fill="none" stroke="#55c99d" stroke-width="5"/>
+<circle r="12.8" fill="none" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -22 0 L 22 0 M 0 -22 L 0 22" stroke="#55c99d" stroke-width="2"/>
+<circle cx="-24.8" cy="18.7" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="-3.8" cy="-30.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="28.5" cy="12.1" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="192" y="2488" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion26</text>
+</g>
+<g data-category="fusions" data-index="26" transform="translate(0 0)">
+<rect x="260" y="2380" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(320 2428)">
+<ellipse cx="0" cy="27" rx="21.1" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -19.7 -14.4 L -4.3 -26.4 L 5.3 -10.8 L 20.6 -1.2 L 9.1 20.6 L -12.5 20.6 Z" fill="#e9c16f" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -9.6 0 L 9.6 0" stroke="#152438" stroke-width="4"/>
+<circle cx="-31.0" cy="11.3" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="5.7" cy="-32.5" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="25.3" cy="21.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="320" y="2488" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion27</text>
+</g>
+<g data-category="fusions" data-index="27" transform="translate(0 0)">
+<rect x="388" y="2380" width="120" height="124" rx="10" fill="#0d1a2a" stroke="#30455b" stroke-width="1"/>
+<g transform="translate(448 2428)">
+<ellipse cx="0" cy="27" rx="22.9" ry="5" fill="#050a12" opacity=".58"/>
+<path d="M -22.9 -13.0 Q 0 -37.7 22.9 -13.0 L 16.9 18.2 Q 0 26.0 -16.9 18.2 Z" fill="#ced9e4" stroke="#f0eee6" stroke-width="2"/>
+<path d="M -13.0 -2.6 Q 0 7.8 13.0 -2.6" fill="none" stroke="#152438" stroke-width="3"/>
+<circle cx="-35.0" cy="1.8" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="15.9" cy="-31.2" r="2.6" fill="#f0eee6" opacity=".72"/>
+<circle cx="19.1" cy="29.4" r="2.6" fill="#f0eee6" opacity=".72"/>
+</g>
+<text x="448" y="2488" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#dbe5ed">Fusion28</text>
+</g>
+</svg>
