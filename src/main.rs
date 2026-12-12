@@ -4539,6 +4539,123 @@ fn draw_boss_signature(
     }
 }
 
+
+// Eleven enemy constructions receive anatomical secondary masses, articulated
+// appendages and material seams. The base archetype remains gameplay-owned.
+fn draw_enemy_anatomy_v9(pos: Vec2, r: f32, kind: EnemyKind, dir: Vec2, body: mq::Color, time: f32) {
+    let side=Vec2::new(-dir.y,dir.x);
+    let dark=shade(body,0.42,1.0);
+    let plate=shade(body,1.18,1.0);
+    let glint=mq::Color::new(0.90,0.96,1.0,0.82);
+    let gait=(time*9.0+pos.x*0.02).sin();
+    match kind {
+        EnemyKind::Chaser => {
+            for s in [-1.0f32,1.0] {
+                let hip=pos-dir*r*0.22+side*s*r*0.34;
+                let knee=hip-dir*r*0.32+side*s*r*0.12+Vec2::new(0.0,gait*r*0.08);
+                let claw=knee-dir*r*0.30+side*s*r*0.10;
+                draw_art_segment(hip,knee,r*0.16,dark,plate);
+                draw_art_segment(knee,claw,r*0.10,plate,glint);
+                draw_art_plate(pos-dir*r*0.42+side*s*r*0.22,r*0.18,4,dir.y.atan2(dir.x),dark,plate);
+            }
+            mq::draw_ellipse(pos.x+dir.x*r*0.16,pos.y+dir.y*r*0.16,r*0.44,r*0.24,dir.y.atan2(dir.x),plate);
+        }
+        EnemyKind::Runner => {
+            for s in [-1.0f32,1.0] {
+                let hip=pos-dir*r*0.12+side*s*r*0.30;
+                let foot=hip-dir*r*(0.78+gait*0.12)+Vec2::new(0.0,r*0.16);
+                draw_art_segment(hip,foot,r*0.13,dark,plate);
+                draw_art_plate(foot,r*0.13,4,dir.y.atan2(dir.x),dark,glint);
+            }
+            draw_art_segment(pos-dir*r*0.58,pos-dir*r*1.35+side*r*0.20,r*0.12,dark,plate);
+            for i in 0..3 { let p=pos-dir*r*(0.35+i as f32*0.23); draw_art_plate(p,r*0.12,3,dir.y.atan2(dir.x),plate,glint); }
+        }
+        EnemyKind::Tank => {
+            draw_art_plate(pos-dir*r*0.20,r*0.74,7,time*0.06,dark,plate);
+            for s in [-1.0f32,1.0] {
+                let p=pos+side*s*r*0.64;
+                draw_art_plate(p,r*0.36,5,dir.y.atan2(dir.x),plate,glint);
+                draw_art_segment(p+dir*r*0.1,p+dir*r*0.52,r*0.18,dark,plate);
+            }
+            mq::draw_line(pos.x-r*0.32,pos.y-r*0.18,pos.x+r*0.32,pos.y+r*0.18,2.0,fade(glint,0.5));
+        }
+        EnemyKind::Elite => {
+            for s in [-1.0f32,1.0] {
+                let shoulder=pos+side*s*r*0.55-dir*r*0.12;
+                let claw=shoulder+dir*r*0.62+side*s*r*0.28;
+                draw_art_segment(shoulder,claw,r*0.17,dark,plate);
+                draw_art_plate(shoulder,r*0.26,5,time*0.1,plate,glint);
+            }
+            for i in 0..4 { let a=-1.2+i as f32*0.8; let p=pos+Vec2::from_angle(a)*r*0.92; draw_art_plate(p,r*0.18,3,a,plate,glint); }
+        }
+        EnemyKind::Boss => {
+            for s in [-1.0f32,1.0] {
+                let shoulder=pos+side*s*r*0.66-dir*r*0.20;
+                let elbow=shoulder+side*s*r*0.36+dir*r*0.28;
+                let fist=elbow+dir*r*0.42+side*s*r*0.20;
+                draw_art_segment(shoulder,elbow,r*0.30,dark,plate);
+                draw_art_segment(elbow,fist,r*0.25,plate,glint);
+                draw_art_plate(fist,r*0.26,5,dir.y.atan2(dir.x),dark,glint);
+                draw_art_plate(shoulder,r*0.38,6,0.0,plate,glint);
+                let hip=pos-dir*r*0.18+side*s*r*0.42;
+                draw_art_segment(hip,hip+Vec2::new(side.x*s*r*0.30,r*0.75),r*0.25,dark,plate);
+            }
+            draw_art_plate(pos,r*0.52,6,time*0.12,shade(body,0.62,1.0),glint);
+        }
+        EnemyKind::EmberHound => {
+            for s in [-1.0f32,1.0] {
+                let shoulder=pos-dir*r*0.18+side*s*r*0.36;
+                let paw=shoulder+dir*r*0.26+Vec2::new(0.0,r*0.60+gait*r*0.08);
+                draw_art_segment(shoulder,paw,r*0.14,dark,plate);
+                mq::draw_ellipse(paw.x,paw.y,r*0.22,r*0.13,0.0,dark);
+            }
+            let muzzle=pos+dir*r*0.70;
+            mq::draw_ellipse(muzzle.x,muzzle.y,r*0.34,r*0.22,dir.y.atan2(dir.x),plate);
+            draw_art_segment(pos-dir*r*0.60,pos-dir*r*1.05+side*r*0.34,r*0.12,dark,plate);
+        }
+        EnemyKind::BriarGuard => {
+            for i in 0..6 { let a=i as f32*std::f32::consts::TAU/6.0+time*0.08; let d=Vec2::from_angle(a); let root=pos+d*r*0.48; let tip=pos+d*r*1.30; draw_art_segment(root,tip,r*0.11,dark,plate); mq::draw_circle(tip.x,tip.y,r*0.07,glint); }
+            draw_art_plate(pos,r*0.48,6,time*0.05,shade(body,0.65,1.0),plate);
+        }
+        EnemyKind::FrostWisp => {
+            for s in [-1.0f32,1.0] {
+                let start=pos+side*s*r*0.24;
+                let end=pos-dir*r*0.80+side*s*r*0.88+Vec2::new(0.0,gait*r*0.12);
+                draw_art_segment(start,end,r*0.13,shade(body,0.65,1.0),glint);
+                draw_art_plate(end,r*0.22,4,time*0.2,plate,glint);
+            }
+            mq::draw_ellipse(pos.x,pos.y,r*0.40,r*0.62,dir.y.atan2(dir.x),fade(glint,0.52));
+        }
+        EnemyKind::RiftStalker => {
+            for s in [-1.0f32,1.0] {
+                let shoulder=pos+side*s*r*0.28;
+                let wrist=shoulder+dir*r*0.48+side*s*r*0.62;
+                let claw=wrist+dir*r*0.42+side*s*r*0.12;
+                draw_art_segment(shoulder,wrist,r*0.12,dark,plate);
+                draw_art_segment(wrist,claw,r*0.08,plate,glint);
+                for k in 0..2 { let tip=claw+side*s*r*(0.12+k as f32*0.10); mq::draw_line(claw.x,claw.y,tip.x+dir.x*r*0.20,tip.y+dir.y*r*0.20,1.5,glint); }
+            }
+            mq::draw_ellipse(pos.x-dir.x*r*0.28,pos.y-dir.y*r*0.28,r*0.30,r*0.68,dir.y.atan2(dir.x),dark);
+        }
+        EnemyKind::ArchiveSentinel => {
+            for i in 0..4 { let a=time*0.35+i as f32*std::f32::consts::FRAC_PI_2; let d=Vec2::from_angle(a); let p=pos+d*r*0.92; draw_art_plate(p,r*0.25,4,a,plate,glint); mq::draw_line(pos.x,pos.y,p.x,p.y,1.4,fade(glint,0.42)); }
+            draw_art_plate(pos,r*0.40,8,time*0.12,dark,plate);
+        }
+        EnemyKind::CrimsonDuelist => {
+            for s in [-1.0f32,1.0] {
+                let hip=pos-dir*r*0.12+side*s*r*0.24;
+                let knee=hip+Vec2::new(0.0,r*0.34)+dir*r*0.14;
+                let boot=knee+dir*r*0.18+Vec2::new(0.0,r*0.24);
+                draw_art_segment(hip,knee,r*0.14,dark,plate);
+                draw_art_segment(knee,boot,r*0.12,plate,glint);
+                let shoulder=pos+side*s*r*0.42;
+                draw_art_segment(shoulder,shoulder+dir*r*0.42+side*s*r*0.18,r*0.12,dark,plate);
+            }
+            draw_art_plate(pos-dir*r*0.18,r*0.34,5,dir.y.atan2(dir.x),plate,glint);
+        }
+    }
+}
+
 fn draw_enemy_model(
     pos: Vec2,
     radius: f32,
@@ -4730,6 +4847,7 @@ fn draw_enemy_model(
             );
         }
     }
+    draw_enemy_anatomy_v9(pos, radius, kind, dir, body, time);
 }
 
 fn mix(a: mq::Color, b: mq::Color, t: f32) -> mq::Color {
