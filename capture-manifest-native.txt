@@ -1,7 +1,0 @@
-﻿Captured: 2026-12-12 09:08:46 +07:00
-Requested mode: native
-Primary display: 1920x1200
-System DPI: 120 DPI (125%)
-Requested demos: menu, profile, title, loadout, run, curse, crystal, storm, weapons, levelup, bossfight, hazard, pause, victory, endless, gameover, meta, perf
-Successfully captured: menu, profile, title, loadout, run, curse, crystal, storm, weapons, levelup, bossfight, hazard, pause, victory, endless, gameover, meta, perf
-Capture count: 18/18

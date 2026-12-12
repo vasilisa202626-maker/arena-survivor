@@ -13,3 +13,5 @@ balance-results-*.jsonl
 # Сборки и архивы
 /dist/
 *.tar.gz
+arena-performance.csv
+capture-manifest-native.txt
