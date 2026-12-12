@@ -49,8 +49,8 @@ These distinctions are recorded so the package does not overstate what is in the
 ## Verification and release
 
 - Nine new presentation tests were added in src/visual.rs; no test run result is claimed in this report.
-- Rust build/fmt/clippy, runtime captures, 1440p/4K and 60-second performance checks were not generated as part of this handoff. No screenshots, benchmark files or test logs are attached.
-- A branch-scoped packaging workflow is included to create a full source ZIP and Git bundle from v9.0.0-work. It performs packaging only; it does not create a release or tag.
+- `cargo check --release --locked` completed successfully in the branch packaging workflow. Unit tests, clippy, runtime captures, 1440p/4K and 60-second performance checks were not run for this handoff. No screenshots, benchmark files, test logs or 4K outputs are attached.
+- A branch-scoped workflow performs the release compile check, deterministic asset regeneration/reproducibility check, and creates the full source ZIP and Git bundle from v9.0.0-work. It does not run unit tests or create a release/tag.
 - The branch must be built and visually accepted by the project owner before merge/release.
 
 Disposition: implementation package on v9.0.0-work; runtime/toolchain acceptance is left to the owner. Do not merge to main or create tag 9.0.0 from this report alone.
