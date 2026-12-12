@@ -485,6 +485,7 @@ mod tests {
             HeroAction::Attack,
             HeroAction::Hurt,
             HeroAction::Death,
+            HeroAction::Victory,
         ];
         for character in CharacterKind::ALL {
             for action in actions {
@@ -778,4 +779,105 @@ mod tests {
                 .all(|other| other.rotation_speed != profile.rotation_speed));
         }
     }
+
+    #[test]
+    fn v9_hero_victory_envelopes_are_bounded() {
+        for character in CharacterKind::ALL {
+            let pose = hero_animation(character, HeroAction::Victory, 4.75);
+            assert!(pose.bob.abs() <= 0.2);
+            assert!(pose.lean.abs() <= 0.5);
+            assert!((0.6..=1.2).contains(&pose.squash));
+            assert_eq!(pose.alpha, 1.0);
+        }
+    }
+
+    #[test]
+    fn v9_all_hero_actions_produce_finite_motion() {
+        let actions = [
+            HeroAction::Idle, HeroAction::Run, HeroAction::Dash, HeroAction::Attack,
+            HeroAction::Hurt, HeroAction::Death, HeroAction::Victory,
+        ];
+        for character in CharacterKind::ALL {
+            for action in actions {
+                let pose = hero_animation(character, action, 19.25);
+                assert!(pose.bob.is_finite() && pose.lean.is_finite());
+                assert!(pose.squash.is_finite() && pose.cloak.is_finite());
+                assert!(pose.recoil.is_finite() && pose.trail.is_finite());
+            }
+        }
+    }
+
+    #[test]
+    fn v9_all_seven_heroes_have_different_idle_envelopes() {
+        let poses: Vec<HeroAnimation> = CharacterKind::ALL
+            .into_iter()
+            .map(|hero| hero_animation(hero, HeroAction::Idle, 2.37))
+            .collect();
+        for (index, pose) in poses.iter().enumerate() {
+            assert!(poses[..index].iter().all(|other| {
+                (other.bob - pose.bob).abs() > 0.00001
+                    || (other.cloak - pose.cloak).abs() > 0.00001
+                    || (other.lean - pose.lean).abs() > 0.00001
+            }));
+        }
+    }
+
+    #[test]
+    fn v9_weather_profile_covers_all_twenty_four_biomes() {
+        for (index, biome) in BiomeKind::ALL.into_iter().enumerate() {
+            assert_eq!(biome_visual_profile(biome).weather_variant, index as u8);
+        }
+    }
+
+    #[test]
+    fn v9_floor_patterns_stay_inside_the_seven_pattern_catalog() {
+        for biome in BiomeKind::ALL {
+            assert!(biome_visual_profile(biome).floor_pattern < 7);
+        }
+    }
+
+    #[test]
+    fn v9_fusion_catalog_has_twenty_eight_valid_profiles() {
+        for index in 0..28 {
+            let profile = fusion_vfx_profile(index);
+            assert!(profile.particles > 0);
+            assert!(profile.radius > 0.0 && profile.duration > 0.0);
+            assert!(profile.rings > 0 && profile.rays > 0);
+            assert!((0.0..=2.0).contains(&profile.intensity));
+        }
+    }
+
+    #[test]
+    fn v9_fusion_profiles_keep_distinct_radius_duration_pairs() {
+        let profiles: Vec<VfxProfile> = (0..28).map(fusion_vfx_profile).collect();
+        for (index, profile) in profiles.iter().enumerate() {
+            assert!(profiles[..index].iter().all(|other| {
+                (other.radius - profile.radius).abs() > f32::EPSILON
+                    || (other.duration - profile.duration).abs() > f32::EPSILON
+            }));
+        }
+    }
+
+    #[test]
+    fn v9_all_thirty_boss_visual_profiles_have_valid_geometry() {
+        for index in 0..30 {
+            let profile = boss_profile(index);
+            assert!((5..=11).contains(&profile.sides));
+            assert!((3..=10).contains(&profile.crown_points));
+            assert!((1..=5).contains(&profile.orbit_count));
+            assert!(profile.orbit_radius > 0.0);
+            assert!(profile.rotation_speed.is_finite());
+        }
+    }
+
+    #[test]
+    fn v9_all_eight_weapon_vfx_have_nonzero_budgets() {
+        for weapon in WeaponKind::ALL {
+            let profile = weapon_vfx_profile(weapon);
+            assert!(profile.particles > 0 && profile.rings > 0 && profile.rays > 0);
+            assert!(profile.radius > 0.0 && profile.duration > 0.0);
+            assert!(profile.intensity > 0.0);
+        }
+    }
+
 }
