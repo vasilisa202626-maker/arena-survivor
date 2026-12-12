@@ -912,7 +912,7 @@ async fn main() {
                     }
                     if mq::is_key_pressed(mq::KeyCode::Q){*slot=0;}
                     if mq::is_key_pressed(mq::KeyCode::E){*slot=1;}
-                    if mq::is_key_pressed(mq::KeyCode::F){*filter=(*filter+1)%3;*page=0;*gear_cursor=0;}
+                    if mq::is_key_pressed(mq::KeyCode::V){*filter=(*filter+1)%3;*page=0;*gear_cursor=0;}
                     if mq::is_key_pressed(mq::KeyCode::Tab){
                         let pages=loadout_page_count(&meta,CharacterKind::ALL[*selected],*filter);
                         *page=(*page+1)%pages;
@@ -4046,7 +4046,7 @@ fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cur
         }
     }
     draw_action_button(loadout_start_rect(screen),"В БОЙ",mq::Color::new(0.36,0.92,0.82,1.0),pointer_hover(loadout_start_rect(screen)));
-    mq::draw_text("1–7 — герой  •  Q/E — слот  •  ↑/↓/←/→ — предмет  •  Enter — надеть  •  Backspace — снять  •  F — фильтр  •  Tab — страница  •  Esc — назад",screen.x*0.12,screen.y-14.0*scale,10.5*scale,mq::Color::new(0.51,0.62,0.74,1.0));
+    mq::draw_text("1–7 — герой  •  Q/E — слот  •  ↑/↓/←/→ — предмет  •  Enter — надеть  •  Backspace — снять  •  V — фильтр  •  Tab — страница  •  Esc — назад",screen.x*0.12,screen.y-14.0*scale,10.5*scale,mq::Color::new(0.51,0.62,0.74,1.0));
 }
 
 fn draw_meta_shop(meta:&MetaProgress,message:&str,selected:usize,screen:mq::Vec2){
