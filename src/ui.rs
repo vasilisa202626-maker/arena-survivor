@@ -83,6 +83,9 @@ impl FocusRing {
     pub fn len(self) -> usize {
         self.len
     }
+    pub fn is_empty(self) -> bool {
+        self.len == 0
+    }
     pub fn select(&mut self, index: usize) {
         self.selected = if self.len == 0 {
             0
