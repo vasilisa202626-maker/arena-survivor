@@ -1806,23 +1806,22 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
 // ---------------------------------------------------------- меню и профиль
 
 fn panel(x: f32, y: f32, w: f32, h: f32, accent: mq::Color) {
+    // Layered enamel plate: shadow, recessed face, double bevel and corner rivets.
+    mq::draw_rectangle(x + 4.0, y + 6.0, w, h, fade(mq::BLACK, 0.62));
     draw_vertical_gradient(
-        x,
-        y,
-        w,
-        h,
-        mq::Color::new(0.075, 0.105, 0.16, 0.96),
-        mq::Color::new(0.028, 0.040, 0.070, 0.96),
+        x, y, w, h,
+        mq::Color::new(0.105, 0.135, 0.185, 0.985),
+        mq::Color::new(0.020, 0.031, 0.055, 0.985),
     );
-    glow_line(
-        Vec2::new(x, y),
-        Vec2::new(x + w, y),
-        fade(accent, 0.55),
-        2.0,
-    );
-    mq::draw_rectangle(x, y, w, 2.5, accent);
-    mq::draw_rectangle(x, y + 2.5, w, 1.0, fade(mq::WHITE, 0.06));
-    mq::draw_rectangle_lines(x, y, w, h, 1.5, mq::Color::new(0.22, 0.30, 0.38, 1.0));
+    mq::draw_rectangle(x + 5.0, y + 5.0, w - 10.0, h - 10.0, fade(mq::Color::new(0.12,0.16,0.21,1.0),0.22));
+    mq::draw_rectangle_lines(x, y, w, h, 2.0, mq::Color::new(0.34, 0.43, 0.52, 0.92));
+    mq::draw_rectangle_lines(x + 4.0, y + 4.0, w - 8.0, h - 8.0, 1.0, fade(mq::WHITE, 0.10));
+    mq::draw_rectangle(x + 12.0, y + 1.0, (w - 24.0).max(0.0), 2.0, fade(accent, 0.88));
+    mq::draw_rectangle(x + 12.0, y + 4.0, (w - 24.0).max(0.0), 1.0, fade(mq::WHITE, 0.10));
+    for (corner_x, corner_y) in [(x+10.0,y+10.0),(x+w-10.0,y+10.0),(x+10.0,y+h-10.0),(x+w-10.0,y+h-10.0)] {
+        mq::draw_circle(corner_x, corner_y, 2.6, fade(accent, 0.72));
+        mq::draw_circle(corner_x-0.5, corner_y-0.5, 0.8, fade(mq::WHITE, 0.65));
+    }
 }
 
 fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq::Color) {
@@ -1901,85 +1900,76 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
 }
 
 fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
-    let index = kind.index();
-    let hue = index as f32;
-    let tint = mq::Color::new(
-        0.42 + (hue * 0.73).sin().abs() * 0.52,
-        0.38 + (hue * 1.17).sin().abs() * 0.55,
-        0.58 + (hue * 1.61).sin().abs() * 0.40,
-        1.0,
-    );
-    let pulse = (time * 2.4 + hue).sin() * 0.5 + 0.5;
-    glow(center, size * 1.8, fade(tint, 0.10 + pulse * 0.08), 2);
-    match index % 6 {
-        0 => {
-            mq::draw_poly(center.x, center.y, 5, size, time * 0.15, tint);
-            mq::draw_circle_lines(center.x, center.y, size * 0.62, 1.6, mq::WHITE);
+    let index=kind.index();
+    let family=index%10;
+    let generation=index/10;
+    let pulse=(time*2.0+index as f32*0.31).sin()*0.5+0.5;
+    let hue=kind.index() as f32;
+    let tint=mq::Color::new(
+        0.42+(hue*0.73).sin().abs()*0.50,
+        0.40+(hue*1.17).sin().abs()*0.52,
+        0.56+(hue*1.61).sin().abs()*0.40,1.0);
+    let dark=shade(tint,0.42,1.0);
+    let bright=shade(tint,1.42,1.0);
+    // Each of the forty relics has a stable silhouette family, four authored
+    // material/ornament generations, and its own index-driven engraving.
+    glow(center,size*1.45,fade(tint,0.08+pulse*0.05),2);
+    draw_art_plate(center,size*0.82,if generation%2==0 {6} else {8},time*0.035,dark,bright);
+    match family {
+        0 => { // drum / sun disk
+            mq::draw_ellipse(center.x,center.y,size*1.05,size*0.60,0.0,tint);
+            mq::draw_ellipse_lines(center.x,center.y,size*1.05,size*0.60,0.0,2.0,bright);
+            for k in 0..(3+generation) { let a=k as f32*std::f32::consts::TAU/(3+generation) as f32; let p=center+Vec2::from_angle(a)*size*0.48; mq::draw_circle(p.x,p.y,size*0.07,bright); }
         }
-        1 => {
-            mq::draw_poly(center.x, center.y, 6, size, time * 0.08, tint);
-            mq::draw_poly_lines(
-                center.x,
-                center.y,
-                6,
-                size * 1.22,
-                time * 0.08,
-                1.5,
-                fade(mq::WHITE, 0.9),
-            );
+        1 => { // shield / aegis
+            draw_triangle(center+Vec2::new(0.0,-size*0.72),center+Vec2::new(size*0.62,-size*0.35),center+Vec2::new(size*0.48,size*0.48),tint);
+            draw_triangle(center+Vec2::new(0.0,-size*0.35),center+Vec2::new(size*0.48,size*0.48),center+Vec2::new(0.0,size*0.78),dark);
+            mq::draw_line(center.x,center.y-size*0.50,center.x,center.y+size*0.58,2.0,bright);
         }
-        2 => {
-            mq::draw_rectangle(
-                center.x - size * 0.72,
-                center.y - size * 0.34,
-                size * 1.44,
-                size * 0.68,
-                tint,
-            );
-            mq::draw_line(
-                center.x - size * 0.5,
-                center.y + size * 0.48,
-                center.x + size * 0.5,
-                center.y + size * 0.48,
-                2.0,
-                mq::WHITE,
-            );
+        2 => { // boots / greaves
+            for side in [-1.0f32,1.0] { let p=center+Vec2::new(side*size*0.28,0.0); mq::draw_ellipse(p.x,p.y,size*0.34,size*0.72,side*0.18,tint); mq::draw_rectangle(p.x-size*0.19,p.y+size*0.25,size*0.38,size*0.18,dark); mq::draw_line(p.x-size*0.12,p.y-size*0.34,p.x+size*0.12,p.y-size*0.34,2.0,bright); }
         }
-        3 => {
-            mq::draw_circle_lines(center.x, center.y, size, 2.0, tint);
-            mq::draw_circle_lines(center.x, center.y, size * 0.56, 1.5, mq::WHITE);
-            mq::draw_circle(center.x, center.y, size * 0.15, tint);
+        3 => { // lens / astrolabe
+            for k in 0..4 { mq::draw_circle_lines(center.x,center.y,size*(0.22+k as f32*0.15),1.3,fade(bright,0.9-k as f32*0.14)); }
+            mq::draw_poly(center.x,center.y,6,size*0.28,time*0.1,tint);
+            mq::draw_circle(center.x,center.y,size*0.09,mq::WHITE);
         }
-        4 => {
-            draw_triangle(
-                center + Vec2::new(0.0, -size),
-                center + Vec2::new(size * 0.82, size * 0.72),
-                center + Vec2::new(-size * 0.82, size * 0.72),
-                tint,
-            );
-            glow_line(
-                center + Vec2::new(0.0, -size * 0.55),
-                center + Vec2::new(0.0, size * 0.5),
-                mq::WHITE,
-                1.2,
-            );
+        4 => { // spindle / codex
+            draw_art_segment(center+Vec2::new(0.0,-size*0.72),center+Vec2::new(0.0,size*0.72),size*0.14,tint,bright);
+            for side in [-1.0f32,1.0] { draw_art_plate(center+Vec2::new(side*size*0.26,0.0),size*0.22,4,side*0.3,dark,bright); }
+            mq::draw_line(center.x-size*0.38,center.y-size*0.34,center.x+size*0.38,center.y-size*0.34,1.5,bright);
         }
-        _ => {
-            mq::draw_poly(center.x, center.y, 4, size * 0.88, time * 0.1, tint);
-            for spoke in 0..4 {
-                let angle = time * 0.12 + spoke as f32 * std::f32::consts::FRAC_PI_2;
-                let direction = Vec2::from_angle(angle);
-                glow_line(
-                    center + direction * size * 0.35,
-                    center + direction * size * 1.18,
-                    fade(mq::WHITE, 0.8),
-                    1.4,
-                );
-            }
+        5 => { // engine / gear
+            mq::draw_poly(center.x,center.y,8,size*0.62,time*0.08,tint);
+            mq::draw_circle(center.x,center.y,size*0.28,dark);
+            mq::draw_circle_lines(center.x,center.y,size*0.22,2.0,bright);
+            for k in 0..8 { let a=k as f32*std::f32::consts::TAU/8.0; let p=center+Vec2::from_angle(a)*size*0.72; mq::draw_rectangle(p.x-size*0.07,p.y-size*0.07,size*0.14,size*0.14,bright); }
+        }
+        6 => { // crystal / blade
+            draw_triangle(center+Vec2::new(0.0,-size*0.78),center+Vec2::new(size*0.34,0.0),center+Vec2::new(-size*0.34,0.0),bright);
+            draw_triangle(center+Vec2::new(-size*0.34,0.0),center+Vec2::new(size*0.34,0.0),center+Vec2::new(0.0,size*0.72),tint);
+            mq::draw_line(center.x,center.y-size*0.62,center.x,center.y+size*0.55,1.5,mq::WHITE);
+        }
+        7 => { // harness / cloak
+            mq::draw_ellipse(center.x,center.y,size*0.76,size*0.90,0.0,dark);
+            for side in [-1.0f32,1.0] { mq::draw_line(center.x+side*size*0.34,center.y-size*0.58,center.x-side*size*0.22,center.y+size*0.58,size*0.11,tint); }
+            mq::draw_circle(center.x,center.y,size*0.18,bright);
+        }
+        8 => { // orb / amulet
+            mq::draw_circle(center.x,center.y,size*0.44,dark);
+            mq::draw_circle(center.x,center.y,size*0.32,tint);
+            mq::draw_circle(center.x-size*0.10,center.y-size*0.12,size*0.12,fade(mq::WHITE,0.76));
+            mq::draw_circle_lines(center.x,center.y,size*0.58,2.0,bright);
+            for side in [-1.0f32,1.0] { mq::draw_poly(center.x+side*size*0.62,center.y,3,size*0.15,side*0.5,bright); }
+        }
+        _ => { // crown / pauldrons
+            draw_triangle(center+Vec2::new(-size*0.66,size*0.40),center+Vec2::new(-size*0.42,-size*0.52),center+Vec2::new(0.0,size*0.18),tint);
+            draw_triangle(center+Vec2::new(0.0,size*0.18),center+Vec2::new(size*0.42,-size*0.52),center+Vec2::new(size*0.66,size*0.40),bright);
+            mq::draw_line(center.x-size*0.58,center.y+size*0.42,center.x+size*0.58,center.y+size*0.42,3.0,dark);
         }
     }
+    for k in 0..(1+generation) { let a=time*0.16+k as f32*std::f32::consts::TAU/(1+generation) as f32; let p=center+Vec2::from_angle(a)*size*0.98; mq::draw_circle(p.x,p.y,size*0.035,fade(bright,0.8)); }
 }
-
 fn loadout_hero_rects(screen: mq::Vec2) -> [UiRect; 7] {
     let scale = ui_scale(screen);
     let left = screen.x * 0.04;
@@ -2480,142 +2470,12 @@ fn draw_weapon_glyph(kind: WeaponKind, center: Vec2, size: f32, tint: mq::Color)
 }
 
 fn draw_hero_icon(character: CharacterKind, center: Vec2, size: f32, time: f32) {
-    let accent = color(character.starting_weapon().color());
-    let body = color(COLOR_PLAYER);
-    mq::draw_circle(
-        center.x,
-        center.y,
-        size * 0.62,
-        mq::Color::new(0.04, 0.06, 0.10, 0.9),
-    );
-    mq::draw_circle_lines(center.x, center.y, size * 0.62, 1.8, accent);
-    let pulse = 1.0 + (time * 2.2).sin() * 0.03;
-    mq::draw_circle(center.x, center.y, size * 0.34 * pulse, body);
-    match character {
-        CharacterKind::Ranger => {
-            // Капюшон и лук.
-            mq::draw_triangle(
-                mq::vec2(center.x, center.y - size * 0.62),
-                mq::vec2(center.x - size * 0.34, center.y + size * 0.1),
-                mq::vec2(center.x + size * 0.34, center.y + size * 0.1),
-                shade(body, 0.65, 1.0),
-            );
-            mq::draw_line(
-                center.x + size * 0.36,
-                center.y - size * 0.34,
-                center.x + size * 0.36,
-                center.y + size * 0.34,
-                2.2,
-                accent,
-            );
-        }
-        CharacterKind::Juggernaut => {
-            // Широкие плечи и щит.
-            mq::draw_circle(
-                center.x - size * 0.36,
-                center.y + size * 0.05,
-                size * 0.20,
-                shade(body, 0.7, 1.0),
-            );
-            mq::draw_circle(
-                center.x + size * 0.36,
-                center.y + size * 0.05,
-                size * 0.20,
-                shade(body, 0.7, 1.0),
-            );
-            mq::draw_rectangle(
-                center.x + size * 0.2,
-                center.y - size * 0.3,
-                size * 0.34,
-                size * 0.6,
-                accent,
-            );
-        }
-        CharacterKind::Oracle => {
-            // Мантия и нимб.
-            mq::draw_triangle(
-                mq::vec2(center.x, center.y - size * 0.1),
-                mq::vec2(center.x - size * 0.46, center.y + size * 0.55),
-                mq::vec2(center.x + size * 0.46, center.y + size * 0.55),
-                shade(body, 0.8, 1.0),
-            );
-            mq::draw_circle_lines(center.x, center.y - size * 0.36, size * 0.28, 2.0, accent);
-        }
-        CharacterKind::Arcanist => {
-            // Остроконечная шляпа и сфера.
-            mq::draw_triangle(
-                mq::vec2(center.x, center.y - size * 0.72),
-                mq::vec2(center.x - size * 0.4, center.y - size * 0.1),
-                mq::vec2(center.x + size * 0.4, center.y - size * 0.1),
-                accent,
-            );
-            mq::draw_circle(
-                center.x + size * 0.42,
-                center.y + size * 0.22,
-                size * 0.14,
-                accent,
-            );
-        }
-        CharacterKind::Vanguard => {
-            // Шлем и копьё.
-            mq::draw_circle_lines(center.x, center.y, size * 0.34, 2.0, accent);
-            mq::draw_line(
-                center.x - size * 0.55,
-                center.y + size * 0.4,
-                center.x + size * 0.55,
-                center.y - size * 0.42,
-                2.8,
-                shade(body, 1.2, 1.0),
-            );
-        }
-        CharacterKind::Engineer => {
-            // Очки и гаечный ключ.
-            mq::draw_circle_lines(
-                center.x - size * 0.16,
-                center.y - size * 0.12,
-                size * 0.14,
-                2.0,
-                accent,
-            );
-            mq::draw_circle_lines(
-                center.x + size * 0.16,
-                center.y - size * 0.12,
-                size * 0.14,
-                2.0,
-                accent,
-            );
-            mq::draw_line(
-                center.x + size * 0.40,
-                center.y + size * 0.34,
-                center.x + size * 0.62,
-                center.y + size * 0.10,
-                3.0,
-                shade(body, 0.8, 1.0),
-            );
-        }
-        CharacterKind::Chronomancer => {
-            // Циферблат и стрелки времени.
-            mq::draw_circle_lines(center.x, center.y, size * 0.46, 1.8, accent);
-            mq::draw_line(
-                center.x,
-                center.y,
-                center.x,
-                center.y - size * 0.34,
-                2.2,
-                accent,
-            );
-            mq::draw_line(
-                center.x,
-                center.y,
-                center.x + size * 0.26,
-                center.y + size * 0.14,
-                2.0,
-                shade(body, 1.2, 1.0),
-            );
-        }
-    }
+    let accent=color(character.starting_weapon().color());
+    mq::draw_circle(center.x,center.y,size*0.68,mq::Color::new(0.025,0.038,0.065,0.98));
+    mq::draw_circle_lines(center.x,center.y,size*0.68,2.0,fade(accent,0.84));
+    let pose=arena::visual::hero_animation(character,arena::visual::HeroAction::Idle,time);
+    let _=draw_hero_model_v9(center,Vec2::new(0.0,-1.0),size*0.48,accent,color(COLOR_PLAYER),time,arena::visual::HeroAction::Idle,pose,1.0,character);
 }
-
 fn draw_profile(
     meta: &MetaProgress,
     profile_tab: usize,
@@ -4290,37 +4150,13 @@ fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
 fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
     let scale = ui_scale(mq::vec2(mq::screen_width(), mq::screen_height()));
     let hover = hot || pointer_hover(rect);
-    mq::draw_rectangle(
-        rect.x,
-        rect.y,
-        rect.w,
-        rect.h,
-        if hover {
-            mq::Color::new(0.10, 0.22, 0.24, 0.98)
-        } else {
-            mq::Color::new(0.06, 0.09, 0.13, 0.95)
-        },
-    );
-    mq::draw_rectangle_lines(
-        rect.x,
-        rect.y,
-        rect.w,
-        rect.h,
-        if hover { 2.0 * scale } else { 1.2 * scale },
-        if hover {
-            accent
-        } else {
-            mq::Color::new(0.30, 0.40, 0.48, 1.0)
-        },
-    );
-    if hover {
-        glow(
-            Vec2::new(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5),
-            rect.w * 0.5,
-            fade(accent, 0.10),
-            2,
-        );
-    }
+    let base=if hover {mq::Color::new(0.11,0.23,0.25,0.99)} else {mq::Color::new(0.045,0.070,0.105,0.98)};
+    mq::draw_rectangle(rect.x+2.0*scale,rect.y+3.0*scale,rect.w,rect.h,fade(mq::BLACK,0.62));
+    draw_vertical_gradient(rect.x,rect.y,rect.w,rect.h,shade(base,1.32,1.0),base);
+    mq::draw_rectangle_lines(rect.x,rect.y,rect.w,rect.h,if hover {2.2*scale} else {1.25*scale},if hover {accent} else {mq::Color::new(0.34,0.43,0.52,1.0)});
+    mq::draw_line(rect.x+8.0*scale,rect.y+2.0*scale,rect.x+rect.w-8.0*scale,rect.y+2.0*scale,1.0*scale,fade(mq::WHITE,if hover {0.24} else {0.10}));
+    for side in [0.0f32,1.0] { let cx=rect.x+if side==0.0 {7.0} else {rect.w-7.0}*scale; mq::draw_circle(cx,rect.y+rect.h*0.5,2.0*scale,fade(accent,0.78)); }
+    if hover { glow(Vec2::new(rect.x+rect.w*0.5,rect.y+rect.h*0.5),rect.w*0.48,fade(accent,0.13),2); }
     let font_size = (16.0 * scale).round().max(1.0) as u16;
     let measured = mq::measure_text(label, None, font_size, 1.0);
     mq::draw_text(
