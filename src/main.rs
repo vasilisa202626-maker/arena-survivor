@@ -3991,6 +3991,26 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: arena::visual::Qu
     }
 }
 
+
+fn draw_ui_frame_v9(screen: mq::Vec2) {
+    let scale=ui_scale(screen);
+    let margin=10.0*scale;
+    let accent=mq::Color::new(0.31,0.88,0.82,1.0);
+    mq::draw_rectangle_lines(margin,margin,screen.x-2.0*margin,screen.y-2.0*margin,1.0,fade(accent,0.14));
+    let corner=24.0*scale;
+    for (x,y,sx,sy) in [
+        (margin,margin,1.0,1.0),(screen.x-margin,margin,-1.0,1.0),
+        (margin,screen.y-margin,1.0,-1.0),(screen.x-margin,screen.y-margin,-1.0,-1.0),
+    ] {
+        mq::draw_line(x,y,x+corner*sx,y,2.0*scale,fade(accent,0.72));
+        mq::draw_line(x,y,x,y+corner*sy,2.0*scale,fade(accent,0.72));
+        mq::draw_circle(x+corner*0.52*sx,y+corner*0.52*sy,1.6*scale,fade(mq::WHITE,0.62));
+    }
+    mq::draw_rectangle(margin+34.0*scale,margin-1.0*scale,132.0*scale,2.0*scale,fade(accent,0.68));
+    mq::draw_text("ARENA SURVIVOR  /  V9",margin+38.0*scale,margin+17.0*scale,10.0*scale,fade(mq::WHITE,0.56));
+    mq::draw_text("F1  ·  СПРАВКА",screen.x-margin-122.0*scale,screen.y-margin+16.0*scale,10.0*scale,fade(mq::WHITE,0.36));
+}
+
 fn draw_ui_screen(
     screen: &Screen,
     meta: &MetaProgress,
@@ -4024,6 +4044,7 @@ fn draw_ui_screen(
             screen_size,
         ),
     }
+    draw_ui_frame_v9(screen_size);
 }
 
 fn draw_run(
