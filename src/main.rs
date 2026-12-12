@@ -1032,40 +1032,82 @@ async fn main() {
                 }
             }
             Screen::MetaShop { message, origin, selected } => {
-                if let Some(pointer) = pointer_click() {
-                    for (index, rect) in meta_shop_row_rects(screen_size).iter().enumerate() {
-                        if rect.contains(pointer) {
-                            let upgrade = MetaUpgrade::ALL[index];
-                            *message = match meta.buy(upgrade) {
-                                Ok(()) => {
-                                    save_meta(&meta, save_path.as_deref());
-                                    format!("{} улучшена!", upgrade.name())
-                                }
-                                Err(error) => error,
-                            };
-                        }
-                    }
-                }
-                if let Some(digit) = pressed_digit() {
-                    if digit < MetaUpgrade::ALL.len() {
-                        let upgrade = MetaUpgrade::ALL[digit];
-                        *message = match meta.buy(upgrade) {
-                            Ok(()) => {
-                                save_meta(&meta, save_path.as_deref());
-                                format!("{} улучшена!", upgrade.name())
-                            }
-                            Err(error) => error,
-                        };
-                    }
-                }
-                if mq::is_key_pressed(mq::KeyCode::Tab)||mq::is_key_pressed(mq::KeyCode::Escape)||pressed_enter(){
+                if mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::Tab) {
                     next_screen=Some(navigation.pop().unwrap_or(match *origin{
                         MenuOrigin::Main=>Screen::MainMenu{selected:4},
                         MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
                     }));
                     back_navigation=true;
+                }else{
+                    if mq::is_key_pressed(mq::KeyCode::Up)||mq::is_key_pressed(mq::KeyCode::W){
+                        *selected=(*selected+MetaUpgrade::ALL.len()-2)%MetaUpgrade::ALL.len();
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::S){
+                        *selected=(*selected+2)%MetaUpgrade::ALL.len();
+                    }
+                    let mut activate=pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space);
+                    if let Some(digit)=pressed_digit(){
+                        if digit<MetaUpgrade::ALL.len(){*selected=digit;activate=true;}
+                    }
+                    if let Some(pointer)=pointer_click(){
+                        if meta_shop_back_rect(screen_size).contains(pointer){
+                            next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                                MenuOrigin::Main=>Screen::MainMenu{selected:4},
+                                MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                            }));
+                            back_navigation=true;
+                            activate=false;
+                        }else{
+                            for(index,rect)in meta_shop_row_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){*selected=index;activate=true;break;}
+                            }
+                        }
+                    }
+                    if activate && next_screen.is_none(){
+                        let upgrade=MetaUpgrade::ALL[*selected];
+                        if let Some(cost)=meta.next_cost(upgrade){
+                            if meta.gold>=cost{
+                                next_screen=Some(Screen::ConfirmPurchase{upgrade,selected:1});
+                            }else{
+                                *message=format!("Нужно {} золота, сейчас {}",cost,meta.gold);
+                                toasts.push((message.clone(),2.0));
+                            }
+                        }else{
+                            *message=format!("{} уже улучшена до максимума",upgrade.name());
+                            toasts.push((message.clone(),2.0));
+                        }
+                    }
                 }
-            }
+            },
+            Screen::ConfirmPurchase { upgrade, selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Right){*selected=1-*selected;}
+                if mq::is_key_pressed(mq::KeyCode::Escape){
+                    next_screen=Some(navigation.pop().unwrap_or(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:upgrade.index()}));
+                    back_navigation=true;
+                }
+                let mut activate=pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer)=pointer_click(){
+                    for(index,rect)in confirmation_rects(screen_size).iter().enumerate(){
+                        if rect.contains(pointer){*selected=index;activate=true;break;}
+                    }
+                }
+                if activate{
+                    if *selected==0{
+                        match meta.buy(*upgrade){
+                            Ok(())=>{
+                                save_meta(&meta,save_path.as_deref());
+                                toasts.push((format!("Куплено: {}",upgrade.name()),2.2));
+                                if let Some(sound)=bank.coin.as_ref(){
+                                    play_sound(sound,PlaySoundParams{looped:false,volume:0.65});
+                                }
+                            }
+                            Err(error)=>toasts.push((error,2.4)),
+                        }
+                    }
+                    next_screen=Some(navigation.pop().unwrap_or(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:upgrade.index()}));
+                    back_navigation=true;
+                }
+            },
             Screen::Profile { origin } => {
                 let filter=achievement_filter.min(2);
                 let achievements_len=Achievement::ALL.iter().filter(|a|match filter{1=>meta.unlocked(**a),2=>!meta.unlocked(**a),_=>true}).count();
