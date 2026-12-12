@@ -658,7 +658,6 @@ async fn main() {
         let mut next_screen: Option<Screen> = None;
         let mut back_navigation = false;
         let mut confirm_leave_requested: Option<LeaveTarget> = None;
-        let mut confirm_leave_requested = false;
         match &mut screen {
             Screen::Splash { elapsed, .. } => {
                 *elapsed += frame_dt as f32;
@@ -3456,115 +3455,27 @@ fn draw_profile(
         );
     }
 
-    // Арсенал: постоянная прокачка оружия.
-    let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
-    let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
-    panel(
-        left_x,
-        arms_y,
-        left_w,
-        arms_h,
-        mq::Color::new(0.40, 0.36, 0.26, 1.0),
-    );
-    mq::draw_text(
-        "АРСЕНАЛ",
-        left_x + 18.0 * scale,
-        arms_y + 22.0 * scale,
-        14.0 * scale,
-        mq::Color::new(0.95, 0.84, 0.60, 1.0),
-    );
-    let gold_text = format!("золото: {}", meta.gold);
-    let gold_size = mq::measure_text(&gold_text, None, (14.0 * scale) as u16, 1.0);
-    mq::draw_text(
-        &gold_text,
-        left_x + left_w - gold_size.width - 18.0 * scale,
-        arms_y + 22.0 * scale,
-        14.0 * scale,
-        color(COLOR_COIN),
-    );
-    progress_bar(
-        left_x + 18.0 * scale,
-        arms_y + 30.0 * scale,
-        left_w - 36.0 * scale,
-        6.0 * scale,
-        summary.weapon_percent() as f32 / 100.0,
-        mq::Color::new(0.95, 0.74, 0.30, 1.0),
-    );
-    let column_w = (left_w - 36.0 * scale) / 2.0;
-    for (index, kind) in WeaponKind::ALL.iter().enumerate() {
-        let col = index % 2;
-        let row = index / 2;
-        let x = left_x + 18.0 * scale + col as f32 * column_w;
-        let row_height = ((arms_h - 44.0 * scale) / 4.0).clamp(18.0 * scale, 30.0 * scale);
-        let y = arms_y + 40.0 * scale + row as f32 * row_height;
-        let level = meta.weapon_level(*kind);
-        let tint = color(kind.color());
-        mq::draw_circle(
-            x + 8.0 * scale,
-            y + 8.0 * scale,
-            8.0 * scale,
-            shade(tint, 1.0, 0.30),
-        );
-        draw_weapon_glyph(
-            *kind,
-            Vec2::new(x + 8.0 * scale, y + 8.0 * scale),
-            16.0 * scale,
-            tint,
-        );
-        mq::draw_text(
-            format!("{}. {}", index + 1, kind.name()),
-            x + 22.0 * scale,
-            y + 8.0 * scale,
-            11.5 * scale,
-            mq::Color::new(0.80, 0.84, 0.90, 1.0),
-        );
-        let perk_tag = if level >= 5 {
-            " [П+С]"
-        } else if level >= 3 {
-            " [П]"
-        } else {
-            ""
-        };
-        let level_text = format!("{level}/{}{perk_tag}", WEAPON_MAX_LEVEL);
-        let level_size = mq::measure_text(&level_text, None, (12.0 * scale) as u16, 1.0);
-        mq::draw_text(
-            &level_text,
-            x + column_w - level_size.width - 46.0 * scale,
-            y + 8.0 * scale,
-            11.5 * scale,
-            if level > 0 {
-                mq::Color::new(1.0, 0.86, 0.40, 1.0)
-            } else {
-                mq::Color::new(0.48, 0.52, 0.60, 1.0)
-            },
-        );
-        if let Some(cost) = meta.weapon_upgrade_cost(*kind) {
-            let cost_text = cost.to_string();
-            let cost_size = mq::measure_text(&cost_text, None, (12.0 * scale) as u16, 1.0);
-            let affordable = meta.gold >= cost;
-            mq::draw_text(
-                &cost_text,
-                x + column_w - cost_size.width - 8.0 * scale,
-                y + 8.0 * scale,
-                11.5 * scale,
-                if affordable {
-                    color(COLOR_COIN)
-                } else {
-                    mq::Color::new(0.42, 0.46, 0.52, 1.0)
-                },
-            );
-        } else {
-            let max_size = mq::measure_text("MAX", None, (12.0 * scale) as u16, 1.0);
-            mq::draw_text(
-                "MAX",
-                x + column_w - max_size.width - 8.0 * scale,
-                y + 8.0 * scale,
-                11.5 * scale,
-                mq::Color::new(0.55, 0.85, 0.60, 1.0),
-            );
-        }
+    // Progress overview replaces a duplicate second weapon list; each category
+    // has its dedicated full view in the four-tab navigation on the right.
+    let arms_y=trophy_y+76.0*scale+16.0*scale;
+    let arms_h=(screen.y-60.0*scale-arms_y).max(130.0*scale);
+    panel(left_x,arms_y,left_w,arms_h,mq::Color::new(0.35,0.44,0.56,1.0));
+    mq::draw_text("ПРОГРЕСС И КОЛЛЕКЦИЯ",left_x+18.0*scale,arms_y+25.0*scale,14.0*scale,mq::Color::new(0.78,0.86,0.95,1.0));
+    let counts=meta.codex_counts();
+    let progress=[
+        ("ДОСТИЖЕНИЯ",summary.achievements,summary.achievements_total,mq::Color::new(0.36,0.90,0.78,1.0)),
+        ("МАСТЕРСТВО ОРУЖИЯ",summary.weapon_levels,summary.weapon_total,mq::Color::new(0.96,0.76,0.33,1.0)),
+        ("ПОСТОЯННЫЕ УЛУЧШЕНИЯ",summary.upgrades,summary.upgrades_total,mq::Color::new(0.43,0.72,1.0,1.0)),
+    ];
+    for(index,(label,value,total,tint))in progress.iter().enumerate(){
+        let y=arms_y+(54.0+index as f32*68.0)*scale;
+        mq::draw_text(format!("{label}  {value}/{total}"),left_x+18.0*scale,y,11.0*scale,mq::Color::new(0.76,0.84,0.92,1.0));
+        progress_bar(left_x+18.0*scale,y+10.0*scale,left_w-36.0*scale,7.0*scale,*value as f32/(*total).max(1) as f32,*tint);
     }
-
+    let codex_y=arms_y+(270.0*scale).min(arms_h-34.0*scale);
+    mq::draw_text(format!("КОДЕКС  •  БИОМЫ {}/24  •  БОССЫ {}/30",counts.0,counts.1),left_x+18.0*scale,codex_y,10.5*scale,mq::Color::new(0.67,0.78,0.89,1.0));
+    mq::draw_text(format!("РЕЛИКВИИ {}/48  •  СНАРЯЖЕНИЕ {}/40",counts.2,counts.3),left_x+18.0*scale,codex_y+20.0*scale,10.5*scale,mq::Color::new(0.67,0.78,0.89,1.0));
+    draw_text_clipped("Откройте вкладки справа, чтобы просмотреть объекты, улучшения и условия всех достижений.",left_x+18.0*scale,codex_y+44.0*scale,10.0*scale,mq::Color::new(0.53,0.64,0.76,1.0),left_w-36.0*scale);
     // Правая колонка: достижения и мастерская.
     let right_x = screen.x * 0.52;
     let right_w = screen.x * 0.42;
@@ -4079,6 +3990,9 @@ fn draw_meta_shop(meta:&MetaProgress,message:&str,selected:usize,screen:mq::Vec2
             let px=pip_x+pip as f32*14.0*scale;
             mq::draw_rectangle(px,rect.y+19.0*scale,9.0*scale,17.0*scale,if pip<level{accent}else{mq::Color::new(0.18,0.23,0.31,1.0)});
         }
+        let group = if index < 4 { "БОЕВЫЕ ПАРАМЕТРЫ" } else { "РЕСУРСЫ И ЭКОНОМИКА" };
+        let group_color = if index < 4 { mq::Color::new(0.42,0.75,0.96,1.0) } else { mq::Color::new(0.97,0.76,0.36,1.0) };
+        mq::draw_text(group,rect.x+rect.w-174.0*scale,rect.y+14.0*scale,8.5*scale,group_color);
         let price=cost.map(|v|format!("{} ЗОЛ.",v)).unwrap_or_else(||"МАКС".to_string());
         let price_color=if maxed{mq::Color::new(0.50,0.84,0.70,1.0)}else if affordable{color(COLOR_COIN)}else{mq::Color::new(0.69,0.48,0.44,1.0)};
         let m=mq::measure_text(&price,None,(13.0*scale) as u16,1.0);
