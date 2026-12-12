@@ -2158,7 +2158,7 @@ fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
                 let p=center+Vec2::from_angle(a)*size*0.77; mq::draw_circle(p.x,p.y,size*0.075,bright); }
         }
         37 => { // Frost Amulet
-            draw_art_plate(center,size*0.58,6,time*0.05,mid_color_v9(tint),bright);
+            draw_art_plate(center,size*0.58,6,time*0.05,shade(tint, 0.72, 1.0),bright);
             for s in [-1.0f32,1.0] { draw_art_segment(center+Vec2::new(s*size*0.18,-size*0.20),center+Vec2::new(s*size*0.54,-size*0.66),size*0.08,tint,mq::WHITE); }
             mq::draw_circle(center.x,center.y,size*0.14,mq::WHITE);
         }
