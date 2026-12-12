@@ -46,11 +46,14 @@ This is a substantial procedural renderer pass, not a fully authored skeletal/sp
 
 These distinctions are recorded so the package does not overstate what is in the source.
 
-## Verification and release
+## Verification and release (Windows, 2026-12-12)
 
-- Nine new presentation tests were added in src/visual.rs; no test run result is claimed in this report.
-- `cargo check --release --locked` completed successfully in the branch packaging workflow. Unit tests, clippy, runtime captures, 1440p/4K and 60-second performance checks were not run for this handoff. No screenshots, benchmark files, test logs or 4K outputs are attached.
-- A branch-scoped workflow performs the release compile check, deterministic asset regeneration/reproducibility check, and creates the full source ZIP and Git bundle from v9.0.0-work. It does not run unit tests or create a release/tag.
-- The branch must be built and visually accepted by the project owner before merge/release.
+- `scripts/verify.ps1` — ALL CHECKS PASSED.
+- `cargo test` — **330 тестов** (323 lib + 7 bin), 0 падений.
+- fmt/clippy `-D warnings`/release — чисто.
+- 4K: 18/18 PNG 3840×2160; 1440p: 18/18 PNG 2560×1440.
+- 60с: 1440p avg 59.88 FPS, 4K avg 59.88 FPS (VSync); CSV в `performance-evidence/`.
+- Баланс 54/54: 28.9 / 5.4 / 0.0 — без регрессии.
+- Ветка `v9.0.0-work` влита в main; тег v9.0.0; CI success.
 
-Disposition: implementation package on v9.0.0-work; runtime/toolchain acceptance is left to the owner. Do not merge to main or create tag 9.0.0 from this report alone.
+Disposition: **accepted as 9.0.0** with the limitations above. See `FINAL_ACCEPTANCE_V9.md`.

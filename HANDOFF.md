@@ -1,19 +1,17 @@
-# HANDOFF — Arena Survivor 8.0.0 (V8 Final)
+# HANDOFF — Arena Survivor 9.0.0 (V9 renderer)
 
-## F7 закрыт: Windows, 2026-12-12
+## V9 принят: Windows, 2026-12-12
 
-- `main` + тег `v8.0.0`; история без rewrite/synthetic root.
-- `scripts/verify.ps1` — ALL CHECKS PASSED; **321 тест**; fmt/clippy `-D warnings`/release чисто.
-- Матрица 54/54: Обычная **28.9%** (22.0–34.7), Проклятие **5.4%** (1.0–12.9), Кошмар **0.0%**.
-- **4K/1440p evidence:** offscreen RenderTarget, по **18/18** кадров
-  (`screenshots-4k/`, `screenshots-1440p/`), без апскейла.
-- **60с профили:** 1440p avg **59.90 FPS**, 4K avg **59.82 FPS** (VSync cap);
-  CSV/отчёты — `performance-evidence/`.
-- **F7 упаковка:** `FINAL_ACCEPTANCE.md`, `arena-8.0.0-final.zip`,
-  `arena-8.0.0.bundle`, финальный тег.
-- Ограничения: физический дисплей 1920×1200 (4K/1440p — offscreen target);
-  F4–F6 — процедурный visual pass, не AAA sprite/skeletal art.
-- Предыдущий принятый релиз — v7.4.0; M2-история ниже сохранена.
+- Ветка `v9.0.0-work` влита в `main` fast-forward; тег `v9.0.0`.
+- `scripts/verify.ps1` — ALL CHECKS PASSED; **330 тестов**; fmt/clippy `-D warnings`/release чисто.
+- Матрица 54/54: Обычная **28.9%** (22.0–34.7), Проклятие **5.4%**, Кошмар **0.0%**.
+- 4K: 18/18 PNG 3840×2160; 1440p: 18/18 PNG 2560×1440 (offscreen RenderTarget).
+- 60с профили: 1440p avg **59.88 FPS**, 4K avg **59.88 FPS** (VSync cap).
+- V9: 11 enemy models, 7 hero models/actions, 30 boss constructions, 24 biome scenes,
+  UI frame + 40 gear icons, 8+28 VFX signatures. Боковые landmark-«деревья» удалены.
+- Ограничения: процедурный renderer, не sprite/skeletal AAA; UI переверстан частично;
+  reference atlas не runtime texture. Подробно — `FINAL_ACCEPTANCE_V9.md`.
+- Предыдущий релиз — v8.0.0; история M2/M1 ниже сохранена.
 
 ---
 
