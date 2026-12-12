@@ -1,3 +1,20 @@
+# HANDOFF — Arena Survivor 9.1.0 (V10 Menu UX)
+
+## V10 implementation handoff
+
+- Base: main 646f2661d7a0ae9aa02ba8c4b89ca754b5fe6996 / v9.0.1.
+- Work branch: v10-menu-ux. Version: Cargo.toml 9.1.0.
+- V10 screen flow and design system: UI_SYSTEM_V10.md and MENU_FLOW.md.
+- Added Splash/Main Menu/Setup/Loadout/Profile (Summary/Codex/Arsenal/Achievements)/Workshop/Settings and consistent Pause, Level Up, intermission Shop, Victory and Defeat presentations.
+- Mouse and keyboard navigation share selected/focused states; modal purchase and leave confirmations use a bounded BackStack.
+- Optional meta.sav UX keys only; save_version=2 and RUN_SAVE_VERSION unchanged.
+- No edits to characters.rs, balance, game rules or RNG; no added crate.
+- Rust toolchain is unavailable in the preparation environment; fmt/clippy/tests/build and physical 4K/performance acceptance remain for owner verification.
+- No v9.1.0 tag was created. main and v9.0.1 are unchanged.
+- See MILESTONE_REPORT_MENU.md for scope and known limitations.
+
+---
+
 # HANDOFF — Arena Survivor 9.0.0 (V9 renderer)
 
 ## V9 принят: Windows, 2026-12-12

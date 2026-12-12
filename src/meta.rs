@@ -631,6 +631,13 @@ pub struct MetaProgress {
     pub loadouts: [[u8; 2]; 7],
     /// Graphics quality preset index (0..3), optional for legacy saves.
     pub visual_quality: u8,
+    /// Optional V10 presentation settings; missing keys keep legacy defaults.
+    pub music_enabled: bool,
+    pub fullscreen: bool,
+    /// Window preset: 0=1080p, 1=1440p, 2=4K.
+    pub resolution_index: u8,
+    pub reduced_motion: bool,
+    pub camera_shake: bool,
 }
 
 /// Максимальный постоянный уровень мастерства оружия.
@@ -658,6 +665,11 @@ impl Default for MetaProgress {
             tutorial_seen: false,
             loadouts: [[u8::MAX; 2]; 7],
             visual_quality: 2,
+            music_enabled: true,
+            fullscreen: false,
+            resolution_index: 0,
+            reduced_motion: false,
+            camera_shake: true,
         }
     }
 }
@@ -1096,6 +1108,24 @@ impl MetaProgress {
         if self.visual_quality != 2 {
             text.push_str(&format!("visual_quality={}\n", self.visual_quality.min(3)));
         }
+        if !self.music_enabled {
+            text.push_str("music_enabled=0\n");
+        }
+        if self.fullscreen {
+            text.push_str("fullscreen=1\n");
+        }
+        if self.resolution_index != 0 {
+            text.push_str(&format!(
+                "resolution_index={}\n",
+                self.resolution_index.min(2)
+            ));
+        }
+        if self.reduced_motion {
+            text.push_str("reduced_motion=1\n");
+        }
+        if !self.camera_shake {
+            text.push_str("camera_shake=0\n");
+        }
         for (hero, slots) in self.loadouts.iter().enumerate() {
             for (slot, gear_index) in slots.iter().copied().enumerate() {
                 if gear_index < GearKind::ALL.len() as u8 {
@@ -1142,6 +1172,13 @@ impl MetaProgress {
                 "visual_quality" => {
                     progress.visual_quality = value.parse::<u8>().unwrap_or(2).min(3)
                 }
+                "music_enabled" => progress.music_enabled = value.parse::<u8>().unwrap_or(1) != 0,
+                "fullscreen" => progress.fullscreen = value.parse::<u8>().unwrap_or(0) != 0,
+                "resolution_index" => {
+                    progress.resolution_index = value.parse::<u8>().unwrap_or(0).min(2)
+                }
+                "reduced_motion" => progress.reduced_motion = value.parse::<u8>().unwrap_or(0) != 0,
+                "camera_shake" => progress.camera_shake = value.parse::<u8>().unwrap_or(1) != 0,
                 other => {
                     if let Some((hero, slot)) = other.strip_prefix("loadout_").and_then(|key| {
                         let (hero, slot) = key.split_once('_')?;
@@ -1570,5 +1607,28 @@ future_feature=999
         }
         assert!(meta.upgrade_weapon(WeaponKind::Pistol).is_err());
         assert_eq!(meta.weapon_level(WeaponKind::Pistol), WEAPON_MAX_LEVEL);
+    }
+    #[test]
+    fn v10_ux_settings_roundtrip_and_legacy_defaults() {
+        let legacy =
+            MetaProgress::from_text("save_version=2\ngold=88\nruns=3\nbest_wave=12\nmuted=1\n");
+        assert_eq!(legacy.gold, 88);
+        assert!(legacy.muted);
+        assert!(legacy.music_enabled);
+        assert!(!legacy.fullscreen);
+        assert_eq!(legacy.resolution_index, 0);
+        assert_eq!(legacy.visual_quality, 2);
+        assert!(!legacy.reduced_motion);
+        assert!(legacy.camera_shake);
+
+        let mut current = legacy.clone();
+        current.music_enabled = false;
+        current.fullscreen = true;
+        current.resolution_index = 2;
+        current.visual_quality = 3;
+        current.reduced_motion = true;
+        current.camera_shake = false;
+        let restored = MetaProgress::from_text(&current.to_text());
+        assert_eq!(restored, current);
     }
 }

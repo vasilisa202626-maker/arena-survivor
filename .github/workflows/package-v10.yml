@@ -1,0 +1,78 @@
+name: V10 source package
+
+on:
+  push:
+    branches:
+      - v10-menu-ux
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build source ZIP and Git bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout complete history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate source identity and release policy
+        shell: bash
+        env:
+          BASE_SHA: 646f2661d7a0ae9aa02ba8c4b89ca754b5fe6996
+          DELIVERY_BRANCH: v10-menu-ux
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)"
+          test "$version" = "9.1.0"
+          git merge-base --is-ancestor "$BASE_SHA" "$GITHUB_SHA"
+          if git show-ref --verify --quiet refs/tags/v9.1.0; then
+            echo "Unexpected v9.1.0 tag; delivery is branch-only." >&2
+            exit 1
+          fi
+          if git show-ref --verify --quiet refs/tags/9.1.0; then
+            echo "Unexpected 9.1.0 tag; delivery is branch-only." >&2
+            exit 1
+          fi
+          if git diff --name-only "$BASE_SHA" "$GITHUB_SHA" | grep -Eq '^src/characters\.rs$'; then
+            echo "characters.rs must remain unchanged." >&2
+            exit 1
+          fi
+
+      - name: Build ZIP, bundle and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive \
+            --format=zip \
+            --prefix=arena-survivor-9.1.0/ \
+            "$GITHUB_SHA" \
+            -o dist/arena-survivor-9.1.0-source.zip
+          git bundle create dist/arena-survivor-9.1.0.bundle refs/heads/v10-menu-ux
+          unzip -t dist/arena-survivor-9.1.0-source.zip
+          git bundle verify dist/arena-survivor-9.1.0.bundle
+          git bundle list-heads dist/arena-survivor-9.1.0.bundle
+          (
+            cd dist
+            sha256sum \
+              arena-survivor-9.1.0-source.zip \
+              arena-survivor-9.1.0.bundle \
+              > SHA256SUMS
+            sha256sum --check SHA256SUMS
+          )
+
+      - name: Upload source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-survivor-9.1.0-package
+          path: |
+            dist/arena-survivor-9.1.0-source.zip
+            dist/arena-survivor-9.1.0.bundle
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30

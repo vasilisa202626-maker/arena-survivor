@@ -1,6 +1,25 @@
-# Arena Survivor 9.0.1 — V9 procedural renderer
+# Arena Survivor 9.1.0 — V10 Menu UX
 
-## V9 graphics package (v9.0.0-work)
+## 9.1.0 — V10 Menu UX + auto-fit
+
+- Полный редизайн меню/UX: Boot, Main, выбор героя, Loadout, профиль/кодекс,
+  мастерская, настройки, пауза, level-up, магазин, победа/поражение.
+- Окно само подстраивается под монитор: 16:9, ~92% экрана, без навязывания
+  1920/1440p/4K при старте. UI масштабируется через `UiMetrics`.
+- 338 тестов; 2K/4K больше не являются acceptance-тестами — проверка идёт
+  на нативном разрешении машины.
+- Подробно — `MILESTONE_REPORT_MENU.md`, `UI_SYSTEM_V10.md`.
+
+## V10 Menu UX (v10-menu-ux)
+
+- Full screen flow from Splash and Main Menu through Setup, Loadout, Profile, Codex, Arsenal, Achievements, Workshop, Settings, Pause, Level Up, intermission Shop and Victory/Defeat.
+- Shared V10 design system: enamel panels, unified action buttons, focused/hover/pressed/disabled states, Russian input hints, responsive logical layout for 1080p/1440p/4K.
+- Mouse + keyboard navigation, bounded BackStack, modal confirmations before purchases and run exit.
+- Settings persist only as optional meta.sav keys; meta format stays save_version=2 and RUN_SAVE_VERSION is unchanged.
+- No balance, RNG, characters.rs or game-rule edits. No new crates; macroquad remains in src/main.rs, std-only navigation primitives are in src/ui.rs.
+- Runtime verification and physical 4K/performance acceptance are left to the project owner. No results are claimed here.
+
+## V9 graphics baseline carried forward
 - Шесть направлений renderer: 11 enemy silhouettes, 7 class-specific hero models/actions, 30 boss constructions/telegraphs, 24 biome scenes, unified UI components and 40 gear icons, 8 weapon + 28 fusion VFX signatures.
 - No new crates; macroquad remains in src/main.rs, presentation metadata in src/visual.rs is std-only.
 - Original CC0 reference atlas and deterministic stdlib generator: assets/v9/ and tools/generate_v9_assets.py.

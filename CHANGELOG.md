@@ -1,5 +1,16 @@
 # Changelog
 
+## 9.1.0 — V10 Menu UX
+
+- Reworked Boot/Splash, Main Menu, Play Setup, Loadout, Profile, Codex, Arsenal, Achievements, Workshop and Settings into one visual system.
+- Unified Pause, Level Up, intermission Shop and Victory/Defeat presentations; added confirmations for purchases, exit and leaving a run.
+- Added mouse and keyboard focus coordination plus bounded BackStack navigation.
+- Added std-only responsive UI metrics, focus-ring and motion preference primitives in src/ui.rs.
+- Added optional meta.sav preferences for music, fullscreen, resolution, reduced motion and camera shake; save_version=2 and RUN_SAVE_VERSION unchanged.
+- No gameplay balance, characters.rs, game rules or RNG changes; no new dependencies.
+- Runtime verification and 4K/performance acceptance: not run in the preparation environment.
+
+
 ## 8.0.0 — Top-1 Visual Overhaul foundation
 
 - Package version raised to 8.0.0.

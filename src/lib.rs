@@ -37,4 +37,5 @@ pub mod synergy;
 pub mod time;
 pub mod trials;
 pub mod tutorial;
+pub mod ui;
 pub mod visual;
