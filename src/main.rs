@@ -1622,9 +1622,8 @@ async fn main() {
                     slot,
                 } => draw_loadout(
                     &meta,
-                    *character,
+                    (*character, (&loadout_presets, selected_preset)),
                     &loadout,
-                    (&loadout_presets, selected_preset),
                     *selected_item,
                     *scroll,
                     *slot,
@@ -3201,14 +3200,14 @@ fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
 
 fn draw_loadout(
     meta: &MetaProgress,
-    character: CharacterKind,
+    hero_preset_state: (CharacterKind, (&GearLoadoutPresets, usize)),
     loadout: &GearLoadout,
-    preset_state: (&GearLoadoutPresets, usize),
     selected_item: usize,
     scroll: usize,
     slot: usize,
     screen: mq::Vec2,
 ) {
+    let (character, preset_state) = hero_preset_state;
     mq::clear_background(mq::Color::new(0.025, 0.035, 0.055, 1.0));
     draw_background_stars(screen);
     let scale = ui_scale(screen);
