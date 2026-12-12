@@ -974,10 +974,7 @@ pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
 
 /// Returns a reason when a gear item activates a real affinity for the hero's
 /// starting weapon. This is a read-only recommendation; it does not alter balance.
-pub fn gear_recommendation(
-    weapon: WeaponKind,
-    item: GearKind,
-) -> Option<&'static str> {
+pub fn gear_recommendation(weapon: WeaponKind, item: GearKind) -> Option<&'static str> {
     match (weapon, item) {
         (WeaponKind::Pistol, GearKind::PrismLens) => Some("Пистолет: +5% крит. шанса"),
         (WeaponKind::Pistol, GearKind::StormHarness) => Some("Пистолет: +10 скорости"),
@@ -991,14 +988,10 @@ pub fn gear_recommendation(
             Some("Молния + пассивка «Удача»: +10% удачи")
         }
         (WeaponKind::Lightning, GearKind::StormHarness) => Some("Молния: +10 скорости"),
-        (WeaponKind::Lightning, GearKind::ThunderGauntlet) => {
-            Some("Молния: +5% крит. шанса")
-        }
+        (WeaponKind::Lightning, GearKind::ThunderGauntlet) => Some("Молния: +5% крит. шанса"),
         (WeaponKind::Aura, GearKind::AegisCoil) => Some("Аура: +1 броня"),
         (WeaponKind::Aura, GearKind::CrystalCore) => Some("Аура: +8% площади"),
-        (WeaponKind::Aura, GearKind::BastionPlate) => {
-            Some("Аура + пассивка «Броня»: +1 броня")
-        }
+        (WeaponKind::Aura, GearKind::BastionPlate) => Some("Аура + пассивка «Броня»: +1 броня"),
         (WeaponKind::Mine, GearKind::VoidRing) => Some("Мины: +8% площади"),
         (WeaponKind::Boomerang, GearKind::WarDrum) => Some("Бумеранг: +5% мощи"),
         (WeaponKind::Boomerang, GearKind::PhaseBoots) => Some("Бумеранг: -4% перезарядки"),

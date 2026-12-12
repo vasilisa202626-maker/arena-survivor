@@ -3354,8 +3354,7 @@ fn draw_loadout(
                 mq::Color::new(0.20, 0.28, 0.36, 1.0)
             },
         );
-        let recommendation =
-            arena::gear::gear_recommendation(character.starting_weapon(), item);
+        let recommendation = arena::gear::gear_recommendation(character.starting_weapon(), item);
         let item_label = if recommendation.is_some() {
             format!("{:02}. {}  [СИНЕРГИЯ]", index + 1, item.name())
         } else {
@@ -3374,7 +3373,6 @@ fn draw_loadout(
         );
         draw_text_clipped(
             recommendation.unwrap_or(item.description()),
-
             rect.x + 12.0 * scale,
             rect.y + 37.0 * scale,
             10.5 * scale,
