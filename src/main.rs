@@ -45,7 +45,7 @@ fn window_conf() -> mq::Conf {
         .unwrap_or(1080)
         .clamp(480, 4320);
     mq::Conf {
-        window_title: "Arena Survivor 8.0.0: V8 Final".to_owned(),
+        window_title: "Arena Survivor 9.0.1: V9 Renderer".to_owned(),
         // Обычный режим — 1920x1080; capture/perf могут запросить 2560/3840.
         window_width,
         window_height,

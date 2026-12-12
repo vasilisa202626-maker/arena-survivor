@@ -1,4 +1,4 @@
-# Arena Survivor 9.0.0 — V9 procedural renderer
+# Arena Survivor 9.0.1 — V9 procedural renderer
 
 ## V9 graphics package (v9.0.0-work)
 - Шесть направлений renderer: 11 enemy silhouettes, 7 class-specific hero models/actions, 30 boss constructions/telegraphs, 24 biome scenes, unified UI components and 40 gear icons, 8 weapon + 28 fusion VFX signatures.

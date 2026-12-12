@@ -1,6 +1,6 @@
 # FINAL ACCEPTANCE — Arena Survivor 9.0.0 (V9 renderer)
 
-**Вердикт: принято как 9.0.0 (procedural renderer pass).** Не AAA sprite/skeletal
+**Вердикт: принято как 9.0.0; патч 9.0.1 исправляет заголовок окна.** Не AAA sprite/skeletal
 production, но все шесть направлений V9 реализованы, собраны и проверены на Windows.
 
 ## База и результат
@@ -53,3 +53,9 @@ production, но все шесть направлений V9 реализова�
 
 `arena-9.0.0-final.zip`, `arena-9.0.0.bundle`, `MILESTONE_REPORT_V9.md`,
 `screenshots-4k/`, `screenshots-1440p/`, `performance-evidence/`.
+
+
+## 9.0.1
+
+- Исправлен заголовок окна: `Arena Survivor 9.0.1: V9 Renderer` (в 9.0.0 оставался 8.0.0).
+- Игровая логика, баланс, сейвы и тесты не менялись.
