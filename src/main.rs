@@ -979,6 +979,9 @@ async fn main() {
                     if let Some(pointer) = pointer_click() {
                         if loadout_start_rect(screen_size).contains(pointer) {
                             start_requested = true;
+                        } else if let Some(index)=loadout_page_rects(screen_size).iter().position(|rect|rect.contains(pointer)) {
+                            *page=index;
+                            *gear_cursor=0;
                         } else {
                             for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate()
                             {
@@ -2955,6 +2958,14 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [UiRect; 2] {
     ]
 }
 
+fn loadout_page_rects(screen:mq::Vec2)->[UiRect;2]{
+    let scale=ui_scale(screen);
+    [
+        UiRect{x:screen.x*0.69,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
+        UiRect{x:screen.x*0.69+112.0*scale,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
+    ]
+}
+
 fn loadout_start_rect(screen: mq::Vec2) -> UiRect {
     let scale = ui_scale(screen);
     let width = 270.0 * scale;
@@ -4014,10 +4025,7 @@ fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cur
     }
     let gear_grid=loadout_gear_rects(screen);
     mq::draw_text("КАТАЛОГ  /  40 ПРЕДМЕТОВ",screen.x*0.31,screen.y*0.205,14.0*scale,mq::Color::new(0.75,0.84,0.92,1.0));
-    let page_rects=[
-        UiRect{x:screen.x*0.69,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
-        UiRect{x:screen.x*0.69+112.0*scale,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
-    ];
+    let page_rects=loadout_page_rects(screen);
     for index in 0..2{
         draw_action_button(page_rects[index],if index==0{"СТР. 1"}else{"СТР. 2"},mq::Color::new(0.48,0.77,0.95,1.0),page==index);
     }
