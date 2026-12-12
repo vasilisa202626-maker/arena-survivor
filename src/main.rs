@@ -1172,7 +1172,7 @@ async fn main() {
                             let scale=ui_scale(screen_size);
                             let tab_w=(right_w-48.0*scale)/4.0;
                             for index in 0..4{
-                                let rect=UiRect{x:right_x+18.0*scale+index as f32*(tab_w+8.0*scale),y:top+8.0*scale,w:tab_w,h:28.0*scale};
+                                let rect=UiRect{x:right_x+12.0*scale+index as f32*(tab_w+8.0*scale),y:top+7.0*scale,w:tab_w,h:30.0*scale};
                                 if rect.contains(pointer){profile_tab=index;codex_selected=0;codex_scroll=0;}
                             }
                             if profile_tab==1{
@@ -1205,7 +1205,7 @@ async fn main() {
                                 let card_h=118.0*scale;
                                 for index in 0..WeaponKind::ALL.len(){
                                     let col=index%2;let row=index/2;
-                                    let rect=UiRect{x:inner_x+col as f32*(card_w+gap),y:top+66.0*scale+48.0*scale+row as f32*(card_h+10.0*scale),w:card_w,h:card_h};
+                                    let rect=UiRect{x:right_x+22.0*scale+col as f32*(right_w*0.5-12.0*scale),y:top+122.0*scale+row as f32*104.0*scale,w:right_w*0.5-38.0*scale,h:88.0*scale};
                                     if rect.contains(pointer){
                                         let kind=WeaponKind::ALL[index];
                                         match meta.upgrade_weapon(kind){
@@ -3316,6 +3316,7 @@ fn draw_profile(
     codex_tab: CodexTab,
     codex_selected: usize,
     codex_scroll: usize,
+    achievement_filter: usize,
     screen: mq::Vec2,
 ) {
     let scale = ui_scale(screen);
