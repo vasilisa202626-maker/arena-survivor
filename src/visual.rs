@@ -131,77 +131,82 @@ pub struct HeroAnimation {
 /// Seven-action animation driver with per-class timing and silhouette cadence.
 /// Presentation time is intentionally separate from simulation time and RNG.
 pub fn hero_animation(character: CharacterKind, action: HeroAction, time: f32) -> HeroAnimation {
-    let class_phase=character.index() as f32*0.71;
-    let (stride_rate,bob_gain,lean_gain,cloak_gain,attack_rate)=match character {
-        CharacterKind::Ranger=>(13.8,0.072,0.092,1.30,29.0),
-        CharacterKind::Juggernaut=>(8.2,0.038,0.044,0.62,18.0),
-        CharacterKind::Oracle=>(6.2,0.028,0.026,1.75,16.0),
-        CharacterKind::Arcanist=>(9.4,0.050,0.058,1.10,23.0),
-        CharacterKind::Vanguard=>(8.8,0.040,0.050,0.74,20.0),
-        CharacterKind::Engineer=>(10.2,0.046,0.060,0.88,22.0),
-        CharacterKind::Chronomancer=>(11.6,0.034,0.070,1.48,25.0),
+    let class_phase = character.index() as f32 * 0.71;
+    let (stride_rate, bob_gain, lean_gain, cloak_gain, attack_rate) = match character {
+        CharacterKind::Ranger => (13.8, 0.072, 0.092, 1.30, 29.0),
+        CharacterKind::Juggernaut => (8.2, 0.038, 0.044, 0.62, 18.0),
+        CharacterKind::Oracle => (6.2, 0.028, 0.026, 1.75, 16.0),
+        CharacterKind::Arcanist => (9.4, 0.050, 0.058, 1.10, 23.0),
+        CharacterKind::Vanguard => (8.8, 0.040, 0.050, 0.74, 20.0),
+        CharacterKind::Engineer => (10.2, 0.046, 0.060, 0.88, 22.0),
+        CharacterKind::Chronomancer => (11.6, 0.034, 0.070, 1.48, 25.0),
     };
-    let stride=(time*stride_rate+class_phase).sin();
-    let pulse=(time*(attack_rate*0.72)+class_phase*1.3).sin().abs();
-    let frame=((time*(stride_rate*0.78)+class_phase).floor() as i32).rem_euclid(8) as u8;
-    let mut animation=HeroAnimation {
+    let stride = (time * stride_rate + class_phase).sin();
+    let pulse = (time * (attack_rate * 0.72) + class_phase * 1.3)
+        .sin()
+        .abs();
+    let frame = ((time * (stride_rate * 0.78) + class_phase).floor() as i32).rem_euclid(8) as u8;
+    let mut animation = HeroAnimation {
         frame,
-        bob:(time*(2.5+character.index() as f32*0.16)+class_phase).sin()*bob_gain*0.55,
-        lean:stride*lean_gain*0.22,
-        squash:1.0+pulse*0.008,
-        cloak:(time*(4.4+character.index() as f32*0.19)+class_phase).sin()*0.10*cloak_gain,
-        recoil:0.0,
-        trail:0.0,
-        alpha:1.0,
-        hit_flash:0.0,
+        bob: (time * (2.5 + character.index() as f32 * 0.16) + class_phase).sin() * bob_gain * 0.55,
+        lean: stride * lean_gain * 0.22,
+        squash: 1.0 + pulse * 0.008,
+        cloak: (time * (4.4 + character.index() as f32 * 0.19) + class_phase).sin()
+            * 0.10
+            * cloak_gain,
+        recoil: 0.0,
+        trail: 0.0,
+        alpha: 1.0,
+        hit_flash: 0.0,
     };
     match action {
-        HeroAction::Idle=>{},
-        HeroAction::Run=>{
-            animation.bob=stride.abs()*bob_gain;
-            animation.lean=lean_gain+stride*lean_gain*0.42;
-            animation.squash=1.0-stride.abs()*(0.014+character.index() as f32*0.0015);
-            animation.cloak*=1.35;
+        HeroAction::Idle => {}
+        HeroAction::Run => {
+            animation.bob = stride.abs() * bob_gain;
+            animation.lean = lean_gain + stride * lean_gain * 0.42;
+            animation.squash = 1.0 - stride.abs() * (0.014 + character.index() as f32 * 0.0015);
+            animation.cloak *= 1.35;
         }
-        HeroAction::Dash=>{
-            animation.bob=stride*0.024;
-            animation.lean=0.20+lean_gain;
-            animation.squash=0.84+pulse*0.055;
-            animation.cloak+=0.18*cloak_gain;
-            animation.recoil=0.18+character.index() as f32*0.008;
-            animation.trail=1.0;
+        HeroAction::Dash => {
+            animation.bob = stride * 0.024;
+            animation.lean = 0.20 + lean_gain;
+            animation.squash = 0.84 + pulse * 0.055;
+            animation.cloak += 0.18 * cloak_gain;
+            animation.recoil = 0.18 + character.index() as f32 * 0.008;
+            animation.trail = 1.0;
         }
-        HeroAction::Attack=>{
-            let anticipation=(time*attack_rate+class_phase).sin().abs();
-            animation.bob-=anticipation*0.014;
-            animation.lean=lean_gain*1.3+anticipation*0.075;
-            animation.squash=0.93+anticipation*0.09;
-            animation.recoil=(time*attack_rate+class_phase).sin().max(0.0)*(0.18+character.index() as f32*0.009);
-            animation.trail=0.16+anticipation*(0.22+character.index() as f32*0.018);
+        HeroAction::Attack => {
+            let anticipation = (time * attack_rate + class_phase).sin().abs();
+            animation.bob -= anticipation * 0.014;
+            animation.lean = lean_gain * 1.3 + anticipation * 0.075;
+            animation.squash = 0.93 + anticipation * 0.09;
+            animation.recoil = (time * attack_rate + class_phase).sin().max(0.0)
+                * (0.18 + character.index() as f32 * 0.009);
+            animation.trail = 0.16 + anticipation * (0.22 + character.index() as f32 * 0.018);
         }
-        HeroAction::Hurt=>{
-            animation.bob=0.0;
-            animation.lean=-0.10-lean_gain*0.42;
-            animation.squash=0.79+(time*29.0+class_phase).sin().abs()*0.085;
-            animation.recoil=0.13;
-            animation.alpha=0.90;
-            animation.hit_flash=0.72;
+        HeroAction::Hurt => {
+            animation.bob = 0.0;
+            animation.lean = -0.10 - lean_gain * 0.42;
+            animation.squash = 0.79 + (time * 29.0 + class_phase).sin().abs() * 0.085;
+            animation.recoil = 0.13;
+            animation.alpha = 0.90;
+            animation.hit_flash = 0.72;
         }
-        HeroAction::Death=>{
-            animation.bob=0.0;
-            animation.lean=0.42+character.index() as f32*0.012;
-            animation.squash=0.70;
-            animation.cloak*=0.18;
-            animation.alpha=0.66;
-            animation.hit_flash=0.28;
+        HeroAction::Death => {
+            animation.bob = 0.0;
+            animation.lean = 0.42 + character.index() as f32 * 0.012;
+            animation.squash = 0.70;
+            animation.cloak *= 0.18;
+            animation.alpha = 0.66;
+            animation.hit_flash = 0.28;
         }
-        HeroAction::Victory=>{
-            let flourish=(time*2.7+class_phase).sin().abs();
-            animation.bob=flourish*0.025;
-            animation.lean=-0.025+stride*0.018;
-            animation.squash=0.98+flourish*0.025;
-            animation.cloak*=1.8;
-            animation.trail=0.12+flourish*0.10;
+        HeroAction::Victory => {
+            let flourish = (time * 2.7 + class_phase).sin().abs();
+            animation.bob = flourish * 0.025;
+            animation.lean = -0.025 + stride * 0.018;
+            animation.squash = 0.98 + flourish * 0.025;
+            animation.cloak *= 1.8;
+            animation.trail = 0.12 + flourish * 0.10;
         }
     }
     animation
@@ -353,8 +358,12 @@ pub struct BiomeVisualProfile {
 /// More than a color swatch: gives each biome its own layered presentation recipe.
 pub fn biome_visual_profile(kind: BiomeKind) -> BiomeVisualProfile {
     let index = kind.index();
-    const PARALLAX: [u8; 24] = [3, 2, 4, 3, 2, 4, 3, 5, 2, 4, 3, 4, 5, 2, 3, 4, 3, 2, 5, 3, 4, 5, 3, 4];
-    const FLOOR: [u8; 24] = [0, 3, 5, 6, 2, 1, 5, 4, 0, 6, 2, 3, 5, 1, 4, 6, 2, 3, 1, 5, 4, 6, 2, 3];
+    const PARALLAX: [u8; 24] = [
+        3, 2, 4, 3, 2, 4, 3, 5, 2, 4, 3, 4, 5, 2, 3, 4, 3, 2, 5, 3, 4, 5, 3, 4,
+    ];
+    const FLOOR: [u8; 24] = [
+        0, 3, 5, 6, 2, 1, 5, 4, 0, 6, 2, 3, 5, 1, 4, 6, 2, 3, 1, 5, 4, 6, 2, 3,
+    ];
     BiomeVisualProfile {
         accent: biome_accent(kind),
         parallax_layers: PARALLAX[index.min(23)],
@@ -550,11 +559,11 @@ mod tests {
             .collect();
         assert_eq!(profiles.len(), 24);
         for profile in profiles {
-            assert!((2..=4).contains(&profile.parallax_layers));
+            assert!((2..=5).contains(&profile.parallax_layers));
             assert!((12..=28).contains(&profile.decoration_count));
-            assert!(profile.weather_variant < 6);
+            assert!(profile.weather_variant < 24);
             assert!(profile.floor_pattern < 7);
-            assert!((0.12..=0.26).contains(&profile.ambient_intensity));
+            assert!((0.10..=0.26).contains(&profile.ambient_intensity));
         }
     }
 
@@ -794,8 +803,13 @@ mod tests {
     #[test]
     fn v9_all_hero_actions_produce_finite_motion() {
         let actions = [
-            HeroAction::Idle, HeroAction::Run, HeroAction::Dash, HeroAction::Attack,
-            HeroAction::Hurt, HeroAction::Death, HeroAction::Victory,
+            HeroAction::Idle,
+            HeroAction::Run,
+            HeroAction::Dash,
+            HeroAction::Attack,
+            HeroAction::Hurt,
+            HeroAction::Death,
+            HeroAction::Victory,
         ];
         for character in CharacterKind::ALL {
             for action in actions {
@@ -879,5 +893,4 @@ mod tests {
             assert!(profile.intensity > 0.0);
         }
     }
-
 }

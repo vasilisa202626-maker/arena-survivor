@@ -6,7 +6,7 @@
 ## Проект
 
 `arena` — мини-движок и survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 321 тест; 8.0.0 принят (F1–F7) — см. [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md), UI на русском, ассетов нет:
+(Windows, gnu-тулчейн). 330 тестов; 9.0.0 принят (V9 renderer) — см. [FINAL_ACCEPTANCE_V9.md](FINAL_ACCEPTANCE_V9.md), UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,7 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 321 тест, должен быть зелёным
+cargo test                # 330 тестов, должны быть зелёными
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
@@ -89,7 +89,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 
 ## Git
 
-История линейная, тег `v8.0.0`; предыдущий принятый релиз — `v7.4.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
+История линейная, тег `v9.0.0`; предыдущие релизы — `v8.0.0`, `v7.4.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
 (примеры: `arena 4.0: procedural music, ...`). Работай в `main` и коммить по завершении
 каждой задачи, чтобы изменения можно было ревьюить.
 
