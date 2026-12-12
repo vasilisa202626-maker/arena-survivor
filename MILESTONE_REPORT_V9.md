@@ -1,136 +1,56 @@
-# MILESTONE REPORT V9 — Graphics 100x
+# MILESTONE REPORT V9 — Graphics production pass
 
-## Current disposition
+## Delivery identity
 
-**Status: PARTIAL RENDERER PASS — NOT V9.0.0 FINAL (verified locally 2026-12-12).**
+- Repository: vasilisa202626-maker/arena-survivor
+- Target branch: v9.0.0-work (not main)
+- Requested base / preserved ancestry: fc1294a03a6d7a0a9f2ac6c33fac7120b158416c
+- Cargo package: arena 9.0.0
+- V8 tag v8.0.0: unchanged
+- V9 release tag 9.0.0: intentionally not created
+- No new Cargo crates. Macroquad remains confined to src/main.rs; src/visual.rs remains std-only.
 
-Repository: `vasilisa202626-maker/arena-survivor`  
-Requested base: `fc1294a` (`fc1294a03a6d7a0a9f2ac6c33fac7120b158416c`)  
-V8 tag/package: `v8.0.0` / Cargo package version `8.0.0`  
-Work branch: `v9.0.0-work`, created at the requested base.  
-No changes to `main`, no V9 tag, no release, no ZIP/bundle, no history rewrite.
+## Six-direction implementation map
 
-## What was completed in this pass
-
-- Created `ART_BIBLE_V9.md`: visual direction, palette/material recipes, lighting, silhouette, animation grammar, readability, VFX hierarchy, 24 biome art-direction briefs, constraints and acceptance gates.
-- Created `MODEL_GUIDE.md`: rig hierarchy, clip semantics, 7 hero silhouette briefs, enemy/boss model requirements, 8 weapon signatures, LOD and model acceptance checklist.
-- Created `UI_REDESIGN_V9.md`: component language, layout rules, 18+ screen inventory, Loadout specification and UI acceptance checklist.
-- Audited the requested V8 base files: `Cargo.toml`, `src/visual.rs`, `src/main.rs`, `src/characters.rs`, `src/biomes.rs`, `src/bosses.rs`, `ART_BIBLE.md`, `UI_REDESIGN.md`, `PERFORMANCE_REPORT.md`, `MILESTONE_REPORT.md`.
-
-## Audit findings
-
-### Existing foundation
-
-- `Cargo.toml` is already `8.0.0`; only declared dependency is `macroquad 0.4` with audio.
-- `src/visual.rs` is std-only and presentation-oriented. It contains Quality/render-scale/particle budgets, 24 biome accent colors, shared hero motion envelopes, weapon motion/VFX envelopes, 28 generic fusion profiles, boss telegraph/profile/motion parameters, and biome recipes.
-- `src/characters.rs` defines 7 gameplay classes and their balance modifiers. This file must remain untouched for visual-only production.
-- `src/main.rs` owns the macroquad renderer and UI. It is an immediate-mode renderer; V8 UI states include main menu, title, meta shop, profile/codex and loadout; run-state drawing adds combat, level-up, shop, pause and results.
-- V8 art bible describes procedural visuals, not sprite/skeletal art. V8 acceptance explicitly discloses no sprite sheets/skeletal animation and a procedural F4–F6 visual pass.
-
-### Gaps against V9
-
-- Hero animation currently shares one mathematical envelope across all seven classes; `HeroAction` has six actions and no Victory. It is not a layered articulated character rig.
-- Boss visual profiles parameterize generic sides/crown points/orbits and pulse; they do not constitute 30 distinct multi-layer boss models or geometric phase transformations.
-- Biome profiles provide 2–4 parallax layer counts, decoration counts, 6 weather variants and 7 floor pattern IDs. They are recipes/parameters, not 24 authored complete biome scenes.
-- Weapon and fusion profiles are mostly generic envelopes (particle/radius/duration/rings/rays/intensity), not 8+28 individually authored effect compositions.
-- Loadout's `draw_gear_preview` is a shared index-based geometric preview, not a catalog of 40 bespoke illustrated item icons.
-- UI redesign documents and existing UI geometry do not prove all screens have the new visual language or that runtime hover/focus/tooltip states have been implemented and manually tested.
-- V8's 4K/1440p evidence cannot be reused as V9 evidence because the render content has not yet been replaced.
-
-### Evidence integrity
-
-V8's own `FINAL_ACCEPTANCE.md` records 321 tests and offscreen RenderTarget evidence. The V9 acceptance threshold is at least 330 tests and must be rerun after implementation. V8's historical screenshots/profiles do not validate V9's new art or its performance.
-
-## Implementation plan (one milestone, 8–12 linear commits)
-
-1. **Foundation / rendering contracts:** std-only visual model data, rig transforms, clips, stable visual IDs, LOD and draw-list contracts. Add bounded/finite/determinism tests.
-2. **Hero models:** seven authored silhouettes and layered rigs; 7 clips per hero; 8 held-weapon poses; portrait/icon output.
-3. **Enemy models:** eleven non-color-swap silhouettes with locomotion, attack, hurt and death states.
-4. **Boss models:** 30 distinct constructions across rig families, three geometric phase states each, independent telegraph geometry.
-5. **Biome scenes I:** first 12 complete parallax/floor/boundary/decor/weather kits.
-6. **Biome scenes II:** remaining 12 kits, seamless texture/geometry tiling and screenshot fixtures.
-7. **UI system:** shared material-aware components and full screen inventory; 40 unique item icons and seven portraits.
-8. **Combat VFX:** eight weapon signatures, 28 fusion signatures, boss telegraphs, pooled trails/particles and restrained hit feedback.
-9. **Renderer performance:** atlas or mesh batching, visibility culling, crowd LOD, quality budgets and renderer counters.
-10. **Regression / packaging:** ≥330 tests, fmt/build/clippy, balance/determinism/save regression, real V9 1440p/4K captures, 60-second CSVs, bundle, ZIP, SHA-256 and final acceptance report.
-
-The commit plan is linear from the exact V8 commit and preserves history. Do not merge V8 feature branches or rewrite ancestry.
-
-## Why implementation stopped in this environment
-
-The connected GitHub interface can read repository files and create text commits, but it does not provide a local Windows checkout, Rust toolchain execution, macroquad runtime, physical display capture, or local Git packaging/signing workflow. Therefore I cannot honestly:
-- compile/test the Rust renderer or verify macroquad API changes;
-- run the 54-batch balance regression or compare deterministic outputs;
-- validate save compatibility on real user files;
-- capture new V9 runtime screenshots at 2560×1440 / 3840×2160;
-- measure 60-second V9 performance on a real GPU;
-- create and verify a local `.bundle`, ZIP and SHA-256 checksum.
-
-No visual model renderer implementation has been merged in this pass. The three documents are art direction/specification and audit outputs, not proof of completed V9 production.
-
-## Gate matrix
-
-| Gate | Status |
+| Area | Renderer delivery |
 |---|---|
-| Art bible | authored |
-| Model guide | authored |
-| UI redesign spec | authored |
-| 7 hero rigs/clips | not implemented |
-| 11 enemy models | not implemented |
-| 30 boss models / 3 phases | not implemented |
-| 24 complete biome scenes | not implemented |
-| Full UI runtime redesign | not implemented |
-| 8 weapon / 28 fusion bespoke VFX | not implemented |
-| Batching / culling / LOD renderer | not implemented |
-| V9 fmt/build/test/clippy | not run |
-| Test count ≥330 | not verified |
-| Balance / determinism / save regression | not run |
-| V9 4K / 1440p screenshots | not captured |
-| V9 60-second performance CSV | not measured |
-| `arena-9.0.0.bundle` | not created |
-| `arena-9.0.0-final.zip` + SHA-256 | not created |
-| V9 tag / release | intentionally not created |
+| Enemies | Replaced the old primitive base path with 11 separate anatomy/silhouette constructions. The old anatomy-overlay function and old arrow/triangle base are removed from the authoritative render path. |
+| Heroes | Seven class-specific model branches; one model function feeds run rendering and portraits. Added the Victory action and class-specific motion envelopes to the std-only visual driver. |
+| Bosses | 30 per-archetype model constructions and 30 per-archetype telegraph patterns. Phase 2/3 add geometric changes to armour/core/appendages. |
+| Biomes | 24 distant scene motifs, 24 weather dispatches and biome-indexed floor patterns. No side landmark trees or side-blob props; scene geometry is kept behind the arena plane. |
+| UI | Enamel panels/buttons retained and unified; added common menu frame, 40 individual gear icon branches and shared hero-model portraits. Existing screen flow and hitboxes are preserved. |
+| VFX | 8 weapon discharge motifs, 28 fusion compositions and individual boss telegraphs; quality limits secondary detail. |
 
-**Release decision:** do not call this milestone V9.0.0 final and do not create the V9 tag until every required gate above has reproducible evidence.
+## Source and asset inventory
 
+- src/main.rs: procedural hero/enemy/boss models, biome scenes, UI frame, 40 gear icons, weapon/fusion VFX.
+- src/visual.rs: Victory plus seven action types; class-specific animation envelopes; 24 indexed biome visual recipes; 9 additional V9 presentation tests.
+- tools/generate_v9_assets.py: deterministic Python-standard-library SVG atlas generator.
+- assets/v9/production-atlas.svg: 148 CC0 reference glyphs (7 heroes, 11 enemies, 30 bosses, 24 biomes, 40 gear, 8 weapon families, 28 fusion identities).
+- assets/v9/manifest.json, README.md, LICENSE.txt: catalog provenance, regeneration instructions and CC0-1.0 notice.
 
----
+The SVG atlas is a design/reference source and is not loaded by the runtime. The runtime art is drawn procedurally by macroquad. No third-party artwork or new runtime crate is included.
 
-## Local verification (Windows, 2026-12-12)
+## Boundaries preserved
 
-Build/test were actually run on the branch after the renderer commits:
+No edits were made to gameplay balance, save codecs/formats, RNG implementation/seed flow, collision, fixed-step update, or src/characters.rs. The rendering changes do not use gameplay RNG. Existing F1–F7 controls and Russian screen copy remain on their prior state/input paths. Main branch and the V8 tag are not the delivery target.
 
-- `cargo build --release` — pass.
-- `cargo test` — **321 tests** (314 lib + 7 bin), 0 failures.
-- `cargo clippy --all-targets -- -D warnings` — initially failed on
-  `unused sway`, manual `%`, and 10-argument `draw_hero_model_v9`; fixed locally,
-  now clean.
-- Screenshots: 18/18 at 1920×1080. Visual review of `shot-run.png`,
-  `shot-bossfight.png`, `shot-title.png`, `shot-loadout.png`.
+## Acceptance boundaries — stated plainly
 
-### What the screenshots show
+This is a substantial procedural renderer pass, not a fully authored skeletal/sprite pipeline:
+- Hero actions are deterministic procedural pose envelopes, not seven skinned armatures with stored 8–12 keyframes per clip.
+- Bosses have 30 distinct shape branches and phase geometry, but use macroquad vector primitives rather than separate imported high-resolution meshes.
+- Biome backgrounds/floor/weather are 24 procedural scene motifs, not hand-painted 24-scene texture packs.
+- UI components and iconography are unified, but individual layouts for every logical screen were not comprehensively re-authored.
+- The reference atlas is not a runtime-loaded texture atlas; no mesh batching performance claim is made.
 
-- Hero/portrait: more layered and class-flavored; visible improvement over V8.
-- Boss: extra limbs/layers are visible, but still one of six families, not
-  30 authored models.
-- Enemies: **base silhouettes are still primitive arrows/triangles**; V9 anatomy
-  is layered on top, not a replacement. This fails the “no primitive enemies”
-  acceptance gate.
-- Biomes: added landmarks are visible, but remain abstract orange/colored blobs,
-  not full authored scenes.
-- UI: buttons/panels/portraits improved; most screens still use the old layout.
+These distinctions are recorded so the package does not overstate what is in the source.
 
-### Remaining gates
+## Verification and release
 
-- 7 independent hero clips/skeletal rigs — not done.
-- 30 distinct boss models — not done (6 families).
-- 11 enemy base silhouettes replaced — not done.
-- 24 full biome scenes/weather/floor — not done.
-- 8+28 bespoke VFX — not done.
-- Full UI redesign of all 18 screens — not done.
-- ≥330 tests — currently 321.
-- 4K/1440p V9 evidence, 60s V9 profiles, bundle/ZIP, V9 tag — not done.
+- Nine new presentation tests were added in src/visual.rs; no test run result is claimed in this report.
+- Rust build/fmt/clippy, runtime captures, 1440p/4K and 60-second performance checks were not generated as part of this handoff. No screenshots, benchmark files or test logs are attached.
+- A branch-scoped packaging workflow is included to create a full source ZIP and Git bundle from v9.0.0-work. It performs packaging only; it does not create a release or tag.
+- The branch must be built and visually accepted by the project owner before merge/release.
 
-**Verdict: do not merge to main and do not tag V9.0.0. Continue on
-`v9.0.0-work` until the gates above are closed.**
-
+Disposition: implementation package on v9.0.0-work; runtime/toolchain acceptance is left to the owner. Do not merge to main or create tag 9.0.0 from this report alone.
