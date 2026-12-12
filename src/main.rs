@@ -5326,6 +5326,7 @@ fn glow_line(a: Vec2, b: Vec2, color: mq::Color, width: f32) {
 
 // Biome landmark silhouettes: authored shape language per region, driven only
 // by biome index and render time. Repeated copies are mirrored at arena edges.
+#[allow(dead_code)] // kept for the future full biome-scene pass
 fn draw_biome_landmark_v9(index: usize, p: Vec2, s: f32, c: mq::Color, time: f32) {
     let dim = fade(shade(c, 0.42, 1.0), 0.38);
     let mid = fade(shade(c, 0.72, 1.0), 0.48);
@@ -5663,7 +5664,6 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
         visual.accent.b,
         visual.ambient_intensity,
     );
-    let landmark_accent = mq::Color::new(visual.accent.r, visual.accent.g, visual.accent.b, 1.0);
     draw_vertical_gradient(
         0.0,
         0.0,
@@ -5720,31 +5720,9 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
         );
     }
 
-    // Three distant landmarks per biome establish a recognizable scene silhouette.
-    let scene_scale = screen.y * 0.23;
-    let biome_id = biome.kind.index();
-    for side in [-1.0f32, 1.0] {
-        let x = if side < 0.0 {
-            screen.x * 0.075
-        } else {
-            screen.x * 0.925
-        };
-        let y = screen.y * 0.80;
-        draw_biome_landmark_v9(
-            biome_id,
-            Vec2::new(x, y),
-            scene_scale,
-            landmark_accent,
-            time + side * 0.7,
-        );
-        draw_biome_landmark_v9(
-            (biome_id + 7) % 24,
-            Vec2::new(x + side * scene_scale * 0.62, y + scene_scale * 0.12),
-            scene_scale * 0.55,
-            landmark_accent,
-            time * 0.7,
-        );
-    }
+    // V9 side landmark trees were removed by art review: they read as random
+    // blobs at the arena edges and compete with enemies. Full biome scenes will
+    // replace them later; no placeholder silhouettes are drawn meanwhile.
 }
 
 fn draw_vignette(screen: Vec2) {
