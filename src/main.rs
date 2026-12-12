@@ -3626,10 +3626,7 @@ fn loadout_item_matches(
 ) -> bool {
     match filter {
         1 => meta.is_gear_discovered(item),
-        2 => meta
-            .loadout(character)
-            .iter()
-            .any(|equipped| *equipped == Some(item)),
+        2 => meta.loadout(character).contains(&Some(item)),
         _ => true,
     }
 }
@@ -3766,29 +3763,6 @@ fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
         h: height,
     };
     (back, shop)
-}
-
-fn profile_weapon_rects(screen: mq::Vec2) -> [UiRect; 8] {
-    let scale = ui_scale(screen);
-    let left_x = screen.x * 0.06;
-    let left_w = screen.x * 0.42;
-    let top = screen.y * 0.13;
-    let summary_h = 258.0 * scale;
-    let trophy_y = top + summary_h + 16.0 * scale;
-    let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
-    let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
-    let column_w = (left_w - 36.0 * scale) / 2.0;
-    let row_height = ((arms_h - 44.0 * scale) / 4.0).clamp(18.0 * scale, 30.0 * scale);
-    std::array::from_fn(|index| {
-        let col = index % 2;
-        let row = index / 2;
-        UiRect {
-            x: left_x + 12.0 * scale + col as f32 * column_w,
-            y: arms_y + 36.0 * scale + row as f32 * row_height,
-            w: column_w - 6.0 * scale,
-            h: row_height - 2.0 * scale,
-        }
-    })
 }
 
 fn draw_menu_background(screen: mq::Vec2, time: f32) {
@@ -4148,6 +4122,7 @@ fn draw_hero_icon(character: CharacterKind, center: Vec2, size: f32, time: f32) 
         character,
     );
 }
+#[allow(clippy::too_many_arguments)]
 fn draw_wrapped_text(
     text: &str,
     x: f32,
@@ -4185,6 +4160,7 @@ fn draw_wrapped_text(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_profile(
     meta: &MetaProgress,
     profile_tab: usize,
@@ -5490,21 +5466,21 @@ fn draw_loadout(
         );
     }
     let pages_rects = loadout_page_rects(screen);
-    for index in 0..2 {
+    for (index, rect) in pages_rects.iter().copied().enumerate() {
         let active = active_page == index;
         let enabled = index < pages;
         draw_action_button(
-            pages_rects[index],
+            rect,
             if index == 0 { "СТР. 1" } else { "СТР. 2" },
             mq::Color::new(0.48, 0.77, 0.95, 1.0),
             active || !enabled,
         );
         if !enabled {
             mq::draw_rectangle(
-                pages_rects[index].x,
-                pages_rects[index].y,
-                pages_rects[index].w,
-                pages_rects[index].h,
+                rect.x,
+                rect.y,
+                rect.w,
+                rect.h,
                 fade(mq::BLACK, 0.42),
             );
         }
@@ -6045,6 +6021,7 @@ fn draw_splash(screen: mq::Vec2, elapsed: f32, has_save: bool) {
     );
 }
 
+#[allow(clippy::too_many_arguments)]
 fn draw_ui_screen(
     screen: &Screen,
     meta: &MetaProgress,
