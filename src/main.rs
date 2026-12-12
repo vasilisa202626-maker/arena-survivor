@@ -1943,6 +1943,7 @@ fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
         0.40+(h*1.13).sin().abs()*0.54,
         0.55+(h*1.67).sin().abs()*0.42,1.0);
     let dark=shade(tint,0.42,1.0);
+    let mid=shade(tint,0.72,1.0);
     let bright=shade(tint,1.48,1.0);
     glow(center,size*(1.20+pulse*0.08),fade(tint,0.065),1);
     match index {
@@ -4585,8 +4586,8 @@ fn draw_boss_anatomy_v9(
             mq::draw_circle(pos.x,pos.y-r*1.34,r*0.25,shade(accent,1.6,1.0));
         }
         3 => { // Broodmother — egg sac with eight hooked legs
-            mq::draw_ellipse(pos.x-r*0.12,pos.y+r*0.20,r*0.78,r*0.88,dark);
-            mq::draw_ellipse(pos.x-r*0.12,pos.y+r*0.18,r*0.62,r*0.70,mid);
+            mq::draw_ellipse(pos.x-r*0.12,pos.y+r*0.20,r*0.78,r*0.88, 0.0,dark);
+            mq::draw_ellipse(pos.x-r*0.12,pos.y+r*0.18,r*0.62,r*0.70, 0.0,mid);
             for i in 0..8 {
                 let a=i as f32*std::f32::consts::TAU/8.0;
                 let d=Vec2::from_angle(a);
@@ -4672,7 +4673,7 @@ fn draw_boss_anatomy_v9(
             mq::draw_circle_lines(pos.x,pos.y,r*1.24,2.0,mid);
         }
         9 => { // Crystal Weaver — spider body and four prismatic spindles
-            mq::draw_ellipse(pos.x,pos.y+r*0.16,r*0.56,r*0.66,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.16,r*0.56,r*0.66, 0.0,dark);
             draw_art_plate(pos,r*0.42,6,time*0.1,mid,bright);
             for i in 0..4 {
                 let a=i as f32*std::f32::consts::FRAC_PI_2+0.3;
@@ -4684,7 +4685,7 @@ fn draw_boss_anatomy_v9(
             }
         }
         10 => { // Tempest Archon — four swept feather blades
-            mq::draw_ellipse(pos.x,pos.y,r*0.50,r*0.68,dark);
+            mq::draw_ellipse(pos.x,pos.y,r*0.50,r*0.68, 0.0,dark);
             for s in [-1.0f32,1.0] {
                 for wing in 0..2 {
                     let root=pos+Vec2::new(s*r*0.25,-r*0.2+wing as f32*r*0.38);
@@ -4753,7 +4754,7 @@ fn draw_boss_anatomy_v9(
             mq::draw_ellipse(pos.x+r*0.98,pos.y-r*0.10,r*0.24,r*0.32,0.0,bright);
         }
         15 => { // Aether Archmage — floating robed mage with a focus staff
-            mq::draw_ellipse(pos.x,pos.y+r*0.36,r*0.55,r*0.88,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.36,r*0.55,r*0.88, 0.0,dark);
             mq::draw_ellipse(pos.x,pos.y+r*0.25,r*0.39,r*0.73,0.0,mid);
             let head=pos-Vec2::new(0.0,r*0.62);
             draw_art_plate(head,r*0.32,5,0.0,dark,bright);
@@ -4766,7 +4767,7 @@ fn draw_boss_anatomy_v9(
             mq::draw_circle_lines(pos.x,pos.y,r*1.26,1.5,fade(bright,0.74));
         }
         16 => { // Marsh Hydra — five independent necks and heads
-            mq::draw_ellipse(pos.x,pos.y+r*0.30,r*0.68,r*0.52,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.30,r*0.68,r*0.52, 0.0,dark);
             for i in 0..5 {
                 let x=(i as f32-2.0)*r*0.28;
                 let neck=pos+Vec2::new(x,r*0.02);
@@ -4818,7 +4819,7 @@ fn draw_boss_anatomy_v9(
             mq::draw_circle(pos.x+r*0.10,pos.y-r*0.75,r*0.07,bright);
         }
         20 => { // Venom Queen — armoured abdomen, stinger and pedipalps
-            mq::draw_ellipse(pos.x,pos.y+r*0.26,r*0.75,r*0.68,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.26,r*0.75,r*0.68, 0.0,dark);
             draw_art_plate(pos+Vec2::new(0.0,r*0.22),r*0.60,8,time*0.03,mid,bright);
             for i in 0..6 {
                 let a=i as f32*std::f32::consts::TAU/6.0;
@@ -4850,7 +4851,7 @@ fn draw_boss_anatomy_v9(
             }
         }
         22 => { // Frost Monarch — crown of ice and radial mantle plates
-            mq::draw_ellipse(pos.x,pos.y+r*0.20,r*0.60,r*0.76,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.20,r*0.60,r*0.76, 0.0,dark);
             draw_art_plate(pos,r*0.52,6,0.0,mid,bright);
             for i in 0..7 {
                 let x=(i as f32-3.0)*r*0.25;
@@ -4864,7 +4865,7 @@ fn draw_boss_anatomy_v9(
             }
         }
         23 => { // Thunder Drake — dragon torso, wings, tail and horned head
-            mq::draw_ellipse(pos.x,pos.y+r*0.12,r*0.80,r*0.44,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.12,r*0.80,r*0.44, 0.0,dark);
             for s in [-1.0f32,1.0] {
                 let root=pos+Vec2::new(s*r*0.15,-r*0.22);
                 let wing=pos+Vec2::new(s*r*(1.20+open*0.32),-r*(1.05+beat*0.06));
@@ -4905,7 +4906,7 @@ fn draw_boss_anatomy_v9(
             }
         }
         26 => { // Dusk Reaper — hood, long crescent scythe
-            mq::draw_ellipse(pos.x,pos.y+r*0.24,r*0.40,r*0.80,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.24,r*0.40,r*0.80, 0.0,dark);
             draw_art_plate(pos-Vec2::new(0.0,r*0.58),r*0.34,5,0.0,dark,bright);
             let staff_a=pos+Vec2::new(r*0.42,-r*0.20);
             let staff_b=pos+Vec2::new(r*1.02,-r*1.40);
@@ -4915,7 +4916,7 @@ fn draw_boss_anatomy_v9(
             mq::draw_circle(pos.x-r*0.10,pos.y-r*0.62,r*0.065,bright);
         }
         27 => { // Magma Behemoth — cracked basalt mass and molten vents
-            mq::draw_ellipse(pos.x,pos.y+r*0.10,r*0.92,r*0.80,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.10,r*0.92,r*0.80, 0.0,dark);
             draw_art_plate(pos,r*0.75,7,time*0.025,mid,bright);
             for s in [-1.0f32,1.0] {
                 let shoulder=pos+Vec2::new(s*r*0.63,-r*0.28);
@@ -4946,7 +4947,7 @@ fn draw_boss_anatomy_v9(
             }
         }
         29 => { // Tempest Empress — split crown, charged mantle and long pennants
-            mq::draw_ellipse(pos.x,pos.y+r*0.08,r*0.44,r*0.70,dark);
+            mq::draw_ellipse(pos.x,pos.y+r*0.08,r*0.44,r*0.70, 0.0,dark);
             draw_art_plate(pos-Vec2::new(0.0,r*0.65),r*0.34,6,time*0.1,mid,bright);
             for s in [-1.0f32,1.0] {
                 let root=pos+Vec2::new(s*r*0.34,-r*0.34);
