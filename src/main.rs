@@ -6,7 +6,7 @@
 use arena::biomes;
 use arena::bot::Bot;
 use arena::characters::CharacterKind;
-use arena::codex::{self, CodexTab};
+use arena::codex::{self, CodexEntryView, CodexTab};
 use arena::game::{
     Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
     RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
@@ -381,6 +381,8 @@ async fn main() {
     let mut capture_frames = 0u32;
     let mut music_on = meta.music_enabled;
     let mut frozen_demo = false;
+    let mut codex_entries: [Vec<CodexEntryView>; 4] =
+        CodexTab::ALL.map(|tab| codex::entries_for_tab(tab, &meta));
     bank.start_music(muted, music_on);
 
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
@@ -1357,6 +1359,7 @@ async fn main() {
                 for &gear in &game.gear {
                     meta.discover_gear(gear);
                 }
+                codex_entries = CodexTab::ALL.map(|tab| codex::entries_for_tab(tab, &meta));
                 if let Some(day) = game.daily_day {
                     let daily_bonus =
                         meta.complete_daily(day, game.wave, matches!(game.state, State::Victory));
@@ -1518,6 +1521,7 @@ async fn main() {
                 codex_selected,
                 codex_scroll,
                 achievement_filter,
+                &codex_entries[codex_tab.index()],
                 checkpoint.is_some(),
                 screen_size,
             );
@@ -1532,6 +1536,8 @@ async fn main() {
                 codex_tab,
                 codex_selected,
                 codex_scroll,
+                achievement_filter,
+                &codex_entries[codex_tab.index()],
                 checkpoint.is_some(),
                 screen_size,
             );
@@ -1815,7 +1821,7 @@ fn read_run_input(game:&Game,screen:mq::Vec2)->InputState{
                 focus=(focus+1)%len;
             }
             if let Some(pointer)=pointer_click(){
-                for(index,rect)in level_up_card_rects(screen,choices.len()).iter().enumerate(){
+                for(index,rect)in level_up_card_rects(screen,choices.len()).iter().take(choices.len()).enumerate(){
                     if rect.contains(pointer){focus=index;choose_upgrade=Some(index);break;}
                 }
                 let actions=level_up_action_rects(screen);
@@ -1846,7 +1852,7 @@ fn read_run_input(game:&Game,screen:mq::Vec2)->InputState{
             }
             if let Some(pointer)=pointer_click(){
                 if let Some(shop)=&game.shop{
-                    for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().enumerate(){
+                    for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().take(shop.offers.len()).enumerate(){
                         if rect.contains(pointer){focus=index;choose_upgrade=Some(index);break;}
                     }
                 }
@@ -1977,7 +1983,7 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
     let (card_width, card_height, gap) = hero_card_size(screen);
     let scale = ui_scale(screen);
     let start_x = 48.0 * scale;
-    let y = screen.y * 0.625;
+    let y = screen.y * 0.68;
     std::array::from_fn(|index| UiRect {
         x: start_x + index as f32 * (card_width + gap),
         y, w: card_width, h: card_height,
@@ -3266,6 +3272,7 @@ fn draw_profile(
     codex_selected: usize,
     codex_scroll: usize,
     achievement_filter: usize,
+    codex_entries: &[CodexEntryView],
     screen: mq::Vec2,
 ) {
     let scale = ui_scale(screen);
@@ -3508,7 +3515,7 @@ fn draw_profile(
                 sub_w - 10.0 * scale,
             );
         }
-        let entries = codex::entries_for_tab(codex_tab, meta);
+        let entries = codex_entries;
         let sel = codex_selected.min(entries.len().saturating_sub(1));
         for row in 0..10 {
             let idx = codex_scroll + row;
@@ -4199,7 +4206,7 @@ fn draw_splash(screen:mq::Vec2,elapsed:f32,has_save:bool){
 fn draw_ui_screen(
     screen:&Screen,meta:&MetaProgress,saved_mutator:RunMutator,profile_tab:usize,
     codex_tab:CodexTab,codex_selected:usize,codex_scroll:usize,achievement_filter:usize,
-    checkpoint_available:bool,screen_size:mq::Vec2,
+    codex_entries:&[CodexEntryView],checkpoint_available:bool,screen_size:mq::Vec2,
 ){
     match screen {
         Screen::Splash{elapsed,has_save}=>draw_splash(screen_size,*elapsed,*has_save),
@@ -4208,7 +4215,7 @@ fn draw_ui_screen(
         Screen::MetaShop{message,selected,..}=>draw_meta_shop(meta,message,*selected,screen_size),
         Screen::ConfirmPurchase{upgrade,selected}=>draw_confirm_dialog(screen_size,"ПОДТВЕРДИТЬ ПОКУПКУ",&format!("{} — {}. Стоимость: {} золота.",upgrade.name(),upgrade.description(),meta.next_cost(*upgrade).unwrap_or(0)),*selected),
         Screen::Loadout{selected,slot,page,gear_cursor,filter,..}=>draw_loadout(meta,*selected,*slot,*page,*gear_cursor,*filter,screen_size),
-        Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,achievement_filter,screen_size),
+        Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,achievement_filter,codex_entries,screen_size),
         Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,false),
         Screen::ConfirmExit{selected}=>draw_confirm_dialog(screen_size,"ВЫХОД ИЗ ИГРЫ","Закрыть Arena Survivor? Несохранённые изменения настроек будут отменены.",*selected),
         Screen::ConfirmLeaveRun{selected,..}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Текущий забег будет завершён, заработанное золото будет зачислено в профиль.",*selected),
@@ -4396,19 +4403,25 @@ fn pause_action_rects(screen:mq::Vec2)->[UiRect;4]{
     std::array::from_fn(|index|UiRect{x:x+24.0*scale,y:y+(182.0+index as f32*62.0)*scale,w:width-48.0*scale,h:50.0*scale})
 }
 
-fn meta_shop_row_rects(screen:mq::Vec2)->Vec<UiRect>{
-    let scale=ui_scale(screen);
-    let left=screen.x*0.08;
-    let top=screen.y*0.21;
-    let width=screen.x*0.84;
-    let gap_x=18.0*scale;
-    let gap_y=12.0*scale;
-    let card_w=(width-gap_x)/2.0;
-    let card_h=88.0*scale;
-    (0..MetaUpgrade::ALL.len()).map(|index|{
-        let col=index%2;let row=index/2;
-        UiRect{x:left+col as f32*(card_w+gap_x),y:top+row as f32*(card_h+gap_y),w:card_w,h:card_h}
-    }).collect()
+fn meta_shop_row_rects(screen: mq::Vec2) -> [UiRect; 10] {
+    let scale = ui_scale(screen);
+    let left = screen.x * 0.08;
+    let top = screen.y * 0.21;
+    let width = screen.x * 0.84;
+    let gap_x = 18.0 * scale;
+    let gap_y = 12.0 * scale;
+    let card_w = (width - gap_x) / 2.0;
+    let card_h = 88.0 * scale;
+    std::array::from_fn(|index| {
+        let col = index % 2;
+        let row = index / 2;
+        UiRect {
+            x: left + col as f32 * (card_w + gap_x),
+            y: top + row as f32 * (card_h + gap_y),
+            w: card_w,
+            h: card_h,
+        }
+    })
 }
 
 fn meta_shop_back_rect(screen:mq::Vec2)->UiRect{
@@ -4434,40 +4447,50 @@ fn shop_action_rects(screen:mq::Vec2)->[UiRect;2]{
     [UiRect{x,y,w:width,h:48.0*scale},UiRect{x:x+width+gap,y,w:width,h:48.0*scale}]
 }
 
-fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
+fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> [UiRect; 4] {
     let scale = ui_scale(screen);
     let card_width = 220.0 * scale;
     let card_height = 190.0 * scale;
     let gap = 16.0 * scale;
+    let count = count.min(4);
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
-    let start_x = (screen.x - total) / 2.0;
+    let start_x = (screen.x - total) * 0.5;
     let y = screen.y * 0.36;
-    (0..count)
-        .map(|index| UiRect {
-            x: start_x + index as f32 * (card_width + gap),
-            y,
-            w: card_width,
-            h: card_height,
-        })
-        .collect()
+    std::array::from_fn(|index| {
+        if index < count {
+            UiRect {
+                x: start_x + index as f32 * (card_width + gap),
+                y,
+                w: card_width,
+                h: card_height,
+            }
+        } else {
+            UiRect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        }
+    })
 }
 
-fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
+fn level_up_card_rects(screen: mq::Vec2, count: usize) -> [UiRect; 3] {
     let scale = ui_scale(screen);
     let card_width = 280.0 * scale;
     let card_height = 170.0 * scale;
     let gap = 24.0 * scale;
+    let count = count.min(3);
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
-    let start_x = (screen.x - total) / 2.0;
+    let start_x = (screen.x - total) * 0.5;
     let card_y = screen.y * 0.36;
-    (0..count)
-        .map(|index| UiRect {
-            x: start_x + index as f32 * (card_width + gap),
-            y: card_y,
-            w: card_width,
-            h: card_height,
-        })
-        .collect()
+    std::array::from_fn(|index| {
+        if index < count {
+            UiRect {
+                x: start_x + index as f32 * (card_width + gap),
+                y: card_y,
+                w: card_width,
+                h: card_height,
+            }
+        } else {
+            UiRect { x: 0.0, y: 0.0, w: 0.0, h: 0.0 }
+        }
+    })
 }
 
 fn end_action_rects(screen:mq::Vec2)->(UiRect,UiRect,UiRect){
@@ -9719,7 +9742,7 @@ fn draw_intermission_shop(game:&Game,screen:mq::Vec2){
         let action=shop_action_rects(screen);
         draw_action_button(action[0],&format!("ОБНОВИТЬ  •  {} ЗОЛ.",shop.reroll_cost(game.stats.reroll_discount)),mq::Color::new(0.72,0.60,0.96,1.0),pointer_hover(action[0]));
         draw_action_button(action[1],"К СЛЕДУЮЩЕЙ ВОЛНЕ",mq::Color::new(0.42,0.91,0.78,1.0),pointer_hover(action[1]));
-        if let Some(index)=rects.iter().position(|rect|rect.contains(mouse)){
+        if let Some(index)=rects.iter().take(shop.offers.len()).position(|rect|rect.contains(mouse)){
             if let Some(offer)=shop.offers.get(index){
                 let box_y=screen.y*0.61;
                 draw_text_wrapped(&format!("{}  —  {}",offer.item.name(),offer.item.description()),screen.x*0.22,box_y,13.0*scale,mq::Color::new(0.85,0.90,0.96,1.0),screen.x*0.56,17.0*scale,2);
