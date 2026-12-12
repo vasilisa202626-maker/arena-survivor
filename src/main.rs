@@ -4494,6 +4494,22 @@ fn draw_ui_frame_v9(screen: mq::Vec2) {
 }
 
 #[allow(clippy::too_many_arguments)] // all screen state is passed explicitly
+fn draw_splash(screen:mq::Vec2,elapsed:f32,has_save:bool){
+    let t=if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{elapsed};
+    mq::clear_background(mq::Color::new(0.015,0.022,0.036,1.0));
+    draw_background_stars(screen);
+    let cx=screen.x*0.5; let cy=screen.y*0.44;
+    for i in 0..4{
+        let r=(80.0+i as f32*46.0)*(1.0+(t*1.5).sin()*0.02);
+        mq::draw_circle_lines(cx,cy,r,1.4,fade(mq::Color::new(0.30,0.87,0.80,1.0),0.22-i as f32*0.035));
+    }
+    mq::draw_text("ARENA SURVIVOR",cx-285.0,cy+10.0,52.0,mq::WHITE);
+    mq::draw_text("DOMINION  /  9.1.0",cx-126.0,cy+48.0,16.0,mq::Color::new(0.40,0.91,0.82,1.0));
+    let progress=(elapsed/1.05).clamp(0.0,1.0);
+    progress_bar(cx-160.0,cy+112.0,320.0,5.0,progress,mq::Color::new(0.34,0.92,0.82,1.0));
+    mq::draw_text(if has_save{"ВОССТАНОВЛЕНИЕ ПРОФИЛЯ…"}else{"ПОДГОТОВКА НОВОГО ПРОФИЛЯ…"},cx-105.0,cy+145.0,12.0,mq::Color::new(0.58,0.68,0.78,1.0));
+}
+
 fn draw_ui_screen(
     screen:&Screen,meta:&MetaProgress,saved_mutator:RunMutator,profile_tab:usize,
     codex_tab:CodexTab,codex_selected:usize,codex_scroll:usize,
@@ -11204,20 +11220,4 @@ mod tests {
         let pending = merge_edges(pending, &InputState::default());
         assert_eq!(pending.choose_upgrade, Some(2));
     }
-}fn draw_splash(screen:mq::Vec2,elapsed:f32,has_save:bool){
-    let t=if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{elapsed};
-    mq::clear_background(mq::Color::new(0.015,0.022,0.036,1.0));
-    draw_background_stars(screen);
-    let cx=screen.x*0.5; let cy=screen.y*0.44;
-    for i in 0..4{
-        let r=(80.0+i as f32*46.0)*(1.0+(t*1.5).sin()*0.02);
-        mq::draw_circle_lines(cx,cy,r,1.4,fade(mq::Color::new(0.30,0.87,0.80,1.0),0.22-i as f32*0.035));
-    }
-    mq::draw_text("ARENA SURVIVOR",cx-285.0,cy+10.0,52.0,mq::WHITE);
-    mq::draw_text("DOMINION  /  9.1.0",cx-126.0,cy+48.0,16.0,mq::Color::new(0.40,0.91,0.82,1.0));
-    let progress=(elapsed/1.05).clamp(0.0,1.0);
-    progress_bar(cx-160.0,cy+112.0,320.0,5.0,progress,mq::Color::new(0.34,0.92,0.82,1.0));
-    mq::draw_text(if has_save{"ВОССТАНОВЛЕНИЕ ПРОФИЛЯ…"}else{"ПОДГОТОВКА НОВОГО ПРОФИЛЯ…"},cx-105.0,cy+145.0,12.0,mq::Color::new(0.58,0.68,0.78,1.0));
 }
-
-
