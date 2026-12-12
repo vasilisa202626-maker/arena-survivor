@@ -98,7 +98,7 @@ def tile(name: str, index: int, category: int, x: int, y: int) -> str:
     elif mode == 1:
         bits += [
             f'<path d="M 0 {-r*1.35:.1f} L {r*0.76:.1f} {-r*0.35:.1f} L {r*0.62:.1f} {r*0.78:.1f} L 0 {r*1.3:.1f} L {-r*0.62:.1f} {r*0.78:.1f} L {-r*0.76:.1f} {-r*0.35:.1f} Z" fill="{accent}" stroke="{bright}" stroke-width="2"/>',
-            f'<path d="M 0 {-r:.1f} L 0 {r:.95:.1f}" stroke="{dark}" stroke-width="4"/>',
+            f'<path d="M 0 {-r:.1f} L 0 {r*0.95:.1f}" stroke="{dark}" stroke-width="4"/>',
         ]
     elif mode == 2:
         bits += [
