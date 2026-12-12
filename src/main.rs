@@ -504,6 +504,7 @@ async fn main() {
                 screen = Screen::MetaShop {
                     message: "демо-магазин".to_string(),
                     origin: MenuOrigin::Title,
+                    selected: 0,
                 };
             }
             "weapons" => {
@@ -1030,7 +1031,7 @@ async fn main() {
                     }
                 }
             }
-            Screen::MetaShop { message, origin } => {
+            Screen::MetaShop { message, origin, selected } => {
                 if let Some(pointer) = pointer_click() {
                     for (index, rect) in meta_shop_row_rects(screen_size).iter().enumerate() {
                         if rect.contains(pointer) {
@@ -1181,7 +1182,7 @@ async fn main() {
                         }
                     }
                     if mq::is_key_pressed(mq::KeyCode::Tab){
-                        next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main});
+                        next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:0});
                     }
                 }
             },
@@ -4199,134 +4200,54 @@ fn draw_loadout(
     );
 }
 
-fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
-    let scale = ui_scale(screen);
-    mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
-    draw_background_stars(screen);
-
-    text_center(
-        "ПОСТОЯННЫЕ УЛУЧШЕНИЯ",
-        screen.y * 0.10,
-        40.0 * scale,
-        mq::WHITE,
-        screen,
-    );
-    text_center(
-        &format!("золото: {}", meta.gold),
-        screen.y * 0.10 + 40.0 * scale,
-        24.0 * scale,
-        color(COLOR_COIN),
-        screen,
-    );
-
-    let row_height = 43.0 * scale;
-    let start_y = screen.y * 0.20;
-    let left = screen.x * 0.16;
-    let width = screen.x * 0.68;
-
-    for (index, upgrade) in MetaUpgrade::ALL.iter().enumerate() {
-        let y = start_y + index as f32 * row_height;
-        let level = meta.level(*upgrade);
-        let maxed = meta.maxed(*upgrade);
-        let cost = upgrade.cost(level);
-        let affordable = !maxed && meta.gold >= cost;
-        let row_color = if affordable {
-            mq::Color::new(0.09, 0.13, 0.18, 1.0)
-        } else {
-            mq::Color::new(0.06, 0.07, 0.09, 1.0)
-        };
-        mq::draw_rectangle(left, y, width, row_height - 6.0, row_color);
-        if affordable {
-            mq::draw_rectangle_lines(
-                left,
-                y,
-                width,
-                row_height - 6.0 * scale,
-                1.5 * scale,
-                mq::Color::new(0.30, 0.85, 0.80, 0.8),
-            );
+fn draw_meta_shop(meta:&MetaProgress,message:&str,selected:usize,screen:mq::Vec2){
+    let scale=ui_scale(screen);
+    draw_menu_background(screen,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32});
+    mq::draw_text("МАСТЕРСКАЯ",screen.x*0.08,screen.y*0.095,36.0*scale,mq::WHITE);
+    mq::draw_text("ПОСТОЯННЫЕ УЛУЧШЕНИЯ  /  ПОКУПКА ЗА ЗОЛОТО",screen.x*0.082,screen.y*0.125,12.0*scale,mq::Color::new(0.58,0.70,0.80,1.0));
+    let gold=format!("ЗОЛОТО  {}",meta.gold);
+    let gold_w=mq::measure_text(&gold,None,(19.0*scale) as u16,1.0).width;
+    mq::draw_text(gold,screen.x*0.90-gold_w,screen.y*0.105,19.0*scale,color(COLOR_COIN));
+    let rows=meta_shop_row_rects(screen);
+    for(index,upgrade)in MetaUpgrade::ALL.iter().enumerate(){
+        let rect=rows[index];
+        let level=meta.level(*upgrade);
+        let maxed=meta.maxed(*upgrade);
+        let cost=meta.next_cost(*upgrade);
+        let affordable=cost.is_some_and(|price|meta.gold>=price);
+        let active=index==selected || pointer_hover(rect);
+        let accent=if maxed{mq::Color::new(0.46,0.80,0.70,1.0)}else if affordable{mq::Color::new(0.95,0.78,0.37,1.0)}else{mq::Color::new(0.47,0.55,0.66,1.0)};
+        panel(rect.x,rect.y,rect.w,rect.h,accent);
+        if active{
+            mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.0*scale,mq::Color::new(0.44,0.94,0.86,1.0));
         }
-        mq::draw_text(
-            format!("{}", index + 1),
-            left + 12.0 * scale,
-            y + 25.0 * scale,
-            20.0 * scale,
-            if affordable {
-                mq::Color::new(0.30, 0.85, 0.80, 1.0)
-            } else {
-                mq::Color::new(0.35, 0.40, 0.48, 1.0)
-            },
-        );
-        mq::draw_text(
-            upgrade.name(),
-            left + 44.0 * scale,
-            y + 22.0 * scale,
-            19.0 * scale,
-            mq::WHITE,
-        );
-        mq::draw_text(
-            upgrade.description(),
-            left + 44.0 * scale,
-            y + 38.0 * scale,
-            13.0 * scale,
-            mq::Color::new(0.55, 0.62, 0.72, 1.0),
-        );
-
-        for pip in 0..MetaUpgrade::MAX_LEVEL {
-            let pip_x = left + width * 0.52 + pip as f32 * 15.0 * scale;
-            let pip_color = if pip < level {
-                mq::Color::new(0.30, 0.85, 0.80, 1.0)
-            } else {
-                mq::Color::new(0.18, 0.22, 0.28, 1.0)
-            };
-            mq::draw_rectangle(
-                pip_x,
-                y + 11.0 * scale,
-                10.0 * scale,
-                18.0 * scale,
-                pip_color,
-            );
+        mq::draw_text(format!("{:02}",index+1),rect.x+14.0*scale,rect.y+27.0*scale,12.0*scale,accent);
+        draw_text_clipped(upgrade.name(),rect.x+46.0*scale,rect.y+27.0*scale,15.0*scale,mq::WHITE,rect.w*0.53);
+        draw_wrapped_text(upgrade.description(),rect.x+46.0*scale,rect.y+49.0*scale,10.5*scale,mq::Color::new(0.63,0.72,0.82,1.0),rect.w*0.52,13.0*scale,2);
+        let pips=MetaUpgrade::MAX_LEVEL;
+        let pip_x=rect.x+rect.w*0.61;
+        for pip in 0..pips{
+            let px=pip_x+pip as f32*14.0*scale;
+            mq::draw_rectangle(px,rect.y+19.0*scale,9.0*scale,17.0*scale,if pip<level{accent}else{mq::Color::new(0.18,0.23,0.31,1.0)});
         }
-
-        let label = if maxed {
-            "МАКС".to_string()
-        } else {
-            format!("{} зол.", cost)
-        };
-        let label_color = if maxed {
-            mq::Color::new(0.55, 0.62, 0.72, 1.0)
-        } else if affordable {
-            color(COLOR_COIN)
-        } else {
-            mq::Color::new(0.45, 0.35, 0.30, 1.0)
-        };
-        let measured = mq::measure_text(&label, None, (18.0 * scale) as u16, 1.0);
-        mq::draw_text(
-            &label,
-            left + width - measured.width - 12.0 * scale,
-            y + 27.0 * scale,
-            17.0 * scale,
-            label_color,
-        );
+        let price=cost.map(|v|format!("{} ЗОЛ.",v)).unwrap_or_else(||"МАКС".to_string());
+        let price_color=if maxed{mq::Color::new(0.50,0.84,0.70,1.0)}else if affordable{color(COLOR_COIN)}else{mq::Color::new(0.69,0.48,0.44,1.0)};
+        let m=mq::measure_text(&price,None,(13.0*scale) as u16,1.0);
+        mq::draw_text(price,rect.x+rect.w-m.width-14.0*scale,rect.y+rect.h-13.0*scale,13.0*scale,price_color);
+        if !maxed&&!affordable{
+            mq::draw_text(format!("НЕ ХВАТАЕТ {}",cost.unwrap_or(0).saturating_sub(meta.gold)),rect.x+rect.w*0.61,rect.y+rect.h-13.0*scale,9.0*scale,mq::Color::new(0.84,0.58,0.50,1.0));
+        }else if maxed{
+            mq::draw_text("ПОЛНОСТЬЮ УЛУЧШЕНО",rect.x+rect.w*0.61,rect.y+rect.h-13.0*scale,9.0*scale,mq::Color::new(0.48,0.85,0.72,1.0));
+        }else{
+            mq::draw_text(format!("УРОВЕНЬ {}/{}",level,MetaUpgrade::MAX_LEVEL),rect.x+rect.w*0.61,rect.y+rect.h-13.0*scale,9.0*scale,mq::Color::new(0.60,0.70,0.80,1.0));
+        }
     }
-
-    if !message.is_empty() {
-        text_center(
-            message,
-            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 16.0 * scale,
-            19.0 * scale,
-            color(COLOR_COIN),
-            screen,
-        );
+    let back=meta_shop_back_rect(screen);
+    draw_action_button(back,"НАЗАД",mq::Color::new(0.40,0.86,0.82,1.0),pointer_hover(back));
+    if !message.is_empty(){
+        draw_text_clipped(message,screen.x*0.28,screen.y*0.895,12.0*scale,color(COLOR_COIN),screen.x*0.44);
     }
-
-    text_center(
-        "1-0 - купить | TAB / ESC / ENTER - назад",
-        screen.y - 22.0 * scale,
-        19.0 * scale,
-        mq::Color::new(0.55, 0.62, 0.72, 1.0),
-        screen,
-    );
+    mq::draw_text("↑/↓ — выбор   Enter — купить   Клик — выбрать   Esc / Tab — назад",screen.x*0.30,screen.y*0.96,11.0*scale,mq::Color::new(0.52,0.62,0.73,1.0));
 }
 
 fn draw_background_stars(screen: mq::Vec2) {
@@ -4737,19 +4658,24 @@ fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
     })
 }
 
-fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
-    let row_height = 43.0 * ui_scale(screen);
-    let start_y = screen.y * 0.20;
-    let left = screen.x * 0.16;
-    let width = screen.x * 0.68;
-    (0..MetaUpgrade::ALL.len())
-        .map(|index| UiRect {
-            x: left,
-            y: start_y + index as f32 * row_height,
-            w: width,
-            h: row_height - 6.0,
-        })
-        .collect()
+fn meta_shop_row_rects(screen:mq::Vec2)->Vec<UiRect>{
+    let scale=ui_scale(screen);
+    let left=screen.x*0.08;
+    let top=screen.y*0.21;
+    let width=screen.x*0.84;
+    let gap_x=18.0*scale;
+    let gap_y=12.0*scale;
+    let card_w=(width-gap_x)/2.0;
+    let card_h=88.0*scale;
+    (0..MetaUpgrade::ALL.len()).map(|index|{
+        let col=index%2;let row=index/2;
+        UiRect{x:left+col as f32*(card_w+gap_x),y:top+row as f32*(card_h+gap_y),w:card_w,h:card_h}
+    }).collect()
+}
+
+fn meta_shop_back_rect(screen:mq::Vec2)->UiRect{
+    let scale=ui_scale(screen);
+    UiRect{x:screen.x*0.08,y:screen.y*0.875,w:180.0*scale,h:42.0*scale}
 }
 
 fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
