@@ -872,6 +872,8 @@ Screen::Settings { selected, draft, origin } => {
                         else { *selected=8; }
                     }
                     let activate=pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space);
+                    let apply_clicked=clicked==Some(7);
+                    let cancel_clicked=clicked==Some(8);
                     if activate && *selected<7 {
                         match *selected {
                             0=>draft.music_enabled=!draft.music_enabled,
@@ -883,7 +885,7 @@ Screen::Settings { selected, draft, origin } => {
                             6=>draft.reduced_motion=!draft.reduced_motion,
                             _=>{}
                         }
-                    } else if *selected==7 && activate {
+                    } else if (*selected==7 && activate) || apply_clicked {
                         meta.music_enabled=draft.music_enabled;
                         meta.muted=draft.muted;
                         meta.visual_quality=draft.quality.min(3);
@@ -911,7 +913,7 @@ Screen::Settings { selected, draft, origin } => {
                             SettingsOrigin::Pause=>Screen::MainMenu{selected:0},
                         }));
                         back_navigation=true;
-                    } else if (*selected==8 && activate) || (clicked==Some(8)) {
+                    } else if (*selected==8 && activate) || cancel_clicked {
                         next_screen=Some(navigation.pop().unwrap_or(match *origin{
                             SettingsOrigin::Main=>Screen::MainMenu{selected:5},
                             SettingsOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
@@ -1873,7 +1875,11 @@ fn to_math(v: mq::Vec2) -> Vec2 {
 }
 
 fn screen_pos(camera: &arena::camera::Camera, world: Vec2, screen: Vec2) -> Vec2 {
-    camera.world_to_screen(world, screen)
+    let mut position=camera.world_to_screen(world,screen);
+    if !CAMERA_SHAKE_ENABLED.load(Ordering::Relaxed) {
+        position-=camera.shake.offset;
+    }
+    position
 }
 
 fn color(rgba: Rgba) -> mq::Color {
@@ -1927,7 +1933,11 @@ fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
     }
 
     let mouse = mq::vec2(mq::mouse_position().0, mq::mouse_position().1);
-    let aim = game.camera.screen_to_world(to_math(mouse), to_math(screen));
+    let mut aim_screen=to_math(mouse);
+    if !CAMERA_SHAKE_ENABLED.load(Ordering::Relaxed) {
+        aim_screen += game.camera.shake.offset;
+    }
+    let aim = game.camera.screen_to_world(aim_screen, to_math(screen));
 
     let mut choose_upgrade = None;
     if mq::is_key_pressed(mq::KeyCode::Key1) {
@@ -3629,44 +3639,12 @@ fn draw_profile(
         right_h,
         mq::Color::new(0.30, 0.44, 0.40, 1.0),
     );
-    let tab_w = (right_w - 44.0 * scale) * 0.5;
-    for (idx, label) in ["ДОСТИЖЕНИЯ", "КОДЕКС"].iter().enumerate() {
-        let tx = right_x + 18.0 * scale + idx as f32 * (tab_w + 8.0 * scale);
-        let active = profile_tab == idx;
-        mq::draw_rectangle(
-            tx,
-            top + 8.0 * scale,
-            tab_w,
-            24.0 * scale,
-            if active {
-                mq::Color::new(0.18, 0.34, 0.36, 0.95)
-            } else {
-                mq::Color::new(0.10, 0.14, 0.20, 0.85)
-            },
-        );
-        mq::draw_rectangle_lines(
-            tx,
-            top + 8.0 * scale,
-            tab_w,
-            24.0 * scale,
-            1.4 * scale,
-            if active {
-                mq::Color::new(0.42, 0.92, 0.82, 0.95)
-            } else {
-                mq::Color::new(0.28, 0.36, 0.44, 0.70)
-            },
-        );
-        mq::draw_text(
-            label,
-            tx + 12.0 * scale,
-            top + 25.0 * scale,
-            13.0 * scale,
-            if active {
-                mq::WHITE
-            } else {
-                mq::Color::new(0.62, 0.70, 0.78, 1.0)
-            },
-        );
+    let tab_w=(right_w-48.0*scale)/4.0;
+    for (idx,label) in ["СВОДКА","КОДЕКС","АРСЕНАЛ","ДОСТИЖЕНИЯ"].iter().enumerate(){
+        let tx=right_x+12.0*scale+idx as f32*(tab_w+8.0*scale);
+        let active=profile_tab==idx;
+        draw_action_button(UiRect{x:tx,y:top+7.0*scale,w:tab_w,h:30.0*scale},label,
+            mq::Color::new(0.38,0.88,0.80,1.0),active);
     }
     if profile_tab == 1 {
         let (cb, cbo, cr, cg) = meta.codex_counts();
@@ -3781,6 +3759,50 @@ fn draw_profile(
                 right_w - 52.0,
             );
         }
+        return;
+    }
+    if profile_tab==0 {
+        mq::draw_text("СВОДКА ПРОФИЛЯ",right_x+22.0*scale,top+78.0*scale,16.0*scale,mq::WHITE);
+        let cards=[
+            ("ЗОЛОТО",format!("{}",summary.gold)),
+            ("ЗАБЕГИ",format!("{}",summary.runs)),
+            ("РЕКОРД ВОЛНЫ",format!("{}",summary.best_wave)),
+            ("УБИЙСТВА",format!("{}",summary.best_kills)),
+            ("ГЕРОИ",format!("{}/{}",summary.heroes,summary.heroes_total)),
+            ("ТРОФЕИ",format!("{}/2",summary.trophies)),
+            ("ЕЖЕДНЕВНАЯ СЕРИЯ",format!("{}",summary.daily_streak)),
+            ("ЛУЧШИЙ УРОВЕНЬ",format!("{}",summary.best_level)),
+        ];
+        for (index,(label,value)) in cards.iter().enumerate(){
+            let col=index%2; let row=index/2;
+            let x=right_x+18.0*scale+col as f32*(right_w*0.5-8.0*scale);
+            let y=top+100.0*scale+row as f32*112.0*scale;
+            panel(x,y,right_w*0.5-28.0*scale,94.0*scale,mq::Color::new(0.36,0.78,0.80,1.0));
+            mq::draw_text(*label,x+14.0*scale,y+26.0*scale,10.5*scale,mq::Color::new(0.58,0.72,0.82,1.0));
+            draw_text_clipped(value,x+14.0*scale,y+62.0*scale,22.0*scale,mq::WHITE,right_w*0.5-52.0*scale);
+        }
+        let goal=summary.next_goal();
+        draw_text_clipped(&format!("СЛЕДУЮЩАЯ ЦЕЛЬ  {goal}"),right_x+22.0*scale,top+right_h-22.0*scale,13.0*scale,mq::Color::new(0.96,0.79,0.41,1.0),right_w-44.0*scale);
+        return;
+    }
+    if profile_tab==2 {
+        let gold_text=format!("ЗОЛОТО  {}",meta.gold);
+        mq::draw_text("МАСТЕРСТВО ОРУЖИЯ",right_x+22.0*scale,top+78.0*scale,16.0*scale,mq::WHITE);
+        mq::draw_text(gold_text,right_x+right_w-180.0*scale,top+78.0*scale,13.0*scale,color(COLOR_COIN));
+        progress_bar(right_x+22.0*scale,top+92.0*scale,right_w-44.0*scale,7.0*scale,summary.weapon_percent() as f32/100.0,mq::Color::new(0.96,0.74,0.32,1.0));
+        for(index,kind) in WeaponKind::ALL.iter().enumerate(){
+            let col=index%2; let row=index/2;
+            let x=right_x+22.0*scale+col as f32*(right_w*0.5-12.0*scale);
+            let y=top+122.0*scale+row as f32*104.0*scale;
+            let level=meta.weapon_level(*kind);
+            panel(x,y,right_w*0.5-38.0*scale,88.0*scale,color(kind.color()));
+            draw_weapon_glyph(*kind,Vec2::new(x+28.0*scale,y+38.0*scale),23.0*scale,color(kind.color()));
+            draw_text_clipped(kind.name(),x+56.0*scale,y+30.0*scale,13.0*scale,mq::WHITE,right_w*0.5-104.0*scale);
+            mq::draw_text(format!("МАСТЕРСТВО  {}/{}",level,WEAPON_MAX_LEVEL),x+56.0*scale,y+52.0*scale,10.5*scale,mq::Color::new(0.72,0.81,0.89,1.0));
+            let cost=meta.weapon_upgrade_cost(*kind).map(|c|format!("УЛУЧШИТЬ  {c}")).unwrap_or_else(||"МАКСИМУМ".to_string());
+            mq::draw_text(cost,x+56.0*scale,y+72.0*scale,10.5*scale,if meta.weapon_upgrade_cost(*kind).is_some_and(|c|meta.gold>=c){color(COLOR_COIN)}else{mq::Color::new(0.52,0.58,0.66,1.0)});
+        }
+        mq::draw_text("Клик по записи или клавиша 1–8 — улучшить",right_x+22.0*scale,top+right_h-16.0*scale,11.0*scale,mq::Color::new(0.54,0.65,0.75,1.0));
         return;
     }
     progress_bar(
