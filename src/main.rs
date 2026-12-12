@@ -4282,7 +4282,7 @@ fn draw_ui_frame_v9(screen: mq::Vec2) {
         fade(accent, 0.68),
     );
     mq::draw_text(
-        "ARENA SURVIVOR  /  V9",
+        "ARENA SURVIVOR  /  V10",
         margin + 38.0 * scale,
         margin + 17.0 * scale,
         10.0 * scale,
@@ -4453,7 +4453,7 @@ fn draw_run_scene(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::vi
         State::Paused => draw_pause_screen(game,screen),
         State::Playing => {}
     }
-    draw_crosshair();
+    if matches!(game.state,State::Playing) { draw_crosshair(); }
 }
 
 /// Красная рамка при низком HP.
@@ -4602,7 +4602,10 @@ fn end_action_rects(screen:mq::Vec2)->(UiRect,UiRect,UiRect){
 fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
     let scale = ui_scale(mq::vec2(mq::screen_width(), mq::screen_height()));
     let hover = hot || pointer_hover(rect);
-    let base = if hover {
+    let pressed=pointer_hover(rect) && mq::is_mouse_button_down(mq::MouseButton::Left);
+    let base = if pressed {
+        mq::Color::new(0.15, 0.31, 0.31, 0.99)
+    } else if hover {
         mq::Color::new(0.11, 0.23, 0.25, 0.99)
     } else {
         mq::Color::new(0.045, 0.070, 0.105, 0.98)
@@ -9681,42 +9684,19 @@ fn draw_profiler(
     }
 }
 
-fn draw_ability(game: &Game, screen: mq::Vec2) {
-    let x = 22.0;
-    let y = screen.y - 214.0;
-    let size = 56.0;
-    let ready = game.ability_ready();
-    let accent = if ready {
-        mq::Color::new(0.35, 0.95, 0.80, 1.0)
-    } else {
-        mq::Color::new(0.40, 0.46, 0.55, 1.0)
-    };
-    if ready {
-        glow(
-            Vec2::new(x + size * 0.5, y + size * 0.5),
-            size * 0.95,
-            fade(accent, 0.22),
-            3,
-        );
-    }
-    mq::draw_rectangle(x, y, size, size, mq::Color::new(0.07, 0.10, 0.15, 0.92));
-    mq::draw_rectangle_lines(x, y, size, size, 2.0, accent);
-    let progress = game.ability_progress();
-    mq::draw_rectangle(
-        x + 3.0,
-        y + size - (size - 6.0) * progress - 3.0,
-        size - 6.0,
-        (size - 6.0) * progress,
-        mq::Color::new(0.30, 0.85, 0.72, 0.45),
-    );
-    mq::draw_text("РЫВОК", x + 5.0, y + 22.0, 15.0, mq::WHITE);
-    mq::draw_text(
-        if ready { "SPACE" } else { "..." },
-        x + 5.0,
-        y + 42.0,
-        13.0,
-        accent,
-    );
+fn draw_ability(game:&Game,screen:mq::Vec2){
+    let scale=ui_scale(screen);
+    let x=22.0*scale;
+    let y=screen.y-214.0*scale;
+    let size=56.0*scale;
+    let ready=game.ability_ready();
+    let accent=if ready{mq::Color::new(0.35,0.95,0.80,1.0)}else{mq::Color::new(0.40,0.46,0.55,1.0)};
+    if ready{glow(Vec2::new(x+size*0.5,y+size*0.5),size*0.95,fade(accent,0.22),3);}
+    panel(x,y,size,size,accent);
+    let progress=game.ability_progress();
+    mq::draw_rectangle(x+3.0*scale,y+size-(size-6.0*scale)*progress-3.0*scale,size-6.0*scale,(size-6.0*scale)*progress,mq::Color::new(0.30,0.85,0.72,0.45));
+    mq::draw_text("РЫВОК",x+5.0*scale,y+22.0*scale,15.0*scale,mq::WHITE);
+    mq::draw_text(if ready{"SPACE"}else{"..."},x+5.0*scale,y+42.0*scale,13.0*scale,accent);
 }
 
 fn draw_hud(game:&Game,screen:mq::Vec2){
