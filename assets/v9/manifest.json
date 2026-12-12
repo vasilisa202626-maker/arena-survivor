@@ -1,0 +1,1201 @@
+{
+  "title": "Arena Survivor V9 procedural reference atlas",
+  "license": "CC0-1.0",
+  "generator": "tools/generate_v9_assets.py",
+  "runtime_loaded": false,
+  "categories": {
+    "heroes": 7,
+    "enemies": 11,
+    "bosses": 30,
+    "biomes": 24,
+    "gear": 40,
+    "weapons": 8,
+    "fusions": 28
+  },
+  "items": [
+    {
+      "category": "heroes",
+      "index": 0,
+      "name": "Ranger",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "heroes",
+      "index": 1,
+      "name": "Juggernaut",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "heroes",
+      "index": 2,
+      "name": "Oracle",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "heroes",
+      "index": 3,
+      "name": "Arcanist",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "heroes",
+      "index": 4,
+      "name": "Vanguard",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "heroes",
+      "index": 5,
+      "name": "Engineer",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "heroes",
+      "index": 6,
+      "name": "Chronomancer",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 0,
+      "name": "Chaser",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 1,
+      "name": "Runner",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 2,
+      "name": "Tank",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 3,
+      "name": "Elite",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 4,
+      "name": "Boss",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 5,
+      "name": "EmberHound",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 6,
+      "name": "BriarGuard",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 7,
+      "name": "FrostWisp",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 8,
+      "name": "RiftStalker",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 9,
+      "name": "ArchiveSentinel",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "enemies",
+      "index": 10,
+      "name": "CrimsonDuelist",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 0,
+      "name": "Warden",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 1,
+      "name": "Ravager",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 2,
+      "name": "Artillerist",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 3,
+      "name": "Broodmother",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 4,
+      "name": "Stormcaller",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 5,
+      "name": "Devourer",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 6,
+      "name": "Harbinger",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 7,
+      "name": "EclipseMonarch",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 8,
+      "name": "AbyssalTwin",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 9,
+      "name": "CrystalWeaver",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 10,
+      "name": "TempestArchon",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 11,
+      "name": "ObsidianTitan",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 12,
+      "name": "AstralWeaver",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 13,
+      "name": "SolarSeraph",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 14,
+      "name": "AbyssalLeviathan",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 15,
+      "name": "AetherArchmage",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 16,
+      "name": "MarshHydra",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 17,
+      "name": "RunicGolem",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 18,
+      "name": "StarlightWisp",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 19,
+      "name": "ShadowStalker",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 20,
+      "name": "VenomQueen",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 21,
+      "name": "IronColossus",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 22,
+      "name": "FrostMonarch",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 23,
+      "name": "ThunderDrake",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 24,
+      "name": "NexusOverlord",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 25,
+      "name": "DawnHerald",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 26,
+      "name": "DuskReaper",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 27,
+      "name": "MagmaBehemoth",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 28,
+      "name": "GlacierWarden",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "bosses",
+      "index": 29,
+      "name": "TempestEmpress",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 0,
+      "name": "AshenFoundry",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 1,
+      "name": "VerdantRift",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 2,
+      "name": "FrozenSanctum",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 3,
+      "name": "VoidCore",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 4,
+      "name": "SunkenArchive",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 5,
+      "name": "CrimsonCitadel",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 6,
+      "name": "CrystalAbyss",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 7,
+      "name": "StormSpire",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 8,
+      "name": "ObsidianForge",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 9,
+      "name": "AstralVault",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 10,
+      "name": "SolarBastion",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 11,
+      "name": "AbyssalRift",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 12,
+      "name": "AetherSpire",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 13,
+      "name": "CrimsonMarsh",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 14,
+      "name": "RunicSanctuary",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 15,
+      "name": "StarlightGlade",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 16,
+      "name": "ShadowCatacomb",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 17,
+      "name": "VenomHollow",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 18,
+      "name": "IronCitadel",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 19,
+      "name": "FrostPeak",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 20,
+      "name": "ThunderPlateau",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 21,
+      "name": "AstralNexus",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 22,
+      "name": "DawnCitadel",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "biomes",
+      "index": 23,
+      "name": "DuskHollow",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 0,
+      "name": "WarDrum",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 1,
+      "name": "AegisCoil",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 2,
+      "name": "PhaseBoots",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 3,
+      "name": "PrismLens",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 4,
+      "name": "ChronoSpindle",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 5,
+      "name": "GreedEngine",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 6,
+      "name": "CrystalCore",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 7,
+      "name": "StormHarness",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 8,
+      "name": "TemporalOrb",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 9,
+      "name": "BastionPlate",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 10,
+      "name": "VoidRing",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 11,
+      "name": "ThunderGauntlet",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 12,
+      "name": "FrostMantle",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 13,
+      "name": "ObsidianGreaves",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 14,
+      "name": "AetherCrown",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 15,
+      "name": "CrimsonCloak",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 16,
+      "name": "RunicShield",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 17,
+      "name": "GaleGreaves",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 18,
+      "name": "StarlightPendant",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 19,
+      "name": "VenomBracers",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 20,
+      "name": "AstralAstrolabe",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 21,
+      "name": "IronPauldrons",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 22,
+      "name": "SunfireBelt",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 23,
+      "name": "ShadowHood",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 24,
+      "name": "ArcaneCodex",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 25,
+      "name": "TitanGauntlets",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 26,
+      "name": "DawnBlade",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 27,
+      "name": "GlacierHelm",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 28,
+      "name": "TempestBoots",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 29,
+      "name": "VoidAmulet",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 30,
+      "name": "GoldenCrown",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 31,
+      "name": "EmeraldCloak",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 32,
+      "name": "SolarPauldrons",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 33,
+      "name": "AbyssalHelm",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 34,
+      "name": "MagnetGloves",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 35,
+      "name": "StarlightMantle",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 36,
+      "name": "ArcaneOrb",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 37,
+      "name": "FrostAmulet",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 38,
+      "name": "ThunderBelt",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "gear",
+      "index": 39,
+      "name": "AstralCrown",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 0,
+      "name": "Pistol",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 1,
+      "name": "Shotgun",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 2,
+      "name": "Orbit",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 3,
+      "name": "Aura",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 4,
+      "name": "Knife",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 5,
+      "name": "Lightning",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 6,
+      "name": "Boomerang",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "weapons",
+      "index": 7,
+      "name": "Mine",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 0,
+      "name": "Fusion01",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 1,
+      "name": "Fusion02",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 2,
+      "name": "Fusion03",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 3,
+      "name": "Fusion04",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 4,
+      "name": "Fusion05",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 5,
+      "name": "Fusion06",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 6,
+      "name": "Fusion07",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 7,
+      "name": "Fusion08",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 8,
+      "name": "Fusion09",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 9,
+      "name": "Fusion10",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 10,
+      "name": "Fusion11",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 11,
+      "name": "Fusion12",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 12,
+      "name": "Fusion13",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 13,
+      "name": "Fusion14",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 14,
+      "name": "Fusion15",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 15,
+      "name": "Fusion16",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 16,
+      "name": "Fusion17",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 17,
+      "name": "Fusion18",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 18,
+      "name": "Fusion19",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 19,
+      "name": "Fusion20",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 20,
+      "name": "Fusion21",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 21,
+      "name": "Fusion22",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 22,
+      "name": "Fusion23",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 23,
+      "name": "Fusion24",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 24,
+      "name": "Fusion25",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 25,
+      "name": "Fusion26",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 26,
+      "name": "Fusion27",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    },
+    {
+      "category": "fusions",
+      "index": 27,
+      "name": "Fusion28",
+      "source": "tools/generate_v9_assets.py",
+      "license": "CC0-1.0",
+      "runtime_loaded": false
+    }
+  ]
+}
