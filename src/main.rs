@@ -12530,7 +12530,7 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         .enumerate()
         .find(|(idx, _)| rects.get(*idx).is_some_and(|rect| rect.contains(mouse)))
     {
-        draw_text_wrapped(
+        draw_wrapped_text(
             &format!("ПОДСКАЗКА  {}  —  {}", choice.title(), choice.description()),
             screen.x * 0.25,
             screen.y * 0.66,
