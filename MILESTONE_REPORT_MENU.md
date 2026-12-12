@@ -45,11 +45,12 @@ meta.sav остаётся в текстовом формате save_version=2. �
 
 ## Проверка и упаковка
 
-Отдельный branch workflow `format-v10` успешно выполнил rustfmt для `src/main.rs`, `src/menu.rs`, `src/ui.rs` и `src/meta.rs`. Это только форматирование, не результат cargo fmt/clippy/tests/build.
+- Branch workflow `format-v10` успешно выполнил rustfmt для `src/main.rs`, `src/menu.rs`, `src/ui.rs` и `src/meta.rs`.
+- GitHub Actions quality gate на финальном кодовом SHA `90c3c63540a213530ddb3d88e88bb81ef82e0b74` прошёл: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all-targets`, `cargo build --release --locked`. Тестовые логи и результаты отдельных тестов не включаются в поставку.
+- Source ZIP, полный Git bundle и SHA256SUMS были собраны workflow packaging на том же SHA; архивы и bundle дополнительно проверены после скачивания.
+- 4K визуальная приёмка и performance profiling не запускались и остаются владельцу проекта.
+- Веточная workflow-упаковка сохраняет полный Git history от базового commit. Tag не создавался.
 
-Последний autoformat commit: `1b57175e20e0248ed5f6db39d2dc61e9af16d085`. Финальный owner-authored commit будет использоваться для запуска packaging и quality workflows.
-
-Rust toolchain в среде редактирования недоступен. Поэтому здесь не заявляются результаты cargo fmt, cargo clippy, cargo test, release-сборки, 4K-прогона или performance-профилей. Они оставлены владельцу проекта. Веточная workflow-упаковка должна сохранить полный git history от базового commit и выдать ZIP, Git bundle и SHA256SUMS как GitHub Actions artifact.
 
 ## Известные ограничения
 
