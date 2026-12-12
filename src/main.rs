@@ -266,7 +266,8 @@ enum Screen {
     Splash { elapsed: f32, has_save: bool },
     MainMenu { selected: usize },
     Title { selected: usize, difficulty: Difficulty },
-    MetaShop { message: String, origin: MenuOrigin },
+    MetaShop { message: String, origin: MenuOrigin, selected: usize },
+    ConfirmPurchase { upgrade: MetaUpgrade, selected: usize },
     Profile { origin: MenuOrigin },
     Loadout {
         selected: usize, slot: usize, page: usize, gear_cursor: usize,
@@ -700,7 +701,7 @@ async fn main() {
                             if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
                         }
                         3 => { profile_tab = 0; next_screen = Some(Screen::Profile { origin: MenuOrigin::Main }); }
-                        4 => next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Main }),
+                        4 => next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Main, selected: 0 }),
                         5 => next_screen = Some(Screen::Settings {
                             selected: 0, draft: SettingsDraft::from_meta(&meta, fullscreen), origin: SettingsOrigin::Main,
                         }),
@@ -761,7 +762,7 @@ async fn main() {
                     } else if mq::is_key_pressed(mq::KeyCode::P) {
                         profile_tab = 0; next_screen = Some(Screen::Profile { origin: MenuOrigin::Title });
                     } else if mq::is_key_pressed(mq::KeyCode::Tab) {
-                        next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Title });
+                        next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Title, selected: 0 });
                     } else if mq::is_key_pressed(mq::KeyCode::O) {
                         next_screen = Some(Screen::Settings { selected: 0, draft: SettingsDraft::from_meta(&meta, fullscreen), origin: SettingsOrigin::Title });
                     }
@@ -1115,7 +1116,7 @@ async fn main() {
                             }));
                             back_navigation=true;
                         }else if workshop.contains(pointer){
-                            next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main});
+                            next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main,selected:0});
                         }else{
                             let right_x=screen_size.x*0.52;
                             let right_w=screen_size.x*0.42;
@@ -4543,7 +4544,8 @@ fn draw_ui_screen(
         Screen::Splash{elapsed,has_save}=>draw_splash(screen_size,*elapsed,*has_save),
         Screen::MainMenu{selected}=>draw_main_menu(meta,*selected,checkpoint_available,screen_size),
         Screen::Title{selected,difficulty}=>draw_title(meta,*selected,*difficulty,saved_mutator,screen_size),
-        Screen::MetaShop{message,..}=>draw_meta_shop(meta,message,screen_size),
+        Screen::MetaShop{message,selected,..}=>draw_meta_shop(meta,message,*selected,screen_size),
+        Screen::ConfirmPurchase{upgrade,selected}=>draw_confirm_dialog(screen_size,"ПОДТВЕРДИТЬ ПОКУПКУ",&format!("{} — {}. Стоимость: {} золота.",upgrade.name(),upgrade.description(),meta.next_cost(*upgrade).unwrap_or(0)),*selected),
         Screen::Loadout{selected,slot,page,gear_cursor,..}=>draw_loadout(meta,*selected,*slot,*page,*gear_cursor,screen_size),
         Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,achievement_filter,screen_size),
         Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,false),
