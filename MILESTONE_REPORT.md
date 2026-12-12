@@ -169,3 +169,17 @@ GitHub Actions workflow run 48750463462, commit c2cf8ac7fc712c61856007e4f5d259ff
 ### Приёмка
 
 Это рабочая ветка-кандидат, не релиз 8.0.0. Пока не собраны 8–12 linear commits from exact base, Git Bundle, полный ZIP, повторный CI текущего HEAD и реальная Windows evidence, F1–F7 нельзя считать окончательно принятыми.
+
+---
+
+## Windows verification — 2026-12-12 (after merge to main)
+
+- `scripts/verify.ps1` — ALL CHECKS PASSED.
+- Tests: **321** (314 lib + 7 bin), fmt/clippy/release pass.
+- 54-batch matrix: Normal 28.9% (22.0–34.7), Cursed 5.4% (1.0–12.9), Nightmare 0.0%.
+- Screenshots: 18/18 at 1920×1080, display 1920×1200, DPI 125%.
+- Stress 118 enemies + boss at 1536×864: 53–60 FPS; CPU update ~0.07 ms, draw ~1.6 ms.
+- 1440p/4K runtime evidence is still unavailable on this display; scripts reject
+  mismatched frames rather than fabricate them.
+- Candidate status: **not 8.0.0 release**. See `VALIDATION_STATUS_8.0.0-alpha.2.md`.
+

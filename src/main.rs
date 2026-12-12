@@ -34,7 +34,7 @@ fn window_conf() -> mq::Conf {
         .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE"))
         .unwrap_or(false);
     mq::Conf {
-        window_title: "Arena Survivor 8.0.0-alpha.1: V8 Foundation".to_owned(),
+        window_title: "Arena Survivor 8.0.0-alpha.2: V8 Final Candidate".to_owned(),
         // Помещается на десктоп 1536x960 при масштабе Windows 125%.
         window_width: 1920,
         window_height: 1080,

@@ -33,3 +33,11 @@
 ## Ограничения
 
 Отдельный batching-проход и spatial culling для рендера в этой ветке не добавлены. Стресс-сцена даёт повторяемую нагрузку, но реальную производительность нужно оценивать на целевом железе. Не заявлять 60 FPS без результата профиля.
+
+## Windows sample (1920×1200 display, 125% DPI)
+
+- Demo `perf`: 118 enemies + 1 boss, internal render 1536×864, Quality Ultra.
+- CSV sample `V8_EVIDENCE/performance-stress-1920x1200.csv`:
+  avg FPS ~53–60 (1 s buckets), min 13 FPS spike, update ~0.07 ms, draw ~1.6 ms.
+- 1440p/4K and 60 FPS at 4K remain **not measured** (display max 1920×1200).
+

@@ -1,0 +1,4 @@
+elapsed_seconds,bucket_seconds,frame_count,fps_avg,fps_min,fps_max,frame_ms_avg,update_ms,draw_ms,enemies,bosses,quality,width,height
+1.0,1.0151,54,53.19,13.05,68.05,18.799,0.070,1.645,118,1,Ультра,1536,864
+2.0,1.0012,60,59.93,54.88,66.82,16.686,0.070,1.607,118,1,Ультра,1536,864
+3.0,1.0012,60,59.93,52.46,67.54,16.687,0.085,1.651,118,1,Ультра,1536,864
