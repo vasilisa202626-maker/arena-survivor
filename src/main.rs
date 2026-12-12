@@ -5506,335 +5506,6 @@ fn glow_line(a: Vec2, b: Vec2, color: mq::Color, width: f32) {
 // Biome landmark silhouettes: authored shape language per region, driven only
 // by biome index and render time. Repeated copies are mirrored at arena edges.
 #[allow(dead_code)] // kept for the future full biome-scene pass
-fn draw_biome_landmark_v9(index: usize, p: Vec2, s: f32, c: mq::Color, time: f32) {
-    let dim = fade(shade(c, 0.42, 1.0), 0.38);
-    let mid = fade(shade(c, 0.72, 1.0), 0.48);
-    let lit = fade(c, 0.58);
-    let x = p.x;
-    let y = p.y;
-    match index % 24 {
-        0 => {
-            // ash forge
-            for k in 0..3 {
-                let xx = x + (k as f32 - 1.0) * s * 0.42;
-                mq::draw_rectangle(
-                    xx - s * 0.12,
-                    y - s * (0.9 + k as f32 * 0.12),
-                    s * 0.24,
-                    s * (1.0 + k as f32 * 0.12),
-                    dim,
-                );
-                mq::draw_ellipse(xx, y - s * 0.94, s * 0.28, s * 0.18, 0.0, lit);
-            }
-            mq::draw_rectangle(x - s * 0.55, y - s * 0.28, s * 1.1, s * 0.28, mid);
-        }
-        1 => {
-            // emerald root arches
-            for side in [-1.0f32, 1.0] {
-                let root = Vec2::new(x + side * s * 0.55, y);
-                let crown = Vec2::new(x + side * s * 0.18, y - s * 1.2);
-                mq::draw_line(root.x, root.y, crown.x, crown.y, s * 0.18, dim);
-                mq::draw_line(crown.x, crown.y, x, y - s * 0.85, s * 0.10, mid);
-            }
-            for i in 0..5 {
-                let a = i as f32 * std::f32::consts::TAU / 5.0;
-                let q = Vec2::new(x, y - s * 1.1) + Vec2::from_angle(a) * s * 0.34;
-                mq::draw_ellipse(q.x, q.y, s * 0.30, s * 0.15, a, lit);
-            }
-        }
-        2 => {
-            for i in 0..4 {
-                let xx = x + (i as f32 - 1.5) * s * 0.30;
-                draw_triangle(
-                    Vec2::new(xx, y - s * (0.5 + (i % 2) as f32 * 0.5)),
-                    Vec2::new(xx - s * 0.18, y),
-                    Vec2::new(xx + s * 0.18, y),
-                    if i % 2 == 0 { dim } else { mid },
-                );
-            }
-        }
-        3 => {
-            for i in 0..5 {
-                let a = i as f32 * 1.25 + time * 0.04;
-                let q =
-                    Vec2::new(x, y - s * 0.5) + Vec2::from_angle(a) * s * (0.30 + i as f32 * 0.12);
-                mq::draw_poly(q.x, q.y, 5, s * 0.18, a, dim);
-                mq::draw_poly_lines(q.x, q.y, 5, s * 0.18, a, 1.2, lit);
-            }
-        }
-        4 => {
-            for i in 0..4 {
-                let xx = x + (i as f32 - 1.5) * s * 0.42;
-                mq::draw_rectangle(xx - s * 0.09, y - s * 1.0, s * 0.18, s, dim);
-                mq::draw_rectangle(xx - s * 0.16, y - s * 1.08, s * 0.32, s * 0.10, mid);
-            }
-            for k in 0..3 {
-                mq::draw_line(
-                    x - s * 0.8,
-                    y - s * 0.2 - k as f32 * s * 0.13,
-                    x + s * 0.8,
-                    y - s * 0.2 - k as f32 * s * 0.13,
-                    1.2,
-                    lit,
-                );
-            }
-        }
-        5 => {
-            mq::draw_rectangle(x - s * 0.7, y - s * 0.8, s * 1.4, s * 0.8, dim);
-            for i in 0..5 {
-                let xx = x - s * 0.68 + i as f32 * s * 0.34;
-                draw_triangle(
-                    Vec2::new(xx, y - s * 0.8),
-                    Vec2::new(xx + s * 0.16, y - s * 1.12),
-                    Vec2::new(xx + s * 0.32, y - s * 0.8),
-                    mid,
-                );
-            }
-        }
-        6 => {
-            for i in 0..5 {
-                let xx = x + (i as f32 - 2.0) * s * 0.27;
-                let h = s * (0.45 + (i % 3) as f32 * 0.24);
-                draw_triangle(
-                    Vec2::new(xx, y - h),
-                    Vec2::new(xx - s * 0.15, y),
-                    Vec2::new(xx + s * 0.15, y),
-                    if i % 2 == 0 { mid } else { dim },
-                );
-                mq::draw_line(xx, y - h, xx, y, 1.2, lit);
-            }
-        }
-        7 => {
-            for i in 0..3 {
-                let xx = x + (i as f32 - 1.0) * s * 0.52;
-                mq::draw_line(xx, y, xx, y - s * 1.2, s * 0.06, dim);
-                mq::draw_line(
-                    xx,
-                    y - s * 0.82,
-                    xx + s * 0.38,
-                    y - s * 0.48,
-                    s * 0.035,
-                    lit,
-                );
-            }
-        }
-        8 => {
-            mq::draw_poly(x, y - s * 0.40, 7, s * 0.86, 0.0, dim);
-            mq::draw_ellipse(x, y - s * 0.76, s * 0.54, s * 0.28, 0.0, lit);
-            for i in 0..4 {
-                mq::draw_line(
-                    x - s * 0.55 + i as f32 * s * 0.36,
-                    y - s * 0.25,
-                    x - s * 0.40 + i as f32 * s * 0.36,
-                    y - s * 0.58,
-                    2.0,
-                    mid,
-                );
-            }
-        }
-        9 => {
-            mq::draw_circle_lines(x, y - s * 0.58, s * 0.64, 3.0, lit);
-            mq::draw_circle_lines(x, y - s * 0.58, s * 0.38, 2.0, mid);
-            mq::draw_line(x - s * 0.8, y - s * 0.2, x + s * 0.8, y - s * 0.9, 3.0, dim);
-        }
-        10 => {
-            for i in 0..3 {
-                let xx = x + (i as f32 - 1.0) * s * 0.48;
-                mq::draw_rectangle(
-                    xx - s * 0.12,
-                    y - s * (0.6 + i as f32 * 0.14),
-                    s * 0.24,
-                    s * (0.6 + i as f32 * 0.14),
-                    mid,
-                );
-                mq::draw_poly(xx, y - s * (0.7 + i as f32 * 0.14), 4, s * 0.22, 0.0, lit);
-            }
-        }
-        11 => {
-            for i in 0..4 {
-                let xx = x + (i as f32 - 1.5) * s * 0.4;
-                mq::draw_line(
-                    xx,
-                    y,
-                    xx + s * 0.16,
-                    y - s * (0.7 + (i % 2) as f32 * 0.4),
-                    s * 0.10,
-                    dim,
-                );
-            }
-        }
-        12 => {
-            mq::draw_rectangle(x - s * 0.12, y - s * 1.1, s * 0.24, s * 1.1, dim);
-            mq::draw_poly(x, y - s * 1.12, 6, s * 0.28, time * 0.08, mid);
-            mq::draw_circle_lines(x, y - s * 0.68, s * 0.42, 1.8, lit);
-        }
-        13 => {
-            for side in [-1.0f32, 1.0] {
-                mq::draw_line(x, y, x + side * s * 0.62, y - s * 0.8, s * 0.13, dim);
-                mq::draw_ellipse(
-                    x + side * s * 0.58,
-                    y - s * 0.83,
-                    s * 0.38,
-                    s * 0.18,
-                    side * 0.5,
-                    mid,
-                );
-            }
-            for i in 0..3 {
-                mq::draw_circle(x + (i as f32 - 1.0) * s * 0.35, y - s * 0.18, s * 0.12, lit);
-            }
-        }
-        14 => {
-            for i in 0..3 {
-                let xx = x + (i as f32 - 1.0) * s * 0.52;
-                mq::draw_rectangle(xx - s * 0.14, y - s * 0.8, s * 0.28, s * 0.8, dim);
-                mq::draw_poly(xx, y - s * 0.82, 3, s * 0.18, 0.0, mid);
-                mq::draw_line(xx, y - s * 0.65, xx, y - s * 0.25, 2.0, lit);
-            }
-        }
-        15 => {
-            for i in 0..4 {
-                let xx = x + (i as f32 - 1.5) * s * 0.44;
-                mq::draw_line(xx, y, xx - s * 0.10, y - s * 1.0, s * 0.10, dim);
-                mq::draw_ellipse(xx - s * 0.2, y - s * 0.84, s * 0.42, s * 0.18, -0.5, mid);
-                mq::draw_ellipse(xx + s * 0.15, y - s * 0.62, s * 0.40, s * 0.17, 0.5, lit);
-            }
-        }
-        16 => {
-            mq::draw_rectangle(x - s * 0.68, y - s * 0.85, s * 1.36, s * 0.85, dim);
-            mq::draw_rectangle(
-                x - s * 0.40,
-                y - s * 0.62,
-                s * 0.80,
-                s * 0.62,
-                fade(mq::BLACK, 0.45),
-            );
-            for i in 0..4 {
-                mq::draw_line(
-                    x - s * 0.5 + i as f32 * s * 0.34,
-                    y - s * 0.72,
-                    x - s * 0.5 + i as f32 * s * 0.34,
-                    y - s * 0.12,
-                    1.5,
-                    lit,
-                );
-            }
-        }
-        17 => {
-            for i in 0..3 {
-                let xx = x + (i as f32 - 1.0) * s * 0.48;
-                mq::draw_line(xx, y, xx, y - s * 0.65, s * 0.12, dim);
-                mq::draw_ellipse(xx, y - s * 0.68, s * 0.38, s * 0.20, 0.0, mid);
-                mq::draw_circle(xx + s * 0.06, y - s * 0.73, s * 0.07, lit);
-            }
-        }
-        18 => {
-            mq::draw_rectangle(x - s * 0.62, y - s * 0.8, s * 1.24, s * 0.8, dim);
-            for side in [-1.0f32, 1.0] {
-                mq::draw_circle_lines(x + side * s * 0.40, y - s * 0.42, s * 0.30, 3.0, mid);
-                for k in 0..8 {
-                    let a = k as f32 * std::f32::consts::TAU / 8.0;
-                    let q = Vec2::new(x + side * s * 0.40, y - s * 0.42)
-                        + Vec2::from_angle(a) * s * 0.30;
-                    mq::draw_circle(q.x, q.y, s * 0.05, lit);
-                }
-            }
-        }
-        19 => {
-            for i in 0..3 {
-                let xx = x + (i as f32 - 1.0) * s * 0.55;
-                draw_triangle(
-                    Vec2::new(xx, y - s * (0.8 + i as f32 * 0.16)),
-                    Vec2::new(xx - s * 0.42, y),
-                    Vec2::new(xx + s * 0.42, y),
-                    dim,
-                );
-                mq::draw_line(
-                    xx,
-                    y - s * (0.8 + i as f32 * 0.16),
-                    xx,
-                    y - s * 0.18,
-                    1.5,
-                    lit,
-                );
-            }
-        }
-        20 => {
-            for i in 0..5 {
-                let xx = x + (i as f32 - 2.0) * s * 0.32;
-                mq::draw_line(
-                    xx,
-                    y,
-                    xx + s * 0.1,
-                    y - s * (0.6 + (i % 2) as f32 * 0.4),
-                    s * 0.07,
-                    dim,
-                );
-                mq::draw_line(
-                    xx + s * 0.1,
-                    y - s * 0.4,
-                    xx + s * 0.32,
-                    y - s * 0.68,
-                    1.5,
-                    lit,
-                );
-            }
-        }
-        21 => {
-            for i in 0..3 {
-                mq::draw_circle_lines(
-                    x,
-                    y - s * 0.5,
-                    s * (0.30 + i as f32 * 0.20),
-                    1.8,
-                    if i % 2 == 0 { lit } else { mid },
-                );
-            }
-            mq::draw_poly(x, y - s * 0.5, 6, s * 0.20, time * 0.12, dim);
-        }
-        22 => {
-            for i in 0..4 {
-                let xx = x + (i as f32 - 1.5) * s * 0.42;
-                mq::draw_rectangle(
-                    xx - s * 0.10,
-                    y - s * (0.55 + i as f32 * 0.13),
-                    s * 0.20,
-                    s * (0.55 + i as f32 * 0.13),
-                    mid,
-                );
-                mq::draw_poly(xx, y - s * (0.62 + i as f32 * 0.13), 4, s * 0.17, 0.0, lit);
-            }
-        }
-        _ => {
-            for side in [-1.0f32, 1.0] {
-                mq::draw_line(
-                    x + side * s * 0.6,
-                    y,
-                    x + side * s * 0.2,
-                    y - s * 1.0,
-                    s * 0.11,
-                    dim,
-                );
-                for i in 0..3 {
-                    let q = Vec2::new(
-                        x + side * s * (0.2 + i as f32 * 0.16),
-                        y - s * (0.55 + i as f32 * 0.16),
-                    );
-                    mq::draw_ellipse(
-                        q.x,
-                        q.y,
-                        s * 0.40,
-                        s * 0.16,
-                        side * 0.5,
-                        if i % 2 == 0 { mid } else { lit },
-                    );
-                }
-            }
-        }
-    }
-}
-
-
 fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visual::Quality) {
     let biome=biomes::for_wave(game.wave);
     let visual=arena::visual::biome_visual_profile(biome.kind);
@@ -5897,7 +5568,7 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
                 for i in 0..6 { let x=screen.x*(0.08+i as f32*0.17)+shift; mq::draw_rectangle(x-unit*0.05,y-unit*(0.4+(i%3) as f32*0.2),unit*0.1,unit*0.6,c); }
             }
             8 => { // Obsidian Forge: lava vents behind black ridge
-                mq::draw_rectangle(0.0,y-unit*0.25,screen.x,unit*0.28,fade(darkened(c),0.9));
+                mq::draw_rectangle(0.0,y-unit*0.25,screen.x,unit*0.28,fade(shade(c, 0.30, c.a),0.9));
                 for i in 0..8 { let x=screen.x*i as f32/7.0+shift; mq::draw_ellipse(x,y-unit*0.18,unit*0.16,unit*0.06,0.0,fade(mq::Color::new(1.0,0.28,0.08,1.0),0.20)); }
             }
             9 => { // Astral Vault: suspended arches
@@ -5943,7 +5614,7 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
             }
             18 => { // Iron Citadel: industrial ramparts and riveted plates
                 mq::draw_rectangle(0.0,y-unit*0.34,screen.x,unit*0.36,c);
-                for i in 0..12 { let x=screen.x*i as f32/11.0+shift; mq::draw_circle(x,y-unit*0.20,unit*0.025,brighten(c)); }
+                for i in 0..12 { let x=screen.x*i as f32/11.0+shift; mq::draw_circle(x,y-unit*0.20,unit*0.025,shade(c, 1.30, c.a)); }
             }
             19 => { // Frost Peak: distant ridge silhouettes
                 for i in 0..6 { let x=screen.x*i as f32/5.0+shift; let h=unit*(0.48+(i%3) as f32*0.14);
@@ -5952,7 +5623,7 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
             }
             20 => { // Thunder Plateau: cloud bank and lightning rods
                 mq::draw_ellipse(screen.x*0.5+shift,y-unit*0.4,screen.x*0.48,unit*0.30,0.0,c);
-                for i in 0..6 { let x=screen.x*(0.10+i as f32*0.16)+shift; mq::draw_line(x,y-unit*0.85,x+unit*0.08,y-unit*0.35,1.6,brighten(accent)); }
+                for i in 0..6 { let x=screen.x*(0.10+i as f32*0.16)+shift; mq::draw_line(x,y-unit*0.85,x+unit*0.08,y-unit*0.35,1.6,shade(accent, 1.30, accent.a)); }
             }
             21 => { // Astral Nexus: floating prisms around a gate
                 mq::draw_circle_lines(screen.x*0.5+shift,y-unit*0.4,unit*0.58,2.0,fade(c,0.7));
@@ -7014,7 +6685,7 @@ fn draw_hero_model_v9(
             mq::draw_ellipse(body_pos.x,body_pos.y,r*0.48,r*0.82,heading-std::f32::consts::FRAC_PI_2,fade(steel,blink));
             draw_art_plate(body_pos,r*0.43,5,heading,fade(cloth,blink),fade(bright,blink));
             let h=body_pos+aim*r*0.34-Vec2::new(0.0,r*0.62);
-            draw_art_plate(h,r*0.34,5,heading,fade(darkened(bright),blink),fade(bright,blink));
+            draw_art_plate(h,r*0.34,5,heading,fade(shade(bright, 0.70, bright.a),blink),fade(bright,blink));
             // Raised hood rim + diagonal quiver.
             draw_art_segment(h-back*r*0.20+side*r*0.18,h+back*r*0.44+side*r*0.18,r*0.085,cloth,bright);
             draw_art_segment(body_pos+back*r*0.43-side*r*0.32,body_pos+back*r*0.92-side*r*0.10,r*0.09,steel,bright);
