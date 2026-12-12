@@ -1324,7 +1324,7 @@ async fn main() {
                 checkpoint_saved_wave = None;
             }
 
-            if matches!(game.state, State::Paused) {
+            if matches!(game.state, State::Paused) && !matches!(screen,Screen::Settings{..}|Screen::ConfirmLeaveRun{..}) {
                 let pause_buttons = pause_action_rects(screen_size);
                 let pointer = pointer_click();
                 let clicked = |index: usize| {
@@ -4439,7 +4439,7 @@ fn draw_run_scene(game: &Game, screen: mq::Vec2, muted: bool, quality: arena::vi
         State::Shop => draw_intermission_shop(game, screen),
         State::GameOver => draw_end_screen(game, false, screen),
         State::Victory => draw_end_screen(game, true, screen),
-        State::Paused => draw_pause_screen(screen),
+        State::Paused => draw_pause_screen(game,screen),
         State::Playing => {}
     }
     draw_crosshair();
@@ -4494,16 +4494,13 @@ fn pointer_hover(rect: UiRect) -> bool {
     rect.contains(mq::mouse_position())
 }
 
-fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
+fn pause_action_rects(screen:mq::Vec2)->[UiRect;4]{
     let scale=ui_scale(screen);
-    let width=600.0*scale;
-    let height=390.0*scale;
+    let width=700.0*scale;
+    let height=470.0*scale;
     let x=(screen.x-width)*0.5;
     let y=(screen.y-height)*0.5;
-    std::array::from_fn(|index| UiRect{
-        x:x+22.0*scale,y:y+(104.0+index as f32*64.0)*scale,
-        w:width-44.0*scale,h:52.0*scale,
-    })
+    std::array::from_fn(|index|UiRect{x:x+24.0*scale,y:y+(182.0+index as f32*62.0)*scale,w:width-48.0*scale,h:50.0*scale})
 }
 
 fn meta_shop_row_rects(screen:mq::Vec2)->Vec<UiRect>{
@@ -4655,22 +4652,33 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
     );
 }
 
-fn draw_pause_screen(screen: mq::Vec2) {
+fn draw_pause_screen(game:&Game,screen:mq::Vec2){
     let scale=ui_scale(screen);
-    mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.01,0.02,0.04,0.82));
-    let width=640.0*scale; let height=420.0*scale;
-    let x=(screen.x-width)*0.5; let y=(screen.y-height)*0.5;
+    mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.01,0.02,0.04,0.84));
+    let width=740.0*scale;let height=500.0*scale;
+    let x=(screen.x-width)*0.5;let y=(screen.y-height)*0.5;
     panel(x,y,width,height,mq::Color::new(0.37,0.91,0.82,1.0));
-    mq::draw_text("ПАУЗА",x+28.0*scale,y+53.0*scale,36.0*scale,mq::WHITE);
-    mq::draw_text("АРЕНА ЗАМОРОЖЕНА  /  ЗАБЕГ НЕ ОБНОВЛЯЕТСЯ",x+30.0*scale,y+78.0*scale,11.0*scale,mq::Color::new(0.57,0.69,0.79,1.0));
+    mq::draw_text("ПАУЗА",x+30.0*scale,y+51.0*scale,36.0*scale,mq::WHITE);
+    mq::draw_text("АРЕНА ЗАМОРОЖЕНА  /  ПРОГРЕСС НЕ ОБНОВЛЯЕТСЯ",x+32.0*scale,y+77.0*scale,11.0*scale,mq::Color::new(0.57,0.69,0.79,1.0));
+    let time=format!("{:02}:{:02}",game.elapsed as u32/60,game.elapsed as u32%60);
+    let facts=[("ВОЛНА",format!("{}",game.wave)),("ВРЕМЯ",time),("УБИЙСТВА",format!("{}",game.kills)),("ЗОЛОТО",format!("{}",game.gold_earned()))];
+    let card_gap=10.0*scale;
+    let card_w=(width-64.0*scale-card_gap*3.0)/4.0;
+    for(index,(label,value))in facts.iter().enumerate(){
+        let cx=x+32.0*scale+index as f32*(card_w+card_gap);
+        let cy=y+96.0*scale;
+        panel(cx,cy,card_w,66.0*scale,mq::Color::new(0.38,0.73,0.79,1.0));
+        mq::draw_text(*label,cx+10.0*scale,cy+21.0*scale,9.0*scale,mq::Color::new(0.63,0.77,0.85,1.0));
+        draw_text_clipped(value,cx+10.0*scale,cy+48.0*scale,18.0*scale,mq::WHITE,card_w-20.0*scale);
+    }
     let buttons=pause_action_rects(screen);
     let entries=[("ПРОДОЛЖИТЬ","Esc / P"),("НАСТРОЙКИ","Tab"),("В ПРОФИЛЬ","Q"),("В МЕНЮ","E")];
     for(index,(label,key))in entries.iter().enumerate(){
         let hot=pointer_hover(buttons[index]);
         draw_action_button(buttons[index],label,mq::Color::new(0.36,0.91,0.82,1.0),hot);
-        mq::draw_text(*key,buttons[index].x+buttons[index].w-72.0*scale,buttons[index].y+33.0*scale,11.0*scale,mq::Color::new(0.54,0.73,0.75,1.0));
+        mq::draw_text(*key,buttons[index].x+buttons[index].w-72.0*scale,buttons[index].y+32.0*scale,10.5*scale,mq::Color::new(0.54,0.73,0.75,1.0));
     }
-    mq::draw_text("F11 — полный экран   •   F6 — качество   •   Esc — продолжить",x+26.0*scale,y+height-18.0*scale,11.0*scale,mq::Color::new(0.56,0.65,0.75,1.0));
+    mq::draw_text("Настройки сохраняются отдельно. Выход зачислит золото, но завершит текущий забег.",x+28.0*scale,y+height-16.0*scale,10.5*scale,mq::Color::new(0.56,0.65,0.75,1.0));
 }
 
 fn draw_confirm_dialog(screen:mq::Vec2,title:&str,body:&str,selected:usize){
