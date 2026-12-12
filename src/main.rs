@@ -1464,7 +1464,7 @@ async fn main() {
             draw_run(game, screen_size, muted, visual_quality, draw_target, &meta);
             match &screen {
                 Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,true),
-                Screen::ConfirmLeaveRun{selected}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Заработанное золото будет зачислено в профиль. Прогресс забега после выхода не сохраняется.",*selected),
+                Screen::ConfirmLeaveRun{selected,..}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Заработанное золото будет зачислено в профиль. Прогресс забега после выхода не сохраняется.",*selected),
                 _=>{}
             }
             if matches!(game.state, State::Playing) && !tutorial.is_done() && !matches!(screen,Screen::Settings{..}) {
