@@ -4395,7 +4395,7 @@ fn draw_run(
             },
         );
     } else {
-        draw_run_scene(game, screen, muted, quality);
+        draw_run_scene(game, screen, muted, quality, meta);
     }
 }
 
