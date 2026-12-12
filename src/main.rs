@@ -416,6 +416,7 @@ async fn main() {
                     slot: 0,
                     page: 0,
                     gear_cursor: 0,
+                    filter: 0,
                     difficulty: saved_difficulty,
                     origin: MenuOrigin::Title,
                 };
@@ -779,7 +780,7 @@ async fn main() {
                             } else { toasts.push(("Этот герой ещё не открыт".to_string(), 2.0)); }
                         }
                         Some(1) => next_screen = Some(Screen::Loadout {
-                            selected: *selected, slot: 0, page: 0, gear_cursor: 0,
+                            selected: *selected, slot: 0, page: 0, gear_cursor: 0, filter: 0,
                             difficulty: *difficulty, origin: MenuOrigin::Title,
                         }),
                         Some(2) => {
@@ -898,144 +899,96 @@ async fn main() {
                     else { next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 })); back_navigation = true; }
                 }
             },
-            Screen::Loadout {
-                selected,
-                slot,
-                page,
-                gear_cursor,
-                difficulty,
-                origin,
-            } => {
+            Screen::Loadout { selected, slot, page, gear_cursor, filter, difficulty, origin } => {
                 if mq::is_key_pressed(mq::KeyCode::Escape) {
-                    next_screen=Some(navigation.pop().unwrap_or(match *origin {
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin{
                         MenuOrigin::Main=>Screen::MainMenu{selected:4},
                         MenuOrigin::Title=>Screen::Title{selected:*selected,difficulty:*difficulty},
                     }));
                     back_navigation=true;
-                } else {
-                    if let Some(digit) = pressed_digit() {
-                        if digit < CharacterKind::ALL.len() {
-                            *selected = digit;
+                }else{
+                    if let Some(digit)=pressed_digit(){
+                        if digit<CharacterKind::ALL.len(){*selected=digit;}
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Q){*slot=0;}
+                    if mq::is_key_pressed(mq::KeyCode::E){*slot=1;}
+                    if mq::is_key_pressed(mq::KeyCode::F){*filter=(*filter+1)%3;*page=0;*gear_cursor=0;}
+                    if mq::is_key_pressed(mq::KeyCode::Tab){
+                        let pages=loadout_page_count(&meta,CharacterKind::ALL[*selected],*filter);
+                        *page=(*page+1)%pages;
+                        *gear_cursor=0;
+                    }
+                    let character=CharacterKind::ALL[*selected];
+                    let count=loadout_filtered_count(&meta,character,*filter);
+                    let pages=loadout_page_count(&meta,character,*filter);
+                    *page=(*page).min(pages-1);
+                    let local_count=count.saturating_sub(*page*20).min(20);
+                    if local_count>0{*gear_cursor=(*gear_cursor).min(local_count-1);}else{*gear_cursor=0;}
+                    if mq::is_key_pressed(mq::KeyCode::Left)&&local_count>0{*gear_cursor=(*gear_cursor+local_count-1)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Right)&&local_count>0{*gear_cursor=(*gear_cursor+1)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Up)&&local_count>0{*gear_cursor=(*gear_cursor+local_count-4%local_count)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Down)&&local_count>0{*gear_cursor=(*gear_cursor+4)%local_count;}
+                    if mq::is_key_pressed(mq::KeyCode::Backspace){
+                        match meta.set_loadout_slot(character,*slot,None){
+                            Ok(())=>save_meta(&meta,save_path.as_deref()),
+                            Err(error)=>toasts.push((error.to_string(),2.0)),
                         }
                     }
-                    if mq::is_key_pressed(mq::KeyCode::Q) {
-                        *slot = 0;
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::E) {
-                        *slot = 1;
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::Tab) {
-                        *page = (*page + 1) % 2;
-                        *gear_cursor = 0;
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::Left) {
-                        *gear_cursor = (*gear_cursor + 19) % 20;
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::Right) {
-                        *gear_cursor = (*gear_cursor + 1) % 20;
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::Up) {
-                        *gear_cursor = (*gear_cursor + 16) % 20;
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::Down) {
-                        *gear_cursor = (*gear_cursor + 4) % 20;
-                    }
-                    let character = CharacterKind::ALL[*selected];
-                    if mq::is_key_pressed(mq::KeyCode::Backspace) {
-                        match meta.set_loadout_slot(character, *slot, None) {
-                            Ok(()) => save_meta(&meta, save_path.as_deref()),
-                            Err(error) => toasts.push((error.to_string(), 2.0)),
+                    if pressed_enter(){
+                        if let Some(item)=loadout_filtered_item(&meta,character,*filter,*page,*gear_cursor){
+                            match meta.set_loadout_slot(character,*slot,Some(item)){
+                                Ok(())=>{save_meta(&meta,save_path.as_deref());toasts.push((format!("Надето: {}",item.name()),1.8));}
+                                Err(error)=>toasts.push((error.to_string(),2.0)),
+                            }
                         }
                     }
-                    if pressed_enter() {
-                        let item = GearKind::ALL[*page * 20 + *gear_cursor];
-                        match meta.set_loadout_slot(character, *slot, Some(item)) {
-                            Ok(()) => {
-                                save_meta(&meta, save_path.as_deref());
-                                toasts.push((format!("Надето: {}", item.name()), 1.8));
+                    let mouse=mq::mouse_position();
+                    let hover=(mouse.0,mouse.1);
+                    if let Some(index)=loadout_hero_rects(screen_size).iter().position(|rect|rect.contains(hover)){*selected=index;}
+                    if let Some(index)=loadout_slot_rects(screen_size).iter().position(|rect|rect.contains(hover)){*slot=index;}
+                    if let Some(index)=loadout_gear_rects(screen_size).iter().position(|rect|rect.contains(hover)){
+                        if index<local_count{*gear_cursor=index;}
+                    }
+                    let mut start_requested=mq::is_key_pressed(mq::KeyCode::F);
+                    if let Some(pointer)=pointer_click(){
+                        if loadout_start_rect(screen_size).contains(pointer){
+                            start_requested=true;
+                        }else if let Some(index)=loadout_filter_rects(screen_size).iter().position(|rect|rect.contains(pointer)){
+                            *filter=index;*page=0;*gear_cursor=0;
+                        }else if let Some(index)=loadout_page_rects(screen_size).iter().position(|rect|rect.contains(pointer)){
+                            let page_count=loadout_page_count(&meta,CharacterKind::ALL[*selected],*filter);
+                            if index<page_count{*page=index;*gear_cursor=0;}
+                        }else{
+                            for(index,rect)in loadout_hero_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){*selected=index;}
                             }
-                            Err(error) => toasts.push((error.to_string(), 2.0)),
-                        }
-                    }
-                    let mouse = mq::mouse_position();
-                    let hover_point = Vec2::new(mouse.0, mouse.1);
-                    if let Some(index) = loadout_hero_rects(screen_size)
-                        .iter()
-                        .position(|rect| rect.contains((hover_point.x, hover_point.y)))
-                    {
-                        *selected = index;
-                    }
-                    if let Some(index) = loadout_slot_rects(screen_size)
-                        .iter()
-                        .position(|rect| rect.contains((hover_point.x, hover_point.y)))
-                    {
-                        *slot = index;
-                    }
-                    if let Some(index) = loadout_gear_rects(screen_size)
-                        .iter()
-                        .position(|rect| rect.contains((hover_point.x, hover_point.y)))
-                    {
-                        *gear_cursor = index;
-                    }
-                    let mut start_requested = mq::is_key_pressed(mq::KeyCode::F);
-                    if let Some(pointer) = pointer_click() {
-                        if loadout_start_rect(screen_size).contains(pointer) {
-                            start_requested = true;
-                        } else if let Some(index)=loadout_page_rects(screen_size).iter().position(|rect|rect.contains(pointer)) {
-                            *page=index;
-                            *gear_cursor=0;
-                        } else {
-                            for (index, rect) in loadout_hero_rects(screen_size).iter().enumerate()
-                            {
-                                if rect.contains(pointer) {
-                                    *selected = index;
-                                }
+                            for(index,rect)in loadout_slot_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){*slot=index;}
                             }
-                            for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate()
-                            {
-                                if rect.contains(pointer) {
-                                    *slot = index;
-                                }
-                            }
-                            for (index, rect) in loadout_gear_rects(screen_size).iter().enumerate()
-                            {
-                                if rect.contains(pointer) {
-                                    *gear_cursor = index;
-                                    let hero = CharacterKind::ALL[*selected];
-                                    let item = GearKind::ALL[*page * 20 + index];
-                                    match meta.set_loadout_slot(hero, *slot, Some(item)) {
-                                        Ok(()) => {
-                                            save_meta(&meta, save_path.as_deref());
-                                            toasts.push((format!("Надето: {}", item.name()), 1.8));
+                            for(index,rect)in loadout_gear_rects(screen_size).iter().enumerate(){
+                                if rect.contains(pointer){
+                                    if let Some(item)=loadout_filtered_item(&meta,CharacterKind::ALL[*selected],*filter,*page,index){
+                                        *gear_cursor=index;
+                                        match meta.set_loadout_slot(CharacterKind::ALL[*selected],*slot,Some(item)){
+                                            Ok(())=>{save_meta(&meta,save_path.as_deref());toasts.push((format!("Надето: {}",item.name()),1.8));}
+                                            Err(error)=>toasts.push((error.to_string(),2.0)),
                                         }
-                                        Err(error) => toasts.push((error.to_string(), 2.0)),
                                     }
                                 }
                             }
                         }
                     }
-                    if start_requested {
-                        let hero = CharacterKind::ALL[*selected];
-                        if hero.is_unlocked(&meta) {
-                            run = Some(Game::new_with_mutator(
-                                hero,
-                                &meta,
-                                *difficulty,
-                                saved_mutator,
-                                next_seed(),
-                            ));
-                            run_banked = false;
-                            checkpoint = None;
-                            checkpoint_saved_wave = None;
-                            if let Some(path) = run_save_path.as_ref() {
-                                RunCheckpoint::clear(path);
-                            }
-                        } else {
-                            toasts.push(("этот герой ещё не открыт".to_string(), 2.0));
-                        }
+                    if start_requested{
+                        let hero=CharacterKind::ALL[*selected];
+                        if hero.is_unlocked(&meta){
+                            run=Some(Game::new_with_mutator(hero,&meta,*difficulty,saved_mutator,next_seed()));
+                            run_banked=false;checkpoint=None;checkpoint_saved_wave=None;
+                            if let Some(path)=run_save_path.as_ref(){RunCheckpoint::clear(path);}
+                        }else{toasts.push(("этот герой ещё не открыт".to_string(),2.0));}
                     }
                 }
-            }
+            },
+
             Screen::MetaShop { message, origin, selected } => {
                 if mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::Tab) {
                     next_screen=Some(navigation.pop().unwrap_or(match *origin{
@@ -2957,6 +2910,37 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [UiRect; 2] {
     ]
 }
 
+fn loadout_item_matches(meta:&MetaProgress,character:CharacterKind,filter:usize,item:GearKind)->bool{
+    match filter{
+        1=>meta.is_gear_discovered(item),
+        2=>meta.loadout(character).iter().any(|equipped|*equipped==Some(item)),
+        _=>true,
+    }
+}
+
+fn loadout_filtered_count(meta:&MetaProgress,character:CharacterKind,filter:usize)->usize{
+    GearKind::ALL.iter().filter(|item|loadout_item_matches(meta,character,filter,**item)).count()
+}
+
+fn loadout_filtered_item(meta:&MetaProgress,character:CharacterKind,filter:usize,page:usize,cell:usize)->Option<GearKind>{
+    GearKind::ALL.iter().copied()
+        .filter(|item|loadout_item_matches(meta,character,filter,*item))
+        .nth(page.saturating_mul(20).saturating_add(cell))
+}
+
+fn loadout_page_count(meta:&MetaProgress,character:CharacterKind,filter:usize)->usize{
+    loadout_filtered_count(meta,character,filter).saturating_add(19).checked_div(20).unwrap_or(1).max(1)
+}
+
+fn loadout_filter_rects(screen:mq::Vec2)->[UiRect;3]{
+    let scale=ui_scale(screen);
+    let width=90.0*scale;
+    let gap=8.0*scale;
+    let x=screen.x*0.48;
+    let y=screen.y*0.205;
+    std::array::from_fn(|index|UiRect{x:x+index as f32*(width+gap),y,w:width,h:30.0*scale})
+}
+
 fn loadout_page_rects(screen:mq::Vec2)->[UiRect;2]{
     let scale=ui_scale(screen);
     [
@@ -3956,7 +3940,7 @@ fn draw_title(meta:&MetaProgress,selected:usize,difficulty:Difficulty,mutator:Ru
     mq::draw_text("1–7 / клик — герой     Q/E — сложность     V — мутатор     D — ежедневно     C — продолжить     Esc — назад",48.0*scale,screen.y-20.0*scale,11.0*scale,mq::Color::new(0.50,0.59,0.69,1.0));
 }
 
-fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cursor:usize,screen:mq::Vec2){
+fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cursor:usize,filter:usize,screen:mq::Vec2){
     let scale=ui_scale(screen);
     draw_menu_background(screen,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32});
     mq::draw_text("ЭКИПИРОВКА",48.0*scale,70.0*scale,34.0*scale,mq::WHITE);
@@ -4002,8 +3986,9 @@ fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cur
         draw_text_clipped(&format!("СЛОТ {}  {}",index+1,item.map(GearKind::name).unwrap_or("ПУСТО")),rect.x+42.0*scale,rect.y+rect.h*0.63,11.5*scale,mq::WHITE,rect.w-50.0*scale);
         mq::draw_text(if active{"ВЫБРАН"}else{"КЛИК / Q-E"},rect.x+12.0*scale,rect.y+rect.h-7.0*scale,8.5*scale,mq::Color::new(0.58,0.76,0.80,1.0));
     }
-    let candidate_index=page*20+gear_cursor.min(19);
-    let candidate=GearKind::ALL.get(candidate_index).copied().filter(|item|meta.is_gear_discovered(*item));
+    let candidate=loadout_filtered_item(meta,character,filter,page,gear_cursor.min(19))
+        .filter(|item|meta.is_gear_discovered(*item))
+        .filter(|item|slots[1-slot.min(1)]!=Some(*item));
     let equipped=loadout_stats(meta,character,slots);
     let mut preview_slots=slots;
     if let Some(item)=candidate{preview_slots[slot.min(1)]=Some(item);}
@@ -4023,29 +4008,45 @@ fn draw_loadout(meta:&MetaProgress,selected:usize,slot:usize,page:usize,gear_cur
         mq::draw_text(*label,left+16.0*scale,y,9.5*scale,mq::Color::new(0.55,0.65,0.75,1.0));
         mq::draw_text(format!("{:.0}  →  {:.0}",current,next),left+width*0.48,y,10.5*scale,if delta>0.01{mq::Color::new(0.40,0.94,0.74,1.0)}else if delta< -0.01{mq::Color::new(0.98,0.59,0.48,1.0)}else{mq::Color::new(0.78,0.84,0.91,1.0)});
     }
-    let gear_grid=loadout_gear_rects(screen);
-    mq::draw_text("КАТАЛОГ  /  40 ПРЕДМЕТОВ",screen.x*0.31,screen.y*0.205,14.0*scale,mq::Color::new(0.75,0.84,0.92,1.0));
-    let page_rects=loadout_page_rects(screen);
-    for index in 0..2{
-        draw_action_button(page_rects[index],if index==0{"СТР. 1"}else{"СТР. 2"},mq::Color::new(0.48,0.77,0.95,1.0),page==index);
+    let total=loadout_filtered_count(meta,character,filter);
+    let pages=loadout_page_count(meta,character,filter);
+    let active_page=page.min(pages-1);
+    mq::draw_text(format!("КАТАЛОГ  {} ПРЕДМЕТОВ",total),screen.x*0.31,screen.y*0.205,14.0*scale,mq::Color::new(0.75,0.84,0.92,1.0));
+    for(index,label)in ["ВСЕ","ОТКРЫТЫЕ","НАДЕТО"].iter().enumerate(){
+        let rect=loadout_filter_rects(screen)[index];
+        draw_action_button(rect,label,mq::Color::new(0.46,0.82,0.94,1.0),filter==index);
     }
+    let pages_rects=loadout_page_rects(screen);
+    for index in 0..2{
+        let active=active_page==index;
+        let enabled=index<pages;
+        draw_action_button(pages_rects[index],if index==0{"СТР. 1"}else{"СТР. 2"},mq::Color::new(0.48,0.77,0.95,1.0),active||!enabled);
+        if !enabled{mq::draw_rectangle(pages_rects[index].x,pages_rects[index].y,pages_rects[index].w,pages_rects[index].h,fade(mq::BLACK,0.42));}
+    }
+    let gear_grid=loadout_gear_rects(screen);
+    let local_count=total.saturating_sub(active_page*20).min(20);
     for(index,rect)in gear_grid.iter().enumerate(){
-        let item=GearKind::ALL[page*20+index];
-        let active=index==gear_cursor;
-        let discovered=meta.is_gear_discovered(item);
-        let equipped_item=slots.contains(&Some(item));
-        let accent=if equipped_item{mq::Color::new(0.42,0.91,0.72,1.0)}else if discovered{mq::Color::new(0.46,0.76,0.96,1.0)}else{mq::Color::new(0.32,0.40,0.52,1.0)};
-        panel(rect.x,rect.y,rect.w,rect.h,accent);
-        if active{mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.4*scale,mq::Color::new(1.0,0.83,0.42,1.0));}
-        draw_gear_preview(item,Vec2::new(rect.x+26.0*scale,rect.y+30.0*scale),17.0*scale,time+index as f32*0.08);
-        let name=if !discovered{"ЗАКРЫТО"}else if equipped_item{"НАДЕТО"}else{"ДОСТУПНО"};
-        mq::draw_text(name,rect.x+52.0*scale,rect.y+18.0*scale,8.5*scale,accent);
-        draw_text_clipped(item.name(),rect.x+52.0*scale,rect.y+38.0*scale,12.0*scale,if discovered{mq::WHITE}else{mq::Color::new(0.51,0.58,0.67,1.0)},rect.w-62.0*scale);
-        draw_wrapped_text(if discovered{item.description()}else{"Откройте предмет во время забега."},rect.x+12.0*scale,rect.y+61.0*scale,9.5*scale,mq::Color::new(0.66,0.75,0.84,1.0),rect.w-24.0*scale,12.0*scale,3);
-        mq::draw_text("БАЗОВОЕ КАЧЕСТВО",rect.x+12.0*scale,rect.y+rect.h-7.0*scale,8.0*scale,mq::Color::new(0.74,0.69,0.52,1.0));
+        let maybe_item=loadout_filtered_item(meta,character,filter,active_page,index);
+        if let Some(item)=maybe_item{
+            let discovered=meta.is_gear_discovered(item);
+            let equipped_item=slots.contains(&Some(item));
+            let active=index==gear_cursor && index<local_count;
+            let accent=if equipped_item{mq::Color::new(0.42,0.91,0.72,1.0)}else if discovered{mq::Color::new(0.46,0.76,0.96,1.0)}else{mq::Color::new(0.32,0.40,0.52,1.0)};
+            panel(rect.x,rect.y,rect.w,rect.h,accent);
+            if active{mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.4*scale,mq::Color::new(1.0,0.83,0.42,1.0));}
+            draw_gear_preview(item,Vec2::new(rect.x+26.0*scale,rect.y+30.0*scale),17.0*scale,time+index as f32*0.08);
+            let status=if !discovered{"ЗАКРЫТО"}else if equipped_item{"НАДЕТО"}else{"ДОСТУПНО"};
+            mq::draw_text(status,rect.x+52.0*scale,rect.y+18.0*scale,8.5*scale,accent);
+            draw_text_clipped(item.name(),rect.x+52.0*scale,rect.y+38.0*scale,12.0*scale,if discovered{mq::WHITE}else{mq::Color::new(0.51,0.58,0.67,1.0)},rect.w-62.0*scale);
+            draw_wrapped_text(if discovered{item.description()}else{"Откройте предмет во время забега."},rect.x+12.0*scale,rect.y+61.0*scale,9.5*scale,mq::Color::new(0.66,0.75,0.84,1.0),rect.w-24.0*scale,12.0*scale,3);
+            mq::draw_text("СТАРТОВЫЙ ТИР: ОБЫЧНЫЙ",rect.x+12.0*scale,rect.y+rect.h-7.0*scale,8.0*scale,mq::Color::new(0.74,0.69,0.52,1.0));
+        }else{
+            panel(rect.x,rect.y,rect.w,rect.h,mq::Color::new(0.24,0.30,0.39,1.0));
+            mq::draw_text("—",rect.x+rect.w*0.5,rect.y+rect.h*0.55,18.0*scale,mq::Color::new(0.48,0.56,0.65,1.0));
+        }
     }
     draw_action_button(loadout_start_rect(screen),"В БОЙ",mq::Color::new(0.36,0.92,0.82,1.0),pointer_hover(loadout_start_rect(screen)));
-    mq::draw_text("1–7 — герой  •  Q/E — слот  •  ↑/↓/←/→ — предмет  •  Enter — надеть  •  Backspace — снять  •  Tab — страница  •  F — в бой",screen.x*0.22,screen.y-14.0*scale,10.5*scale,mq::Color::new(0.51,0.62,0.74,1.0));
+    mq::draw_text("1–7 — герой  •  Q/E — слот  •  ↑/↓/←/→ — предмет  •  Enter — надеть  •  Backspace — снять  •  F — фильтр  •  Tab — страница  •  Esc — назад",screen.x*0.12,screen.y-14.0*scale,10.5*scale,mq::Color::new(0.51,0.62,0.74,1.0));
 }
 
 fn draw_meta_shop(meta:&MetaProgress,message:&str,selected:usize,screen:mq::Vec2){
@@ -4315,7 +4316,7 @@ fn draw_ui_screen(
         Screen::Title{selected,difficulty}=>draw_title(meta,*selected,*difficulty,saved_mutator,screen_size),
         Screen::MetaShop{message,selected,..}=>draw_meta_shop(meta,message,*selected,screen_size),
         Screen::ConfirmPurchase{upgrade,selected}=>draw_confirm_dialog(screen_size,"ПОДТВЕРДИТЬ ПОКУПКУ",&format!("{} — {}. Стоимость: {} золота.",upgrade.name(),upgrade.description(),meta.next_cost(*upgrade).unwrap_or(0)),*selected),
-        Screen::Loadout{selected,slot,page,gear_cursor,..}=>draw_loadout(meta,*selected,*slot,*page,*gear_cursor,screen_size),
+        Screen::Loadout{selected,slot,page,gear_cursor,filter,..}=>draw_loadout(meta,*selected,*slot,*page,*gear_cursor,*filter,screen_size),
         Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,achievement_filter,screen_size),
         Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,false),
         Screen::ConfirmExit{selected}=>draw_confirm_dialog(screen_size,"ВЫХОД ИЗ ИГРЫ","Закрыть Arena Survivor? Несохранённые изменения настроек будут отменены.",*selected),
