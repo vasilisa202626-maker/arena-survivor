@@ -4320,7 +4320,7 @@ fn draw_ui_screen(
         Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,achievement_filter,screen_size),
         Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,false),
         Screen::ConfirmExit{selected}=>draw_confirm_dialog(screen_size,"ВЫХОД ИЗ ИГРЫ","Закрыть Arena Survivor? Несохранённые изменения настроек будут отменены.",*selected),
-        Screen::ConfirmLeaveRun{selected}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Текущий забег будет завершён, заработанное золото будет зачислено в профиль.",*selected),
+        Screen::ConfirmLeaveRun{selected,..}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Текущий забег будет завершён, заработанное золото будет зачислено в профиль.",*selected),
     }
     if !matches!(screen,Screen::Splash{..}) {draw_ui_frame_v9(screen_size);}
 }
