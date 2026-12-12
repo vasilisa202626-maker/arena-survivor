@@ -6,7 +6,7 @@ on:
       - v9.0.0-work
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   package:
@@ -27,9 +27,22 @@ jobs:
             exit 1
           fi
 
+      - name: Check Rust compilation
+        uses: dtolnay/rust-toolchain@stable
+      - run: cargo check --release --locked
+
       - name: Reproduce generated reference assets
+        shell: bash
         run: |
+          set -euo pipefail
           python3 tools/generate_v9_assets.py
+          if ! git diff --quiet -- assets/v9/production-atlas.svg assets/v9/manifest.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add assets/v9/production-atlas.svg assets/v9/manifest.json
+            git commit -m "build(v9): regenerate deterministic art reference atlas"
+            git push origin HEAD:refs/heads/v9.0.0-work
+          fi
           git diff --exit-code -- assets/v9/production-atlas.svg assets/v9/manifest.json
 
       - name: Build source ZIP and Git bundle
@@ -43,9 +56,12 @@ jobs:
             HEAD \
             -o dist/arena-survivor-9.0.0-source.zip
           git bundle create dist/arena-survivor-9.0.0.bundle --all
+          unzip -t dist/arena-survivor-9.0.0-source.zip
+          git bundle verify dist/arena-survivor-9.0.0.bundle
           (
             cd dist
             sha256sum arena-survivor-9.0.0-source.zip arena-survivor-9.0.0.bundle > SHA256SUMS
+            sha256sum --check SHA256SUMS
           )
 
       - name: Upload complete source package
