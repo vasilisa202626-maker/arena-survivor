@@ -21,7 +21,7 @@ use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 use arena::tutorial::TutorialState;
-use arena::ui::{BackStack, UiMetrics};
+use arena::ui::{BackStack, ButtonState, FocusRing, MotionPreference, UiMetrics};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
@@ -1814,12 +1814,14 @@ fn read_run_input(game:&Game,screen:mq::Vec2)->InputState{
     match &game.state{
         State::LevelUp(choices)=>{
             let len=choices.len().max(1);
-            let mut focus=LEVEL_UP_FOCUS.load(Ordering::Relaxed)%len;
+            let mut focus_ring=FocusRing::new(len);
+            focus_ring.select(LEVEL_UP_FOCUS.load(Ordering::Relaxed));
             if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Up)||(mq::is_key_pressed(mq::KeyCode::Tab)&&mq::is_key_down(mq::KeyCode::LeftShift)){
-                focus=(focus+len-1)%len;
+                focus_ring.step(-1);
             }else if mq::is_key_pressed(mq::KeyCode::Right)||mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::Tab){
-                focus=(focus+1)%len;
+                focus_ring.step(1);
             }
+            let mut focus=focus_ring.selected();
             if let Some(pointer)=pointer_click(){
                 for(index,rect)in level_up_card_rects(screen,choices.len()).iter().take(choices.len()).enumerate(){
                     if rect.contains(pointer){focus=index;choose_upgrade=Some(index);break;}
@@ -1844,12 +1846,14 @@ fn read_run_input(game:&Game,screen:mq::Vec2)->InputState{
         }
         State::Shop=>{
             let count=game.shop.as_ref().map(|shop|shop.offers.len()).unwrap_or(1).max(1);
-            let mut focus=SHOP_FOCUS.load(Ordering::Relaxed)%count;
+            let mut focus_ring=FocusRing::new(count);
+            focus_ring.select(SHOP_FOCUS.load(Ordering::Relaxed));
             if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Up)||(mq::is_key_pressed(mq::KeyCode::Tab)&&mq::is_key_down(mq::KeyCode::LeftShift)){
-                focus=(focus+count-1)%count;
+                focus_ring.step(-1);
             }else if mq::is_key_pressed(mq::KeyCode::Right)||mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::Tab){
-                focus=(focus+1)%count;
+                focus_ring.step(1);
             }
+            let mut focus=focus_ring.selected();
             if let Some(pointer)=pointer_click(){
                 if let Some(shop)=&game.shop{
                     for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().take(shop.offers.len()).enumerate(){
@@ -1860,7 +1864,7 @@ fn read_run_input(game:&Game,screen:mq::Vec2)->InputState{
                 if actions[0].contains(pointer){reroll=true;}
                 if actions[1].contains(pointer){skip=true;}
             }else if let Some(shop)=&game.shop{
-                for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().enumerate(){
+                for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().take(shop.offers.len()).enumerate(){
                     if pointer_hover(*rect){focus=index;}
                 }
             }
@@ -4188,7 +4192,8 @@ fn draw_ui_frame_v9(screen: mq::Vec2) {
 
 #[allow(clippy::too_many_arguments)] // all screen state is passed explicitly
 fn draw_splash(screen:mq::Vec2,elapsed:f32,has_save:bool){
-    let t=if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{elapsed};
+    let motion=if REDUCED_MOTION.load(Ordering::Relaxed){MotionPreference::Reduced}else{MotionPreference::Full};
+    let t=elapsed*motion.amount();
     mq::clear_background(mq::Color::new(0.015,0.022,0.036,1.0));
     draw_background_stars(screen);
     let cx=screen.x*0.5; let cy=screen.y*0.44;
@@ -4506,14 +4511,22 @@ fn end_action_rects(screen:mq::Vec2)->(UiRect,UiRect,UiRect){
 
 fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
     let scale = ui_scale(mq::vec2(mq::screen_width(), mq::screen_height()));
-    let hover = hot || pointer_hover(rect);
-    let pressed=pointer_hover(rect) && mq::is_mouse_button_down(mq::MouseButton::Left);
-    let base = if pressed {
-        mq::Color::new(0.15, 0.31, 0.31, 0.99)
-    } else if hover {
-        mq::Color::new(0.11, 0.23, 0.25, 0.99)
+    let pointer_over = pointer_hover(rect);
+    let state = if pointer_over && mq::is_mouse_button_down(mq::MouseButton::Left) {
+        ButtonState::Pressed
+    } else if pointer_over {
+        ButtonState::Hover
+    } else if hot {
+        ButtonState::Focused
     } else {
-        mq::Color::new(0.045, 0.070, 0.105, 0.98)
+        ButtonState::Normal
+    };
+    let hover = matches!(state, ButtonState::Hover | ButtonState::Pressed | ButtonState::Focused);
+    let pressed = state == ButtonState::Pressed;
+    let base = match state {
+        ButtonState::Pressed => mq::Color::new(0.15, 0.31, 0.31, 0.99),
+        ButtonState::Hover | ButtonState::Focused => mq::Color::new(0.11, 0.23, 0.25, 0.99),
+        ButtonState::Normal | ButtonState::Disabled => mq::Color::new(0.045, 0.070, 0.105, 0.98),
     };
     mq::draw_rectangle(
         rect.x + 2.0 * scale,
