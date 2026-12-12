@@ -5901,6 +5901,120 @@ fn draw_orbs(game: &Game, screen: Vec2) {
     }
 }
 
+
+/// Layered, presentation-only character construction. All motion is derived from
+/// the render clock; this routine never reads or mutates simulation RNG/state.
+fn draw_art_segment(a: Vec2, b: Vec2, width: f32, base: mq::Color, shine: mq::Color) {
+    mq::draw_line(a.x, a.y, b.x, b.y, width * 1.55, fade(mq::BLACK, 0.62));
+    mq::draw_line(a.x, a.y, b.x, b.y, width, base);
+    let offset = Vec2::new(-(b.y-a.y), b.x-a.x);
+    let len = (offset.x*offset.x + offset.y*offset.y).sqrt().max(0.001);
+    let n = offset * (width * 0.16 / len);
+    mq::draw_line(a.x+n.x, a.y+n.y, b.x+n.x, b.y+n.y, (width*0.18).max(0.7), fade(shine, 0.82));
+    mq::draw_circle(a.x, a.y, width*0.52, shade(base, 0.72, 1.0));
+    mq::draw_circle(b.x, b.y, width*0.42, shade(base, 0.72, 1.0));
+}
+fn draw_art_plate(p: Vec2, r: f32, sides: u8, rot: f32, base: mq::Color, edge: mq::Color) {
+    mq::draw_poly(p.x, p.y, sides.max(3), r*1.10, rot, fade(mq::BLACK, 0.72));
+    mq::draw_poly(p.x, p.y, sides.max(3), r, rot, base);
+    mq::draw_poly_lines(p.x, p.y, sides.max(3), r*0.94, rot, (r*0.075).max(1.0), edge);
+    for i in 0..sides.min(6) {
+        let a=rot+i as f32*std::f32::consts::TAU/sides.max(3) as f32;
+        let q=p+Vec2::from_angle(a)*r*0.70;
+        mq::draw_circle(q.x,q.y,(r*0.055).max(0.8),fade(edge,0.88));
+    }
+}
+fn draw_hero_model_v9(
+    pos: Vec2, aim: Vec2, radius: f32, accent: mq::Color, body: mq::Color,
+    time: f32, action: arena::visual::HeroAction, motion: arena::visual::HeroAnimation,
+    blink: f32, character: CharacterKind,
+) -> Vec2 {
+    let perp=Vec2::new(-aim.y,aim.x);
+    let back=aim*-1.0;
+    let stride=(time*11.0).sin();
+    let cloth=shade(accent,0.48,1.0);
+    let steel=shade(body,0.62,1.0);
+    let bright=shade(accent,1.45,1.0);
+    let hip=pos+back*radius*0.16;
+    // Split mantle: two tapered cloth panels with a bright stitched edge.
+    let flap=motion.cloak*radius*0.65+stride*radius*0.10;
+    for side in [-1.0f32,1.0] {
+        let shoulder=pos+back*radius*0.16+perp*side*radius*0.34;
+        let tip=pos+back*radius*(1.55+flap.abs()*0.10)+perp*side*radius*(0.78+flap*side*0.12);
+        let inner=pos+back*radius*0.88+perp*side*radius*0.10;
+        draw_triangle(shoulder,tip,inner,fade(cloth,0.94*blink));
+        mq::draw_line(shoulder.x,shoulder.y,tip.x,tip.y,1.5,fade(bright,0.65*blink));
+        let knee=hip+back*radius*0.42+perp*side*radius*(0.30+stride*side*0.08);
+        let foot=knee+back*radius*0.34+Vec2::new(0.0,radius*0.08);
+        draw_art_segment(hip+perp*side*radius*0.20,knee,radius*0.22,steel,bright);
+        draw_art_segment(knee,foot,radius*0.19,shade(steel,0.72,1.0),bright);
+        mq::draw_ellipse(foot.x,foot.y,radius*0.30,radius*0.18,aim.y.atan2(aim.x),shade(steel,0.48,1.0));
+    }
+    // Torso is a layered breastplate over a darker under-suit, not a single blob.
+    let torso=pos+aim*radius*0.03;
+    mq::draw_ellipse(torso.x,torso.y,radius*0.82,radius*1.12,aim.y.atan2(aim.x)-std::f32::consts::FRAC_PI_2,fade(shade(body,0.45,1.0),blink));
+    mq::draw_ellipse(torso.x,torso.y-radius*0.05,radius*0.68,radius*0.94,aim.y.atan2(aim.x)-std::f32::consts::FRAC_PI_2,fade(body,blink));
+    draw_art_plate(torso+aim*radius*0.10,radius*0.48,6,aim.y.atan2(aim.x),fade(steel,blink),fade(bright,blink));
+    mq::draw_line(torso.x-aim.x*radius*0.28,torso.y-aim.y*radius*0.28,torso.x+aim.x*radius*0.30,torso.y+aim.y*radius*0.30,1.5,fade(mq::WHITE,0.38*blink));
+    // Articulated arms and gauntlets.
+    for side in [-1.0f32,1.0] {
+        let shoulder=pos+perp*side*radius*0.48-aim*radius*0.10;
+        let elbow=shoulder+aim*radius*0.12+perp*side*radius*0.38;
+        let wrist=elbow+aim*radius*0.28+perp*side*radius*0.18;
+        draw_art_segment(shoulder,elbow,radius*0.22,steel,bright);
+        draw_art_segment(elbow,wrist,radius*0.17,shade(steel,0.78,1.0),bright);
+        draw_art_plate(wrist,radius*0.17,5,aim.y.atan2(aim.x),shade(accent,0.70,1.0),bright);
+        draw_art_plate(shoulder,radius*0.28,5,aim.y.atan2(aim.x),shade(accent,0.74,1.0),bright);
+    }
+    // Neck, head, helmet shell and luminous visor.
+    let head=pos+aim*radius*0.36-Vec2::new(0.0,radius*0.04);
+    mq::draw_ellipse(head.x,head.y,radius*0.48,radius*0.56,aim.y.atan2(aim.x),fade(shade(body,0.48,1.0),blink));
+    mq::draw_ellipse(head.x,head.y-radius*0.03,radius*0.39,radius*0.45,aim.y.atan2(aim.x),fade(shade(body,1.34,1.0),blink));
+    let visor=head+aim*radius*0.18+perp*radius*0.04;
+    mq::draw_line(visor.x-perp.x*radius*0.20,visor.y-perp.y*radius*0.20,visor.x+perp.x*radius*0.24,visor.y+perp.y*radius*0.24,radius*0.095,fade(mq::Color::new(0.56,0.98,1.0,1.0),blink));
+    mq::draw_line(visor.x-perp.x*radius*0.18,visor.y-perp.y*radius*0.18,visor.x+perp.x*radius*0.20,visor.y+perp.y*radius*0.20,1.0,fade(mq::WHITE,0.78*blink));
+    // Seven class silhouettes: geometry, mass distribution and materials differ.
+    match character {
+        CharacterKind::Ranger => {
+            let hood=head-back*radius*0.18;
+            draw_art_plate(hood,radius*0.52,5,aim.y.atan2(aim.x),shade(accent,0.62,1.0),bright);
+            for side in [-1.0f32,1.0] { draw_art_segment(head+perp*side*radius*0.18,head+back*radius*0.72+perp*side*radius*0.46,radius*0.10,cloth,bright); }
+        }
+        CharacterKind::Juggernaut => {
+            for side in [-1.0f32,1.0] { draw_art_plate(pos+perp*side*radius*0.78,radius*0.42,6,0.2,shade(accent,0.68,1.0),bright); }
+            draw_art_plate(pos+back*radius*0.50,radius*0.42,5,0.0,steel,bright);
+        }
+        CharacterKind::Oracle => {
+            draw_triangle(pos+back*radius*0.12,pos+back*radius*1.85+perp*radius*0.58,pos+back*radius*1.85-perp*radius*0.58,fade(cloth,blink));
+            mq::draw_circle_lines(pos.x,pos.y-radius*0.55,radius*0.72,2.0,fade(bright,0.72*blink));
+            for side in [-1.0f32,1.0] { let tip=pos+back*radius*1.25+perp*side*radius*0.72; draw_art_segment(pos+perp*side*radius*0.22,tip,radius*0.075,accent,bright); }
+        }
+        CharacterKind::Arcanist => {
+            draw_art_plate(head-Vec2::new(0.0,radius*0.42),radius*0.52,5,-std::f32::consts::FRAC_PI_2,shade(accent,0.72,1.0),bright);
+            draw_art_plate(pos+back*radius*0.54,radius*0.30,4,time*0.25,steel,bright);
+        }
+        CharacterKind::Vanguard => {
+            draw_art_plate(pos+aim*radius*0.76+perp*radius*0.72,radius*0.54,5,aim.y.atan2(aim.x),shade(accent,0.76,1.0),bright);
+            draw_art_segment(pos+back*radius*0.24+perp*radius*0.52,pos+aim*radius*0.30+perp*radius*0.86,radius*0.13,steel,bright);
+        }
+        CharacterKind::Engineer => {
+            let pack=pos+back*radius*0.80-perp*radius*0.20;
+            draw_art_plate(pack,radius*0.43,6,0.2,shade(accent,0.64,1.0),bright);
+            for i in 0..3 { let p=pack+perp*(i as f32-1.0)*radius*0.20; mq::draw_circle(p.x,p.y,radius*0.07,fade(mq::Color::new(0.36,0.96,1.0,1.0),blink)); }
+        }
+        CharacterKind::Chronomancer => {
+            mq::draw_circle_lines(pos.x,pos.y,radius*1.48,2.0,fade(mq::Color::new(0.58,0.84,1.0,1.0),0.52*blink));
+            mq::draw_circle_lines(pos.x,pos.y,radius*1.22,1.1,fade(mq::Color::new(0.96,0.76,0.34,1.0),0.58*blink));
+            for i in 0..4 { let a=time*0.7+i as f32*std::f32::consts::FRAC_PI_2; let p=pos+Vec2::from_angle(a)*radius*1.48; draw_art_plate(p,radius*0.12,4,a,accent,bright); }
+        }
+    }
+    // Controlled class emitter and a fine silhouette rim.
+    glow(pos,radius*1.35,fade(accent,0.07*blink),2);
+    mq::draw_ellipse_lines(pos.x,pos.y,radius*0.78,radius*1.12,aim.y.atan2(aim.x)-std::f32::consts::FRAC_PI_2,1.1,fade(bright,0.42*blink));
+    let _=action;
+    head
+}
+
 fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let scale = game.camera.scale(screen);
     let pos = screen_pos(&game.camera, game.player.pos, screen);
@@ -5975,83 +6089,7 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     mq::draw_circle(pos.x, pos.y, radius * 1.55, fade(accent, 0.10 * blink));
 
     let perp = Vec2::new(-aim.y, aim.x);
-    draw_triangle(
-        pos + back * radius * 0.2,
-        pos + back * radius * 1.5 + perp * (radius * 0.95 + sway),
-        pos + back * radius * 1.5 - perp * (radius * 0.95 - sway),
-        fade(shade(accent, 0.55, 1.0), 0.9 * blink),
-    );
-
-    let stride = (time * 11.0).sin() * 0.5;
-    for side in [-1.0f32, 1.0] {
-        let base = pos + perp * side * radius * 0.32;
-        let foot = base
-            + back * (radius * 0.55 + stride * side * radius * 0.5)
-            + perp * side * radius * 0.12;
-        mq::draw_line(
-            base.x,
-            base.y,
-            foot.x,
-            foot.y,
-            (radius * 0.30).max(2.0),
-            shade(accent, 0.75, 0.9 * blink),
-        );
-    }
-
-    // Тёмный контур делает силуэт читаемым на любом биоме.
-    mq::draw_circle(pos.x, pos.y, radius * 1.22, fade(mq::BLACK, 0.45 * blink));
-    mq::draw_circle(
-        pos.x,
-        pos.y,
-        radius * 1.10,
-        fade(shade(body_c, 0.72, 1.0), blink),
-    );
-    mq::draw_circle(pos.x, pos.y, radius, fade(shade(body_c, 1.05, 1.0), blink));
-    mq::draw_circle(
-        pos.x - radius * 0.30,
-        pos.y - radius * 0.34,
-        radius * 0.34,
-        fade(mq::WHITE, 0.16 * blink),
-    );
-    mq::draw_circle_lines(
-        pos.x,
-        pos.y,
-        radius * 1.10,
-        2.0,
-        fade(mq::WHITE, 0.45 * blink),
-    );
-    for side in [-1.0f32, 1.0] {
-        let shoulder = pos + perp * side * radius * 0.92;
-        mq::draw_circle(
-            shoulder.x,
-            shoulder.y,
-            radius * 0.30,
-            fade(shade(body_c, 0.55, 1.0), blink),
-        );
-    }
-    let head = pos + aim * radius * 0.26;
-    mq::draw_circle(
-        head.x,
-        head.y,
-        radius * 0.52,
-        fade(shade(body_c, 1.55, 1.0), blink),
-    );
-    mq::draw_circle_lines(
-        head.x,
-        head.y,
-        radius * 0.52,
-        1.5,
-        fade(mq::WHITE, 0.35 * blink),
-    );
-    let visor_end = head + aim * radius * 0.40 + perp * radius * 0.16;
-    mq::draw_line(
-        head.x + perp.x * radius * 0.20,
-        head.y + perp.y * radius * 0.20,
-        visor_end.x,
-        visor_end.y,
-        2.2,
-        fade(mq::Color::new(0.55, 1.0, 0.95, 1.0), blink),
-    );
+    let head = draw_hero_model_v9(pos, aim, radius, accent, body_c, time, action, motion, blink, game.character);
 
     // Классовая анимация и силуэт для каждого из 7 героев.
     match game.character {
