@@ -3219,12 +3219,13 @@ fn draw_loadout(
         mq::WHITE,
         screen,
     );
+    let hero_build_label = format!(
+        "{} · стартовое оружие: {} · метка «СИНЕРГИЯ» — бонус оружия героя",
+        character.name(),
+        character.starting_weapon().name()
+    );
     text_center(
-        format!(
-            "{} · стартовое оружие: {} · метка «СИНЕРГИЯ» — бонус оружия героя",
-            character.name(),
-            character.starting_weapon().name()
-        ),
+        &hero_build_label,
         screen.y * 0.12,
         16.0 * scale,
         mq::Color::new(0.62, 0.72, 0.82, 1.0),
