@@ -4155,7 +4155,7 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
     draw_vertical_gradient(rect.x,rect.y,rect.w,rect.h,shade(base,1.32,1.0),base);
     mq::draw_rectangle_lines(rect.x,rect.y,rect.w,rect.h,if hover {2.2*scale} else {1.25*scale},if hover {accent} else {mq::Color::new(0.34,0.43,0.52,1.0)});
     mq::draw_line(rect.x+8.0*scale,rect.y+2.0*scale,rect.x+rect.w-8.0*scale,rect.y+2.0*scale,1.0*scale,fade(mq::WHITE,if hover {0.24} else {0.10}));
-    for side in [0.0f32,1.0] { let cx=rect.x+if side==0.0 {7.0} else {rect.w-7.0}*scale; mq::draw_circle(cx,rect.y+rect.h*0.5,2.0*scale,fade(accent,0.78)); }
+    for side in [0.0f32,1.0] { let cx=rect.x+(if side==0.0 {7.0} else {rect.w-7.0})*scale; mq::draw_circle(cx,rect.y+rect.h*0.5,2.0*scale,fade(accent,0.78)); }
     if hover { glow(Vec2::new(rect.x+rect.w*0.5,rect.y+rect.h*0.5),rect.w*0.48,fade(accent,0.13),2); }
     let font_size = (16.0 * scale).round().max(1.0) as u16;
     let measured = mq::measure_text(label, None, font_size, 1.0);
@@ -4898,6 +4898,7 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
         visual.accent.b,
         visual.ambient_intensity,
     );
+    let landmark_accent = mq::Color::new(visual.accent.r, visual.accent.g, visual.accent.b, 1.0);
     draw_vertical_gradient(
         0.0,
         0.0,
@@ -4960,8 +4961,8 @@ fn draw_run_backdrop(game: &Game, screen: Vec2, time: f32, quality: arena::visua
     for side in [-1.0f32,1.0] {
         let x=if side<0.0 {screen.x*0.075} else {screen.x*0.925};
         let y=screen.y*0.80;
-        draw_biome_landmark_v9(biome_id,Vec2::new(x,y),scene_scale,accent,time+side*0.7);
-        draw_biome_landmark_v9((biome_id+7)%24,Vec2::new(x+side*scene_scale*0.62,y+scene_scale*0.12),scene_scale*0.55,accent,time*0.7);
+        draw_biome_landmark_v9(biome_id,Vec2::new(x,y),scene_scale,landmark_accent,time+side*0.7);
+        draw_biome_landmark_v9((biome_id+7)%24,Vec2::new(x+side*scene_scale*0.62,y+scene_scale*0.12),scene_scale*0.55,landmark_accent,time*0.7);
     }
 }
 
