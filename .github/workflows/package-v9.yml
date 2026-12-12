@@ -1,0 +1,60 @@
+name: V9 source package
+
+on:
+  push:
+    branches:
+      - v9.0.0-work
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Confirm delivery branch and no V9 release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/v9.0.0-work"
+          if git show-ref --verify --quiet refs/tags/9.0.0; then
+            echo "Unexpected 9.0.0 tag: packaging is branch-only." >&2
+            exit 1
+          fi
+
+      - name: Reproduce generated reference assets
+        run: |
+          python3 tools/generate_v9_assets.py
+          git diff --exit-code -- assets/v9/production-atlas.svg assets/v9/manifest.json
+
+      - name: Build source ZIP and Git bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive \
+            --format=zip \
+            --prefix=arena-survivor-9.0.0/ \
+            HEAD \
+            -o dist/arena-survivor-9.0.0-source.zip
+          git bundle create dist/arena-survivor-9.0.0.bundle --all
+          (
+            cd dist
+            sha256sum arena-survivor-9.0.0-source.zip arena-survivor-9.0.0.bundle > SHA256SUMS
+          )
+
+      - name: Upload complete source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-survivor-9.0.0-package
+          path: |
+            dist/arena-survivor-9.0.0-source.zip
+            dist/arena-survivor-9.0.0.bundle
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
