@@ -1597,4 +1597,29 @@ future_feature=999
         assert!(meta.upgrade_weapon(WeaponKind::Pistol).is_err());
         assert_eq!(meta.weapon_level(WeaponKind::Pistol), WEAPON_MAX_LEVEL);
     }
+    #[test]
+    fn v10_ux_settings_roundtrip_and_legacy_defaults() {
+        let legacy = MetaProgress::from_text(
+            "save_version=2\ngold=88\nruns=3\nbest_wave=12\nmuted=1\n",
+        );
+        assert_eq!(legacy.gold, 88);
+        assert!(legacy.muted);
+        assert!(legacy.music_enabled);
+        assert!(!legacy.fullscreen);
+        assert_eq!(legacy.resolution_index, 0);
+        assert_eq!(legacy.visual_quality, 2);
+        assert!(!legacy.reduced_motion);
+        assert!(legacy.camera_shake);
+
+        let mut current = legacy.clone();
+        current.music_enabled = false;
+        current.fullscreen = true;
+        current.resolution_index = 2;
+        current.visual_quality = 3;
+        current.reduced_motion = true;
+        current.camera_shake = false;
+        let restored = MetaProgress::from_text(&current.to_text());
+        assert_eq!(restored, current);
+    }
+
 }
