@@ -2971,8 +2971,8 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [UiRect; 2] {
 fn loadout_page_rects(screen:mq::Vec2)->[UiRect;2]{
     let scale=ui_scale(screen);
     [
-        UiRect{x:screen.x*0.69,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
-        UiRect{x:screen.x*0.69+112.0*scale,y:screen.y*0.175,w:104.0*scale,h:30.0*scale},
+        UiRect{x:screen.x*0.69,y:screen.y*0.205,w:104.0*scale,h:30.0*scale},
+        UiRect{x:screen.x*0.69+112.0*scale,y:screen.y*0.205,w:104.0*scale,h:30.0*scale},
     ]
 }
 
