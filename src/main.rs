@@ -1689,11 +1689,6 @@ async fn main() {
                                         }
                                     }
                                 } else if profile_tab == 2 {
-                                    let inner_x = right_x + 18.0 * scale;
-                                    let inner_w = right_w - 36.0 * scale;
-                                    let gap = 12.0 * scale;
-                                    let card_w = (inner_w - gap) / 2.0;
-                                    let card_h = 118.0 * scale;
                                     for index in 0..WeaponKind::ALL.len() {
                                         let col = index % 2;
                                         let row = index / 2;
@@ -2706,7 +2701,6 @@ fn title_difficulty_rects(screen: mq::Vec2) -> [UiRect; 3] {
     let scale = ui_scale(screen);
     let width = 190.0 * scale;
     let gap = 10.0 * scale;
-    let total = width * 3.0 + gap * 2.0;
     let x = screen.x * 0.58;
     let y = screen.y * 0.45;
     std::array::from_fn(|index| UiRect {
@@ -6628,7 +6622,6 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
         state,
         ButtonState::Hover | ButtonState::Pressed | ButtonState::Focused
     );
-    let pressed = state == ButtonState::Pressed;
     let base = match state {
         ButtonState::Pressed => mq::Color::new(0.15, 0.31, 0.31, 0.99),
         ButtonState::Hover | ButtonState::Focused => mq::Color::new(0.11, 0.23, 0.25, 0.99),
@@ -12336,7 +12329,7 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
         {
             if let Some(offer) = shop.offers.get(index) {
                 let box_y = screen.y * 0.61;
-                draw_text_wrapped(
+                draw_wrapped_text(
                     &format!("{}  —  {}", offer.item.name(), offer.item.description()),
                     screen.x * 0.22,
                     box_y,
