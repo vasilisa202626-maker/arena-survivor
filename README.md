@@ -1,5 +1,15 @@
 # Arena Survivor 9.1.0 — V10 Menu UX
 
+## 9.1.0 — V10 Menu UX + auto-fit
+
+- Полный редизайн меню/UX: Boot, Main, выбор героя, Loadout, профиль/кодекс,
+  мастерская, настройки, пауза, level-up, магазин, победа/поражение.
+- Окно само подстраивается под монитор: 16:9, ~92% экрана, без навязывания
+  1920/1440p/4K при старте. UI масштабируется через `UiMetrics`.
+- 335 тестов; 2K/4K больше не являются acceptance-тестами — проверка идёт
+  на нативном разрешении машины.
+- Подробно — `MILESTONE_REPORT_MENU.md`, `UI_SYSTEM_V10.md`.
+
 ## V10 Menu UX (v10-menu-ux)
 
 - Full screen flow from Splash and Main Menu through Setup, Loadout, Profile, Codex, Arsenal, Achievements, Workshop, Settings, Pause, Level Up, intermission Shop and Victory/Defeat.

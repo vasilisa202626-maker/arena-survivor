@@ -35,29 +35,61 @@ static REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
 static LEVEL_UP_FOCUS: AtomicUsize = AtomicUsize::new(0);
 static SHOP_FOCUS: AtomicUsize = AtomicUsize::new(0);
 
+#[cfg(windows)]
+fn primary_screen_size() -> Option<(i32, i32)> {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetSystemMetrics(index: i32) -> i32;
+    }
+    const SM_CXSCREEN: i32 = 0;
+    const SM_CYSCREEN: i32 = 1;
+    let width = unsafe { GetSystemMetrics(SM_CXSCREEN) };
+    let height = unsafe { GetSystemMetrics(SM_CYSCREEN) };
+    (width > 0 && height > 0).then_some((width, height))
+}
+
+#[cfg(not(windows))]
+fn primary_screen_size() -> Option<(i32, i32)> {
+    None
+}
+
+/// Window size that fits the monitor: keeps 16:9, uses ~92% of the screen,
+/// never smaller than 960x540 and never larger than the screen.
+fn auto_window_size(screen: (i32, i32)) -> (i32, i32) {
+    let avail_w = (screen.0 as f32 * 0.92).max(960.0);
+    let avail_h = (screen.1 as f32 * 0.92).max(540.0);
+    let scale = (avail_w / 1920.0).min(avail_h / 1080.0).clamp(0.5, 1.0);
+    let width = (1920.0 * scale).round() as i32;
+    let height = (1080.0 * scale).round() as i32;
+    (width.min(screen.0).max(640), height.min(screen.1).max(480))
+}
+
 fn window_conf() -> mq::Conf {
     let fullscreen = std::env::var("ARENA_FULLSCREEN")
         .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE"))
         .unwrap_or(false);
     let capture_mode = std::env::var("ARENA_CAPTURE_PATH").is_ok();
+    let auto = auto_window_size(primary_screen_size().unwrap_or((1920, 1080)));
     let window_width = std::env::var("ARENA_WINDOW_WIDTH")
         .ok()
         .and_then(|value| value.parse::<i32>().ok())
-        .unwrap_or(1920)
+        .unwrap_or(auto.0)
         .clamp(640, 7680);
     let window_height = std::env::var("ARENA_WINDOW_HEIGHT")
         .ok()
         .and_then(|value| value.parse::<i32>().ok())
-        .unwrap_or(1080)
+        .unwrap_or(auto.1)
         .clamp(480, 4320);
     mq::Conf {
-        window_title: "Arena Survivor: Dominion".to_owned(),
+        window_title: "Arena Survivor 9.1.0: Dominion".to_owned(),
         // Обычный режим — 1920x1080; capture/perf могут запросить 2560/3840.
         window_width,
         window_height,
         fullscreen,
         // Для точного framebuffer-захвата нужен физический размер, без DPI-масштаба.
-        high_dpi: !capture_mode,
+        // Размер окна задаётся в физических пикселях и уже подогнан под монитор.
+        // UI масштабируется через UiMetrics, поэтому DPI-скейлинг окна не нужен.
+        high_dpi: false,
         window_resizable: !fullscreen && !capture_mode,
         ..Default::default()
     }
@@ -370,13 +402,9 @@ async fn main() {
     if fullscreen {
         mq::set_fullscreen(true);
     }
-    if offscreen_size().is_none() {
-        let sizes = [(1920.0, 1080.0), (2560.0, 1440.0), (3840.0, 2160.0)];
-        let (w, h) = sizes[meta.resolution_index.min(2) as usize];
-        if (w - mq::screen_width()).abs() > 1.0 || (h - mq::screen_height()).abs() > 1.0 {
-            mq::request_new_screen_size(w, h);
-        }
-    }
+    // Окно само подстраивается под монитор в window_conf; фиксированные
+    // 1440p/4K больше не навязываются при старте. Разрешение из Settings
+    // применяется только при явном изменении пользователем.
     let mut profiler_on = false;
     let mut profile_tab: usize = 0;
     let mut tutorial = TutorialState::new(meta.tutorial_seen);
@@ -12845,5 +12873,44 @@ mod tests {
         assert_eq!(pending.choose_upgrade, Some(2));
         let pending = merge_edges(pending, &InputState::default());
         assert_eq!(pending.choose_upgrade, Some(2));
+    }
+
+    #[test]
+    fn auto_window_fits_common_desktop_resolutions() {
+        for (screen_w, screen_h) in [
+            (1366, 768),
+            (1920, 1080),
+            (1920, 1200),
+            (2560, 1440),
+            (3840, 2160),
+        ] {
+            let (w, h) = auto_window_size((screen_w, screen_h));
+            assert!(
+                w <= screen_w && h <= screen_h,
+                "{screen_w}x{screen_h} -> {w}x{h}"
+            );
+            assert!(w >= 640 && h >= 480);
+            let ratio = w as f32 / h as f32;
+            assert!(
+                (ratio - 16.0 / 9.0).abs() < 0.03,
+                "ratio {ratio} for {screen_w}x{screen_h}"
+            );
+        }
+        assert_eq!(auto_window_size((3840, 2160)), (1920, 1080));
+    }
+
+    #[test]
+    fn auto_window_uses_most_of_a_small_screen_without_overflow() {
+        let (w, h) = auto_window_size((1366, 768));
+        assert!(w >= 1200 && h >= 680);
+        assert!(w <= 1366 && h <= 768);
+    }
+
+    #[test]
+    fn auto_window_handles_tiny_or_odd_screens_safely() {
+        let (w, h) = auto_window_size((800, 600));
+        assert!(w <= 800 && h <= 600 && w >= 640 && h >= 480);
+        let (w, h) = auto_window_size((1024, 768));
+        assert!(w <= 1024 && h <= 768 && w >= 640 && h >= 480);
     }
 }
