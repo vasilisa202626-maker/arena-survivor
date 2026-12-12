@@ -7777,11 +7777,1952 @@ fn draw_minimap(game:&Game,screen:mq::Vec2){
     mq::draw_circle(player.x,player.y,2.2*scale,mq::Color::new(0.60,1.0,0.94,1.0));
 }
 
+fn draw_particles(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
+    let scale = game.camera.scale(screen);
+    for particle in game.particles.list.iter().take(quality.particle_budget()) {
+        let pos = screen_pos(&game.camera, particle.pos, screen);
+        if !point_visible(pos, particle.size * scale + 2.0, screen) {
+            continue;
+        }
+        let life = (particle.life / particle.max_life).clamp(0.0, 1.0);
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            particle.size * scale * (0.4 + 0.8 * life),
+            color_alpha(particle.color, life),
+        );
+    }
+}
+
+fn draw_bullets(game: &Game, screen: Vec2) {
+    let scale = game.camera.scale(screen);
+    let spin = mq::get_time() as f32 * 9.0;
+    for bullet in &game.bullets {
+        let pos = screen_pos(&game.camera, bullet.pos, screen);
+        if !point_visible(pos, bullet.radius * scale + 24.0 * scale, screen) {
+            continue;
+        }
+        let dir = safe_dir(Vec2::new(bullet.vel.x, bullet.vel.y));
+        glow_line(
+            pos - dir * 22.0 * scale,
+            pos,
+            color_alpha(bullet.color, 0.30),
+            bullet.radius * scale * 0.8,
+        );
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            bullet.radius * scale * 2.6,
+            color_alpha(bullet.color, 0.18),
+        );
+        if bullet.boomerang {
+            mq::draw_poly(
+                pos.x,
+                pos.y,
+                4,
+                bullet.radius * scale * 1.45,
+                spin,
+                color(bullet.color),
+            );
+            mq::draw_poly(
+                pos.x,
+                pos.y,
+                4,
+                bullet.radius * scale * 1.05,
+                spin + 0.785,
+                fade(mq::WHITE, 0.75),
+            );
+        } else {
+            mq::draw_circle(pos.x, pos.y, bullet.radius * scale, color(bullet.color));
+            mq::draw_circle(
+                pos.x,
+                pos.y,
+                bullet.radius * scale * 0.45,
+                fade(mq::WHITE, 0.85),
+            );
+        }
+    }
+}
+
+fn draw_enemies(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
+    let scale = game.camera.scale(screen);
+    let time = mq::get_time() as f32;
+    let player = screen_pos(&game.camera, game.player.pos, screen);
+    for (_, enemy) in game.enemies.iter() {
+        let pos = screen_pos(&game.camera, enemy.pos, screen);
+        let radius = enemy.kind.radius() * scale;
+        let visual_margin = if enemy.kind == EnemyKind::Boss {
+            radius * 4.5
+        } else {
+            radius * 2.2
+        };
+        if !point_visible(pos, visual_margin, screen) {
+            continue;
+        }
+        let body = if enemy.hit_flash > 0.0 {
+            mq::WHITE
+        } else if enemy.enraged {
+            mq::Color::new(0.98, 0.30, 0.30, 1.0)
+        } else {
+            color(enemy.kind.color())
+        };
+        let dir = safe_dir(Vec2::new(player.x - pos.x, player.y - pos.y));
+        let phase = enemy.pos.x * 0.013 + enemy.pos.y * 0.017;
+        let hop = match enemy.kind {
+            EnemyKind::Runner
+            | EnemyKind::FrostWisp
+            | EnemyKind::Chaser
+            | EnemyKind::EmberHound
+            | EnemyKind::CrimsonDuelist => (time * 8.0 + phase).sin().abs() * 3.0 * scale,
+            EnemyKind::Boss => (time * 2.2 + phase).sin() * 2.5 * scale,
+            _ => 0.0,
+        };
+
+        draw_shadow(pos, radius, 0.28 * scale.min(1.5));
+        let pos = Vec2::new(pos.x, pos.y - hop);
+        glow(
+            pos,
+            radius
+                * if enemy.kind == EnemyKind::Boss {
+                    2.6
+                } else {
+                    1.7
+                },
+            color_alpha(
+                enemy.kind.color(),
+                if enemy.kind == EnemyKind::Boss {
+                    0.14
+                } else {
+                    0.08
+                },
+            ),
+            3,
+        );
+        if enemy.hit_flash > 0.0 {
+            mq::draw_circle_lines(pos.x, pos.y, radius * 1.25, 2.0, fade(mq::WHITE, 0.55));
+        }
+
+        if enemy.kind == EnemyKind::Boss {
+            mq::draw_circle(
+                pos.x,
+                pos.y,
+                radius * 1.8,
+                color_alpha(enemy.kind.color(), 0.10),
+            );
+            let pulse = 2.0 + (time * 4.0).sin() * 2.0;
+            mq::draw_circle_lines(
+                pos.x,
+                pos.y,
+                radius * 1.5 + pulse,
+                2.0,
+                color_alpha(enemy.kind.color(), 0.45),
+            );
+            if enemy.enraged {
+                let radius_ring = radius * 1.8 + (time * 7.0).sin().abs() * 5.0;
+                mq::draw_circle_lines(
+                    pos.x,
+                    pos.y,
+                    radius_ring,
+                    3.0,
+                    mq::Color::new(1.0, 0.28, 0.28, 0.85),
+                );
+            }
+        }
+
+        if enemy.kind == EnemyKind::Elite {
+            let affix_color = match enemy.affix {
+                Some(EliteAffix::Swift) => mq::Color::new(0.30, 0.85, 1.0, 0.9),
+                Some(EliteAffix::Bulwark) => mq::Color::new(0.75, 0.78, 0.88, 0.95),
+                Some(EliteAffix::Ravager) => mq::Color::new(1.0, 0.28, 0.22, 0.95),
+                Some(EliteAffix::Crystalline) => mq::Color::new(0.58, 0.92, 1.0, 0.95),
+                Some(EliteAffix::Tempest) => mq::Color::new(1.0, 0.90, 0.30, 0.95),
+                Some(EliteAffix::Vampiric) => mq::Color::new(0.92, 0.15, 0.45, 0.95),
+                Some(EliteAffix::Volatile) => mq::Color::new(1.0, 0.48, 0.12, 0.95),
+                Some(EliteAffix::Arcane) => mq::Color::new(0.72, 0.35, 1.0, 0.95),
+                Some(EliteAffix::Juggernaut) => mq::Color::new(0.78, 0.84, 0.92, 0.95),
+                Some(EliteAffix::Phantom) => mq::Color::new(0.50, 0.88, 0.95, 0.95),
+                Some(EliteAffix::Molten) => mq::Color::new(1.0, 0.40, 0.10, 0.95),
+                Some(EliteAffix::Frostbound) => mq::Color::new(0.60, 0.90, 1.0, 0.95),
+                Some(EliteAffix::Stormborn) => mq::Color::new(0.95, 0.92, 0.35, 0.95),
+                Some(EliteAffix::Voidtouched) => mq::Color::new(0.68, 0.25, 0.95, 0.95),
+                Some(EliteAffix::Colossal) => mq::Color::new(0.92, 0.72, 0.40, 0.95),
+                Some(EliteAffix::Solar) => mq::Color::new(1.0, 0.72, 0.18, 0.95),
+                Some(EliteAffix::Abyssal) => mq::Color::new(0.55, 0.20, 0.92, 0.95),
+                Some(EliteAffix::Runic) => mq::Color::new(0.68, 0.78, 0.90, 0.95),
+                Some(EliteAffix::Venomous) => mq::Color::new(0.25, 0.92, 0.45, 0.95),
+                Some(EliteAffix::Temporal) => mq::Color::new(0.45, 0.68, 1.0, 0.95),
+                Some(EliteAffix::Astral) => mq::Color::new(0.82, 0.65, 1.0, 0.95),
+                Some(EliteAffix::SolarisAffix1) => mq::Color::new(0.98, 0.75, 0.14, 0.95),
+                Some(EliteAffix::VoidbornAffix2) => mq::Color::new(0.55, 0.36, 0.96, 0.95),
+                Some(EliteAffix::ChronoAffix3) => mq::Color::new(0.22, 0.74, 0.97, 0.95),
+                None => mq::Color::new(1.0, 0.65, 0.2, 0.7),
+            };
+            mq::draw_circle_lines(pos.x, pos.y, radius * 1.5, 2.5, affix_color);
+            let pip = match enemy.affix {
+                Some(EliteAffix::Swift) => 3,
+                Some(EliteAffix::Bulwark) => 4,
+                Some(EliteAffix::Ravager) => 5,
+                Some(EliteAffix::Crystalline) => 6,
+                Some(EliteAffix::Tempest) => 7,
+                Some(EliteAffix::Vampiric) => 8,
+                Some(EliteAffix::Volatile) => 9,
+                Some(EliteAffix::Arcane) => 10,
+                Some(EliteAffix::Juggernaut) => 11,
+                Some(EliteAffix::Phantom) => 12,
+                Some(EliteAffix::Molten) => 13,
+                Some(EliteAffix::Frostbound) => 14,
+                Some(EliteAffix::Stormborn) => 15,
+                Some(EliteAffix::Voidtouched) => 16,
+                Some(EliteAffix::Colossal) => 17,
+                Some(EliteAffix::Solar) => 18,
+                Some(EliteAffix::Abyssal) => 19,
+                Some(EliteAffix::Runic) => 20,
+                Some(EliteAffix::Venomous) => 21,
+                Some(EliteAffix::Temporal) => 22,
+                Some(EliteAffix::Astral) => 23,
+                Some(EliteAffix::SolarisAffix1) => 24,
+                Some(EliteAffix::VoidbornAffix2) => 25,
+                Some(EliteAffix::ChronoAffix3) => 26,
+                None => 2,
+            };
+            mq::draw_poly(
+                pos.x,
+                pos.y - radius - 10.0,
+                pip,
+                4.0 * scale,
+                0.0,
+                affix_color,
+            );
+        }
+
+        let boss_motion = arena::visual::boss_motion(time + phase, enemy.boss_phase, enemy.enraged);
+        let breathe = if enemy.kind == EnemyKind::Boss {
+            boss_motion.scale
+        } else if enemy.kind == EnemyKind::Elite {
+            1.0 + (time * 2.6 + phase).sin() * 0.025
+        } else {
+            1.0
+        };
+        if enemy.kind == EnemyKind::Boss {
+            if let Some(archetype) = enemy.boss_archetype {
+                draw_boss_telegraph_v9(pos, radius, archetype, time, enemy.boss_phase, quality);
+            }
+        }
+        draw_enemy_model(pos, radius * breathe, enemy.kind, dir, body, time);
+        if enemy.kind == EnemyKind::Boss {
+            if let Some(archetype) = enemy.boss_archetype {
+                draw_boss_signature(pos, radius * breathe, archetype, time, enemy.boss_phase);
+            }
+        }
+
+        if enemy.hp < enemy.max_hp {
+            let fraction = (enemy.hp / enemy.max_hp).clamp(0.0, 1.0);
+            draw_health_bar(
+                pos,
+                radius,
+                fraction,
+                if enemy.enraged {
+                    mq::Color::new(1.0, 0.35, 0.35, 1.0)
+                } else {
+                    mq::Color::new(0.35, 0.92, 0.50, 1.0)
+                },
+            );
+        }
+    }
+}
+
+fn draw_fusion_signature_v9(
+    center: Vec2,
+    radius: f32,
+    index: usize,
+    phase: f32,
+    tint: mq::Color,
+    quality: arena::visual::Quality,
+) {
+    let bright = shade(tint, 1.45, 1.0);
+    let dark = shade(tint, 0.45, 1.0);
+    let alpha = match quality {
+        arena::visual::Quality::Low => 0.42,
+        arena::visual::Quality::Medium => 0.58,
+        arena::visual::Quality::High => 0.72,
+        arena::visual::Quality::Ultra => 0.86,
+    };
+    let detail = match quality {
+        arena::visual::Quality::Low => 3,
+        arena::visual::Quality::Medium => 5,
+        arena::visual::Quality::High => 7,
+        arena::visual::Quality::Ultra => 9,
+    };
+    match index {
+        0 => {
+            // Ion rail
+            glow_line(
+                center - Vec2::new(radius * 1.4, 0.0),
+                center + Vec2::new(radius * 1.4, 0.0),
+                fade(bright, alpha),
+                3.0,
+            );
+            for s in [-1.0f32, 1.0] {
+                mq::draw_circle(
+                    center.x + s * radius * 0.75,
+                    center.y,
+                    radius * 0.14,
+                    bright,
+                );
+            }
+        }
+        1 => {
+            // Thunder volley
+            for i in 0..detail {
+                let x = center.x + (i as f32 - detail as f32 * 0.5) * radius * 0.24;
+                glow_line(
+                    Vec2::new(x - radius * 0.12, center.y - radius),
+                    Vec2::new(x + radius * 0.08, center.y + radius),
+                    fade(tint, alpha),
+                    1.5,
+                );
+            }
+        }
+        2 => {
+            // Planetary breach
+            for i in 0..3 {
+                let a = phase * 0.18 + i as f32 * std::f32::consts::TAU / 3.0;
+                let p = center + Vec2::from_angle(a) * radius * 0.68;
+                mq::draw_circle_lines(p.x, p.y, radius * 0.34, 2.0, tint);
+            }
+            mq::draw_circle_lines(center.x, center.y, radius, 1.5, bright);
+        }
+        3 => {
+            // Solar crown
+            mq::draw_circle(center.x, center.y, radius * 0.15, bright);
+            for i in 0..detail {
+                let a = i as f32 * std::f32::consts::TAU / detail as f32;
+                let d = Vec2::from_angle(a);
+                glow_line(
+                    center + d * radius * 0.22,
+                    center + d * radius,
+                    fade(bright, alpha),
+                    1.4,
+                );
+            }
+        }
+        4 => {
+            // Phantom blades
+            for s in [-1.0f32, 1.0] {
+                let a = phase * 0.6 + s * 0.8;
+                let d = Vec2::from_angle(a);
+                let p = center + d * radius;
+                glow_line(
+                    center - d * radius * 0.6,
+                    p,
+                    fade(bright, alpha),
+                    radius * 0.055,
+                );
+            }
+        }
+        5 => {
+            // Chain storm
+            let mut last = center + Vec2::new(-radius, 0.0);
+            for i in 0..detail {
+                let p = center
+                    + Vec2::new(
+                        -radius + i as f32 * radius * 2.0 / detail as f32,
+                        (i as f32 * 2.3 + phase).sin() * radius * 0.32,
+                    );
+                glow_line(last, p, fade(bright, alpha), 1.7);
+                last = p;
+            }
+        }
+        6 => {
+            // Echo cyclone
+            for i in 0..4 {
+                let a = phase * 0.4 + i as f32 * std::f32::consts::TAU / 4.0;
+                let p = center + Vec2::from_angle(a) * radius * 0.86;
+                mq::draw_ellipse(p.x, p.y, radius * 0.34, radius * 0.14, a, tint);
+            }
+        }
+        7 => {
+            // Singularity mine
+            mq::draw_circle(center.x, center.y, radius * 0.18, dark);
+            for i in 0..4 {
+                mq::draw_circle_lines(
+                    center.x,
+                    center.y,
+                    radius * (0.36 + i as f32 * 0.17),
+                    1.8,
+                    fade(tint, alpha / (i as f32 + 1.0)),
+                );
+            }
+        }
+        8 => {
+            // Ember lattice
+            for i in 0..detail {
+                let a = i as f32 * std::f32::consts::TAU / detail as f32;
+                let d = Vec2::from_angle(a);
+                let p = center + d * radius;
+                mq::draw_circle(p.x, p.y, radius * 0.07, bright);
+                glow_line(center + d * radius * 0.25, p, tint, 1.0);
+            }
+        }
+        9 => {
+            // Frost bloom
+            for i in 0..6 {
+                let a = i as f32 * std::f32::consts::TAU / 6.0;
+                let p = center + Vec2::from_angle(a) * radius * 0.58;
+                draw_art_plate(p, radius * 0.22, 4, a, tint, mq::WHITE);
+            }
+            mq::draw_circle_lines(center.x, center.y, radius * 0.85, 1.4, bright);
+        }
+        10 => {
+            // Obsidian rupture
+            for i in 0..5 {
+                let p = center + Vec2::new((i as f32 - 2.0) * radius * 0.32, 0.0);
+                glow_line(
+                    p + Vec2::new(-radius * 0.1, -radius),
+                    p + Vec2::new(radius * 0.12, radius),
+                    tint,
+                    2.0,
+                );
+            }
+        }
+        11 => {
+            // Astral web
+            for i in 0..detail {
+                let a = i as f32 * std::f32::consts::TAU / detail as f32;
+                let p = center + Vec2::from_angle(a) * radius;
+                glow_line(center, p, fade(tint, alpha), 1.0);
+                let q = center + Vec2::from_angle(a + 0.6) * radius * 0.82;
+                glow_line(p, q, fade(bright, 0.45), 0.8);
+            }
+        }
+        12 => {
+            // Aether spiral
+            let mut prev = center;
+            for i in 1..=detail * 2 {
+                let t = i as f32 / (detail * 2) as f32;
+                let a = phase + t * std::f32::consts::TAU * 1.6;
+                let p = center + Vec2::from_angle(a) * radius * t;
+                glow_line(prev, p, fade(bright, alpha), 1.3);
+                prev = p;
+            }
+        }
+        13 => {
+            // Solar flare
+            mq::draw_circle(center.x, center.y, radius * 0.25, fade(bright, 0.8));
+            for i in 0..8 {
+                let a = i as f32 * std::f32::consts::TAU / 8.0;
+                let d = Vec2::from_angle(a);
+                glow_line(
+                    center + d * radius * 0.18,
+                    center + d * radius * 1.2,
+                    fade(tint, alpha),
+                    2.0,
+                );
+            }
+        }
+        14 => {
+            // Marsh bloom
+            for i in 0..5 {
+                let a = i as f32 * std::f32::consts::TAU / 5.0;
+                let p = center + Vec2::from_angle(a) * radius * 0.5;
+                mq::draw_ellipse(p.x, p.y, radius * 0.24, radius * 0.12, a, tint);
+            }
+            mq::draw_circle(center.x, center.y, radius * 0.18, bright);
+        }
+        15 => {
+            // Rune sanctuary
+            for i in 0..4 {
+                let s = radius * (0.35 + i as f32 * 0.17);
+                mq::draw_rectangle_lines(
+                    center.x - s,
+                    center.y - s,
+                    s * 2.0,
+                    s * 2.0,
+                    1.3,
+                    fade(tint, alpha),
+                );
+            }
+        }
+        16 => {
+            // Starlight cascade
+            for i in 0..detail {
+                let x = center.x + (i as f32 - detail as f32 * 0.5) * radius * 0.24;
+                let y = center.y + (i as f32 * 1.7 + phase).sin() * radius * 0.5;
+                mq::draw_circle(x, y, radius * 0.055, bright);
+                glow_line(
+                    Vec2::new(x, y - radius * 0.18),
+                    Vec2::new(x, y + radius * 0.18),
+                    tint,
+                    1.0,
+                );
+            }
+        }
+        17 => {
+            // Catacomb seal
+            mq::draw_circle_lines(center.x, center.y, radius, 2.0, tint);
+            mq::draw_circle_lines(center.x, center.y, radius * 0.58, 1.6, bright);
+            for i in 0..4 {
+                let a = i as f32 * std::f32::consts::FRAC_PI_2 + phase * 0.08;
+                let d = Vec2::from_angle(a);
+                mq::draw_rectangle(
+                    center.x + d.x * radius * 0.72 - radius * 0.08,
+                    center.y + d.y * radius * 0.72 - radius * 0.08,
+                    radius * 0.16,
+                    radius * 0.16,
+                    bright,
+                );
+            }
+        }
+        18 => {
+            // Venom chain
+            for i in 0..6 {
+                let t = i as f32 / 5.0;
+                let p = center
+                    + Vec2::new(
+                        (t - 0.5) * radius * 1.7,
+                        (t * std::f32::consts::TAU + phase).sin() * radius * 0.32,
+                    );
+                mq::draw_circle(p.x, p.y, radius * (0.12 - 0.05 * t), tint);
+            }
+        }
+        19 => {
+            // Iron bastion
+            mq::draw_rectangle_lines(
+                center.x - radius * 0.7,
+                center.y - radius * 0.7,
+                radius * 1.4,
+                radius * 1.4,
+                2.0,
+                tint,
+            );
+            mq::draw_rectangle_lines(
+                center.x - radius * 0.42,
+                center.y - radius * 0.42,
+                radius * 0.84,
+                radius * 0.84,
+                1.5,
+                bright,
+            );
+            mq::draw_circle(center.x, center.y, radius * 0.14, dark);
+        }
+        20 => {
+            // Frost peak
+            for i in 0..5 {
+                let a = -1.2 + i as f32 * 0.6;
+                let d = Vec2::from_angle(a);
+                let p = center + d * radius * 0.55;
+                draw_art_plate(p, radius * 0.20, 3, a, tint, mq::WHITE);
+            }
+        }
+        21 => {
+            // Thunder plateau
+            for i in 0..3 {
+                let x = center.x + (i as f32 - 1.0) * radius * 0.42;
+                glow_line(
+                    Vec2::new(x, center.y - radius),
+                    Vec2::new(x + radius * 0.1, center.y),
+                    bright,
+                    2.0,
+                );
+                glow_line(
+                    Vec2::new(x + radius * 0.1, center.y),
+                    Vec2::new(x - radius * 0.1, center.y + radius),
+                    tint,
+                    1.5,
+                );
+            }
+        }
+        22 => {
+            // Astral nexus
+            for i in 0..detail {
+                let a = i as f32 * std::f32::consts::TAU / detail as f32 + phase * 0.1;
+                let d = Vec2::from_angle(a);
+                mq::draw_circle(
+                    center.x + d.x * radius,
+                    center.y + d.y * radius,
+                    radius * 0.06,
+                    bright,
+                );
+                if i % 2 == 0 {
+                    glow_line(center + d * radius * 0.3, center + d * radius, tint, 1.0);
+                }
+            }
+        }
+        23 => {
+            // Dawn citadel
+            for i in 0..4 {
+                let x = center.x + (i as f32 - 1.5) * radius * 0.42;
+                mq::draw_rectangle(
+                    x - radius * 0.08,
+                    center.y - radius * 0.66,
+                    radius * 0.16,
+                    radius * 1.32,
+                    tint,
+                );
+            }
+            mq::draw_circle_lines(center.x, center.y, radius * 0.62, 2.0, bright);
+        }
+        24 => {
+            // Dusk gate
+            mq::draw_circle_lines(center.x, center.y, radius * 0.96, 2.0, tint);
+            mq::draw_circle(
+                center.x + radius * 0.2,
+                center.y - radius * 0.08,
+                radius * 0.72,
+                fade(dark, 0.7),
+            );
+            mq::draw_circle_lines(
+                center.x + radius * 0.2,
+                center.y - radius * 0.08,
+                radius * 0.72,
+                1.2,
+                bright,
+            );
+        }
+        25 => {
+            // Tempest flare
+            for i in 0..7 {
+                let a = i as f32 * std::f32::consts::TAU / 7.0;
+                let d = Vec2::from_angle(a);
+                let p = center + d * radius * 0.92;
+                mq::draw_circle(p.x, p.y, radius * 0.11, bright);
+                glow_line(center + d * radius * 0.3, p, tint, 1.4);
+            }
+        }
+        26 => {
+            // Void mirror
+            mq::draw_circle_lines(center.x, center.y, radius, 2.0, tint);
+            mq::draw_line(
+                center.x - radius * 0.62,
+                center.y - radius * 0.62,
+                center.x + radius * 0.62,
+                center.y + radius * 0.62,
+                2.0,
+                bright,
+            );
+            mq::draw_line(
+                center.x + radius * 0.62,
+                center.y - radius * 0.62,
+                center.x - radius * 0.62,
+                center.y + radius * 0.62,
+                2.0,
+                bright,
+            );
+        }
+        27 => {
+            // Ember collapse
+            mq::draw_circle(center.x, center.y, radius * 0.16, dark);
+            for i in 0..5 {
+                let a = i as f32 * std::f32::consts::TAU / 5.0 + phase * 0.04;
+                let d = Vec2::from_angle(a);
+                glow_line(
+                    center + d * radius * 0.22,
+                    center + d * radius * 1.1,
+                    tint,
+                    2.0,
+                );
+            }
+        }
+        _ => {}
+    }
+}
+
+fn draw_fusion_vfx(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
+    let active = game.active_fusions();
+    if active.is_empty() {
+        return;
+    }
+    let time = mq::get_time() as f32;
+    let scale = game.camera.scale(screen).max(0.65);
+    let center = screen_pos(&game.camera, game.player.pos, screen);
+    for fusion in active {
+        let index = fusion.index().min(27);
+        let profile = arena::visual::fusion_vfx_profile(index);
+        let hue = index as f32;
+        let tint = mq::Color::new(
+            0.42 + (hue * 0.73).sin().abs() * 0.52,
+            0.40 + (hue * 1.17).sin().abs() * 0.54,
+            0.58 + (hue * 1.61).sin().abs() * 0.38,
+            0.82,
+        );
+        let phase = time * (0.55 + index as f32 * 0.013) + hue * 0.67;
+        let pulse = (phase * 2.2).sin() * 0.5 + 0.5;
+        let radius = (profile.radius * 0.56 + pulse * 5.0) * scale;
+        draw_fusion_signature_v9(center, radius, index, phase, tint, quality);
+        let particle_limit = match quality {
+            arena::visual::Quality::Low => 4,
+            arena::visual::Quality::Medium => 7,
+            arena::visual::Quality::High => 11,
+            arena::visual::Quality::Ultra => 16,
+        };
+        for particle in 0..particle_limit {
+            let a = phase * 0.72 + particle as f32 * std::f32::consts::TAU / particle_limit as f32;
+            let d = Vec2::from_angle(a);
+            let p = center + d * radius * (0.72 + (phase + particle as f32).sin().abs() * 0.42);
+            mq::draw_circle(
+                p.x,
+                p.y,
+                (1.4 + (particle % 3) as f32 * 0.7) * scale,
+                fade(shade(tint, 1.15, 1.0), 0.22 + pulse * 0.24),
+            );
+        }
+    }
+}
+
+fn draw_orbs(game: &Game, screen: Vec2) {
+    let scale = game.camera.scale(screen);
+    let time = mq::get_time() as f32;
+    for (index, orb) in game.orbit_positions().iter().enumerate() {
+        let pos = screen_pos(&game.camera, *orb, screen);
+        if !point_visible(pos, 18.0 * scale, screen) {
+            continue;
+        }
+        let pulse = 1.0 + (time * 4.0 + index as f32 * 1.1).sin() * 0.15;
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            13.0 * scale * pulse,
+            1.0,
+            mq::Color::new(0.62, 0.85, 1.0, 0.28),
+        );
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            16.0 * scale * pulse,
+            mq::Color::new(0.38, 0.65, 0.98, 0.16),
+        );
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            9.0 * scale * pulse,
+            mq::Color::new(0.42, 0.70, 1.0, 0.55),
+        );
+        mq::draw_poly(
+            pos.x,
+            pos.y,
+            4,
+            9.0 * scale * pulse,
+            time * 5.0 + index as f32,
+            mq::Color::new(0.65, 0.90, 1.0, 0.85),
+        );
+        mq::draw_circle(
+            pos.x,
+            pos.y,
+            4.5 * scale * pulse,
+            mq::Color::new(0.92, 0.98, 1.0, 1.0),
+        );
+    }
+}
+
+/// Layered, presentation-only character construction. All motion is derived from
+/// the render clock; this routine never reads or mutates simulation RNG/state.
+fn draw_art_segment(a: Vec2, b: Vec2, width: f32, base: mq::Color, shine: mq::Color) {
+    mq::draw_line(a.x, a.y, b.x, b.y, width * 1.55, fade(mq::BLACK, 0.62));
+    mq::draw_line(a.x, a.y, b.x, b.y, width, base);
+    let offset = Vec2::new(-(b.y - a.y), b.x - a.x);
+    let len = (offset.x * offset.x + offset.y * offset.y)
+        .sqrt()
+        .max(0.001);
+    let n = offset * (width * 0.16 / len);
+    mq::draw_line(
+        a.x + n.x,
+        a.y + n.y,
+        b.x + n.x,
+        b.y + n.y,
+        (width * 0.18).max(0.7),
+        fade(shine, 0.82),
+    );
+    mq::draw_circle(a.x, a.y, width * 0.52, shade(base, 0.72, 1.0));
+    mq::draw_circle(b.x, b.y, width * 0.42, shade(base, 0.72, 1.0));
+}
+fn draw_art_plate(p: Vec2, r: f32, sides: u8, rot: f32, base: mq::Color, edge: mq::Color) {
+    mq::draw_poly(p.x, p.y, sides.max(3), r * 1.10, rot, fade(mq::BLACK, 0.72));
+    mq::draw_poly(p.x, p.y, sides.max(3), r, rot, base);
+    mq::draw_poly_lines(
+        p.x,
+        p.y,
+        sides.max(3),
+        r * 0.94,
+        rot,
+        (r * 0.075).max(1.0),
+        edge,
+    );
+    for i in 0..sides.min(6) {
+        let a = rot + i as f32 * std::f32::consts::TAU / sides.max(3) as f32;
+        let q = p + Vec2::from_angle(a) * r * 0.70;
+        mq::draw_circle(q.x, q.y, (r * 0.055).max(0.8), fade(edge, 0.88));
+    }
+}
+#[allow(clippy::too_many_arguments)] // layered rig needs all transform/material inputs
+fn draw_hero_model_v9(
+    pos: Vec2,
+    aim: Vec2,
+    radius: f32,
+    accent: mq::Color,
+    body: mq::Color,
+    time: f32,
+    action: arena::visual::HeroAction,
+    motion: arena::visual::HeroAnimation,
+    blink: f32,
+    character: CharacterKind,
+) -> Vec2 {
+    let side = Vec2::new(-aim.y, aim.x);
+    let back = aim * -1.0;
+    let cloth = shade(accent, 0.48, 1.0);
+    let steel = shade(body, 0.62, 1.0);
+    let mid = shade(steel, 0.90, 1.0);
+    let bright = shade(accent, 1.46, 1.0);
+    let gait = (time * (9.0 + character.index() as f32 * 0.45)).sin();
+    let body_pos = pos + Vec2::new(aim.x * motion.lean * radius, motion.bob * radius);
+    let r = radius * motion.squash;
+    let heading = aim.y.atan2(aim.x);
+    // The seven class rigs have different mass distribution, leg rhythm and
+    // signature appendages. All are driven by the same named action contract.
+    let head = match character {
+        CharacterKind::Ranger => {
+            // Lean scout: narrow cuirass, long legs, hood and quiver.
+            for s in [-1.0f32, 1.0] {
+                let hip = body_pos + back * r * 0.10 + side * s * r * 0.20;
+                let knee = hip + back * r * (0.34 + gait * s * 0.10) + Vec2::new(0.0, r * 0.20);
+                let foot = knee + back * r * 0.33 + Vec2::new(0.0, r * 0.12);
+                draw_art_segment(hip, knee, r * 0.12, steel, bright);
+                draw_art_segment(knee, foot, r * 0.09, shade(steel, 0.66, 1.0), bright);
+                let shoulder = body_pos + side * s * r * 0.32 - aim * r * 0.10;
+                draw_art_segment(
+                    shoulder,
+                    shoulder + aim * r * 0.12 + side * s * r * 0.30,
+                    r * 0.13,
+                    steel,
+                    bright,
+                );
+            }
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.48,
+                r * 0.82,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(steel, blink),
+            );
+            draw_art_plate(
+                body_pos,
+                r * 0.43,
+                5,
+                heading,
+                fade(cloth, blink),
+                fade(bright, blink),
+            );
+            let h = body_pos + aim * r * 0.34 - Vec2::new(0.0, r * 0.62);
+            draw_art_plate(
+                h,
+                r * 0.34,
+                5,
+                heading,
+                fade(shade(bright, 0.70, bright.a), blink),
+                fade(bright, blink),
+            );
+            // Raised hood rim + diagonal quiver.
+            draw_art_segment(
+                h - back * r * 0.20 + side * r * 0.18,
+                h + back * r * 0.44 + side * r * 0.18,
+                r * 0.085,
+                cloth,
+                bright,
+            );
+            draw_art_segment(
+                body_pos + back * r * 0.43 - side * r * 0.32,
+                body_pos + back * r * 0.92 - side * r * 0.10,
+                r * 0.09,
+                steel,
+                bright,
+            );
+            h
+        }
+        CharacterKind::Juggernaut => {
+            // Broad heavy frame, low centre, massive plated shoulders.
+            for s in [-1.0f32, 1.0] {
+                let hip = body_pos + side * s * r * 0.32 + Vec2::new(0.0, r * 0.36);
+                let knee = hip + Vec2::new(0.0, r * 0.40) + back * r * 0.06;
+                let boot = knee + Vec2::new(0.0, r * 0.30) + aim * r * 0.10;
+                draw_art_segment(hip, knee, r * 0.25, steel, bright);
+                draw_art_segment(knee, boot, r * 0.22, shade(steel, 0.62, 1.0), bright);
+                let shoulder = body_pos + side * s * r * 0.50;
+                let elbow = shoulder + side * s * r * 0.30 + Vec2::new(0.0, r * 0.18);
+                let fist = elbow + aim * r * 0.16 + side * s * r * 0.16;
+                draw_art_segment(shoulder, elbow, r * 0.30, steel, bright);
+                draw_art_segment(elbow, fist, r * 0.25, steel, bright);
+                draw_art_plate(shoulder, r * 0.38, 6, heading, cloth, bright);
+            }
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.78,
+                r * 0.90,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(steel, blink),
+            );
+            draw_art_plate(
+                body_pos,
+                r * 0.66,
+                6,
+                heading,
+                fade(cloth, blink),
+                fade(bright, blink),
+            );
+            let h = body_pos + Vec2::new(0.0, -r * 0.64);
+            draw_art_plate(h, r * 0.36, 6, 0.0, steel, bright);
+            draw_art_segment(
+                h - Vec2::new(r * 0.28, r * 0.18),
+                h + Vec2::new(r * 0.32, r * 0.18),
+                r * 0.12,
+                cloth,
+                bright,
+            );
+            h
+        }
+        CharacterKind::Oracle => {
+            // Floating oracle: layered gown, suspended core and paired focus fins.
+            let bob = (time * 2.2).sin() * r * 0.08;
+            let hem = body_pos + back * r * 0.70 + Vec2::new(0.0, r * 0.64 + bob);
+            let waist = body_pos + Vec2::new(0.0, r * 0.18);
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.52,
+                r * 0.74,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(cloth, blink),
+            );
+            draw_art_segment(waist, hem, r * 0.44, shade(cloth, 0.72, 1.0), bright);
+            draw_art_segment(
+                waist + side * r * 0.18,
+                hem + side * r * 0.34,
+                r * 0.11,
+                cloth,
+                bright,
+            );
+            draw_art_segment(
+                waist - side * r * 0.18,
+                hem - side * r * 0.34,
+                r * 0.11,
+                cloth,
+                bright,
+            );
+            let h = body_pos - Vec2::new(0.0, r * 0.58);
+            mq::draw_circle(h.x, h.y, r * 0.30, fade(steel, blink));
+            mq::draw_circle_lines(h.x, h.y, r * 0.44, 1.5, fade(bright, blink));
+            for s in [-1.0f32, 1.0] {
+                let p = body_pos + side * s * r * 0.80 - back * r * 0.12;
+                draw_art_plate(p, r * 0.25, 4, time * 0.25 * s, cloth, bright);
+                glow_line(body_pos, p, fade(bright, 0.45), 1.0);
+            }
+            h
+        }
+        CharacterKind::Arcanist => {
+            // Tall caster: asymmetric mantle and staff-bearing arm.
+            for s in [-1.0f32, 1.0] {
+                let shoulder = body_pos + side * s * r * 0.32;
+                let elbow = shoulder + side * s * r * 0.22 + Vec2::new(0.0, r * 0.30);
+                let hand = elbow + Vec2::new(0.0, r * 0.18) + aim * r * 0.14;
+                draw_art_segment(shoulder, elbow, r * 0.15, steel, bright);
+                draw_art_segment(elbow, hand, r * 0.10, cloth, bright);
+            }
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.55,
+                r * 0.90,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(cloth, blink),
+            );
+            draw_art_plate(body_pos, r * 0.42, 5, heading, steel, bright);
+            let h = body_pos - Vec2::new(0.0, r * 0.65);
+            draw_art_plate(h, r * 0.34, 5, -std::f32::consts::FRAC_PI_2, cloth, bright);
+            let staff = body_pos + side * r * 0.76 + back * r * 0.18;
+            draw_art_segment(
+                staff,
+                staff - Vec2::new(0.0, r * 1.42),
+                r * 0.07,
+                steel,
+                bright,
+            );
+            draw_art_plate(
+                staff - Vec2::new(0.0, r * 1.46),
+                r * 0.20,
+                4,
+                time * 0.28,
+                bright,
+                mq::WHITE,
+            );
+            for i in 0..3 {
+                let a = time * 1.5 + i as f32 * std::f32::consts::TAU / 3.0;
+                let p = body_pos + Vec2::from_angle(a) * r * 1.08;
+                mq::draw_circle(p.x, p.y, r * 0.07, fade(bright, blink));
+            }
+            h
+        }
+        CharacterKind::Vanguard => {
+            // Defensive knight: upright torso and independent shield arm.
+            for s in [-1.0f32, 1.0] {
+                let hip = body_pos + side * s * r * 0.27 + Vec2::new(0.0, r * 0.38);
+                let knee = hip + Vec2::new(0.0, r * 0.36);
+                let foot = knee + Vec2::new(0.0, r * 0.30);
+                draw_art_segment(hip, knee, r * 0.20, steel, bright);
+                draw_art_segment(knee, foot, r * 0.17, steel, bright);
+                let shoulder = body_pos + side * s * r * 0.43;
+                draw_art_segment(
+                    shoulder,
+                    shoulder + Vec2::new(s * r * 0.18, r * 0.30),
+                    r * 0.20,
+                    steel,
+                    bright,
+                );
+            }
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.66,
+                r * 0.84,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(steel, blink),
+            );
+            draw_art_plate(
+                body_pos,
+                r * 0.58,
+                5,
+                heading,
+                fade(cloth, blink),
+                fade(bright, blink),
+            );
+            let shield = body_pos + aim * r * 0.68 + side * r * 0.72;
+            draw_art_plate(
+                shield,
+                r * 0.58,
+                5,
+                heading,
+                shade(accent, 0.72, 1.0),
+                bright,
+            );
+            let h = body_pos - Vec2::new(0.0, r * 0.62);
+            draw_art_plate(h, r * 0.34, 6, heading, steel, bright);
+            h
+        }
+        CharacterKind::Engineer => {
+            // Utility rig: compact core, heavy tool-pack and articulated drone arm.
+            for s in [-1.0f32, 1.0] {
+                let hip = body_pos + side * s * r * 0.24 + Vec2::new(0.0, r * 0.32);
+                let knee = hip + Vec2::new(s * r * 0.08, r * 0.34 + gait * s * r * 0.08);
+                let foot = knee + Vec2::new(s * r * 0.05, r * 0.28);
+                draw_art_segment(hip, knee, r * 0.15, steel, bright);
+                draw_art_segment(knee, foot, r * 0.12, steel, bright);
+                let arm = body_pos + side * s * r * 0.42;
+                draw_art_segment(
+                    arm,
+                    arm + side * s * r * 0.28 + Vec2::new(0.0, r * 0.25),
+                    r * 0.13,
+                    steel,
+                    bright,
+                );
+            }
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.56,
+                r * 0.72,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(steel, blink),
+            );
+            draw_art_plate(
+                body_pos,
+                r * 0.48,
+                6,
+                heading,
+                fade(cloth, blink),
+                fade(bright, blink),
+            );
+            let pack = body_pos + back * r * 0.68 - side * r * 0.16;
+            draw_art_plate(pack, r * 0.42, 6, 0.2, steel, bright);
+            for i in 0..3 {
+                let p = pack + Vec2::new(0.0, (i as f32 - 1.0) * r * 0.18);
+                mq::draw_circle(
+                    p.x,
+                    p.y,
+                    r * 0.055,
+                    fade(mq::Color::new(0.30, 0.96, 1.0, 1.0), blink),
+                );
+            }
+            let h = body_pos - Vec2::new(0.0, r * 0.58);
+            draw_art_plate(h, r * 0.31, 5, 0.0, mid, bright);
+            h
+        }
+        CharacterKind::Chronomancer => {
+            // Time-bender: elongated split mantle and offset clock rings.
+            let hem = body_pos + back * r * 0.84 + Vec2::new(0.0, r * 0.60);
+            mq::draw_ellipse(
+                body_pos.x,
+                body_pos.y,
+                r * 0.48,
+                r * 0.75,
+                heading - std::f32::consts::FRAC_PI_2,
+                fade(cloth, blink),
+            );
+            for s in [-1.0f32, 1.0] {
+                let shoulder = body_pos + side * s * r * 0.26;
+                let tip = hem + side * s * r * (0.55 + motion.cloak * 0.22);
+                draw_art_segment(shoulder, tip, r * 0.15, cloth, bright);
+                let arm = shoulder + side * s * r * 0.36;
+                draw_art_segment(shoulder, arm, r * 0.12, steel, bright);
+                mq::draw_circle_lines(tip.x, tip.y, r * 0.18, 1.1, fade(bright, 0.6));
+            }
+            let h = body_pos - Vec2::new(0.0, r * 0.66);
+            draw_art_plate(h, r * 0.33, 5, time * 0.08, steel, bright);
+            mq::draw_circle_lines(
+                body_pos.x,
+                body_pos.y,
+                r * 1.18,
+                1.5,
+                fade(mq::Color::new(0.52, 0.84, 1.0, 1.0), blink),
+            );
+            mq::draw_circle_lines(
+                body_pos.x,
+                body_pos.y,
+                r * 1.48,
+                1.0,
+                fade(mq::Color::new(1.0, 0.80, 0.36, 1.0), blink),
+            );
+            for i in 0..4 {
+                let a = time * 0.6 + i as f32 * std::f32::consts::FRAC_PI_2;
+                let p = body_pos + Vec2::from_angle(a) * r * 1.48;
+                draw_art_plate(p, r * 0.11, 4, a, accent, bright);
+            }
+            h
+        }
+    };
+    // Victory is a raised, stable pose; other actions retain their own kinetic accent.
+    match action {
+        arena::visual::HeroAction::Victory => {
+            let arm = body_pos + side * r * 0.34;
+            draw_art_segment(
+                arm,
+                arm - side * r * 0.22 - Vec2::new(0.0, r * 0.86),
+                r * 0.11,
+                steel,
+                bright,
+            );
+            mq::draw_circle_lines(
+                body_pos.x,
+                body_pos.y - r * 0.20,
+                r * 1.06,
+                1.4,
+                fade(bright, 0.65 * blink),
+            );
+        }
+        arena::visual::HeroAction::Attack => {
+            let arm = body_pos + aim * r * 0.28 + side * r * 0.35;
+            let strike = arm + aim * r * (0.62 + motion.recoil * 0.36);
+            draw_art_segment(arm, strike, r * 0.10, steel, bright);
+            glow_line(
+                arm + side * r * 0.12,
+                strike + side * r * 0.14,
+                fade(bright, 0.40 * motion.trail * blink),
+                1.4,
+            );
+        }
+        arena::visual::HeroAction::Hurt => {
+            mq::draw_circle_lines(
+                body_pos.x,
+                body_pos.y,
+                r * 1.10,
+                1.6,
+                fade(mq::WHITE, 0.55 * blink),
+            );
+        }
+        arena::visual::HeroAction::Dash => {
+            for i in 1..=3 {
+                let p = body_pos - back * r * (i as f32 * 0.44);
+                mq::draw_ellipse(
+                    p.x,
+                    p.y,
+                    r * (0.38 - i as f32 * 0.06),
+                    r * 0.72,
+                    heading,
+                    fade(accent, 0.12 * blink),
+                );
+            }
+        }
+        arena::visual::HeroAction::Idle
+        | arena::visual::HeroAction::Run
+        | arena::visual::HeroAction::Death => {}
+    }
+    // Armour seams and a restrained rim keep each silhouette readable at LOD.
+    mq::draw_ellipse_lines(
+        body_pos.x,
+        body_pos.y,
+        r * 0.70,
+        r * 0.98,
+        heading - std::f32::consts::FRAC_PI_2,
+        1.0,
+        fade(bright, 0.32 * blink),
+    );
+    glow(body_pos, r * 1.22, fade(accent, 0.045 * blink), 1);
+    let _ = side;
+    head
+}
+
+#[allow(clippy::too_many_arguments)] // muzzle/aim/material inputs are distinct
+fn draw_weapon_discharge_v9(
+    center: Vec2,
+    muzzle: Vec2,
+    aim: Vec2,
+    radius: f32,
+    scale: f32,
+    weapon: WeaponKind,
+    strength: f32,
+    time: f32,
+    quality: arena::visual::Quality,
+) {
+    let strength = strength.clamp(0.0, 1.0);
+    if strength <= 0.01 {
+        return;
+    }
+    let side = Vec2::new(-aim.y, aim.x);
+    let tint = color(weapon.color());
+    let bright = shade(tint, 1.55, 1.0);
+    let detail = match quality {
+        arena::visual::Quality::Low => 2,
+        arena::visual::Quality::Medium => 3,
+        arena::visual::Quality::High => 5,
+        arena::visual::Quality::Ultra => 7,
+    };
+    match weapon {
+        WeaponKind::Pistol => {
+            let end = muzzle + aim * radius * (2.1 + strength * 0.8);
+            glow_line(muzzle, end, fade(bright, 0.48 * strength), 2.1 * scale);
+            mq::draw_circle(end.x, end.y, radius * 0.11 * strength, bright);
+            mq::draw_circle_lines(
+                muzzle.x,
+                muzzle.y,
+                radius * (0.25 + strength * 0.10),
+                1.0,
+                fade(mq::WHITE, 0.5 * strength),
+            );
+        }
+        WeaponKind::Shotgun => {
+            for i in 0..detail {
+                let t = i as f32 / (detail - 1).max(1) as f32;
+                let spread = (t - 0.5) * 0.72;
+                let ray = safe_dir(aim + side * spread);
+                let end = muzzle + ray * radius * (2.0 + strength * 1.1);
+                glow_line(
+                    muzzle + side * spread * radius * 0.10,
+                    end,
+                    fade(tint, 0.42 * strength),
+                    1.4 * scale,
+                );
+                mq::draw_circle(end.x, end.y, radius * 0.055 * strength, bright);
+            }
+            mq::draw_circle_lines(
+                muzzle.x,
+                muzzle.y,
+                radius * (0.52 + strength * 0.12),
+                1.5,
+                fade(bright, 0.44 * strength),
+            );
+        }
+        WeaponKind::Orbit => {
+            for s in [-1.0f32, 1.0] {
+                let orb = center + side * s * radius * (0.72 + 0.12 * (time * 3.0).sin());
+                mq::draw_circle(orb.x, orb.y, radius * 0.18, fade(bright, 0.78 * strength));
+                mq::draw_circle_lines(orb.x, orb.y, radius * 0.28, 1.2, fade(tint, 0.7 * strength));
+                glow_line(center, orb, fade(tint, 0.15 * strength), 1.0);
+            }
+            mq::draw_circle_lines(
+                center.x,
+                center.y,
+                radius * (1.15 + strength * 0.12),
+                1.2,
+                fade(tint, 0.30 * strength),
+            );
+        }
+        WeaponKind::Aura => {
+            for ring in 0..detail {
+                let rr = radius * (0.88 + ring as f32 * 0.22 + strength * 0.16);
+                mq::draw_circle_lines(
+                    center.x,
+                    center.y,
+                    rr,
+                    1.3 * scale,
+                    fade(tint, 0.40 * strength / (ring as f32 + 1.0)),
+                );
+            }
+            for i in 0..detail * 2 {
+                let a = time * 0.5 + i as f32 * std::f32::consts::TAU / (detail * 2) as f32;
+                let p = center + Vec2::from_angle(a) * radius * (1.12 + strength * 0.18);
+                mq::draw_circle(p.x, p.y, radius * 0.045 * strength, bright);
+            }
+        }
+        WeaponKind::Knife => {
+            let sweep = 0.68 + strength * 0.34;
+            let left = Vec2::from_angle(aim.y.atan2(aim.x) - sweep) * radius * 1.25;
+            let right = Vec2::from_angle(aim.y.atan2(aim.x) + sweep) * radius * 1.25;
+            let a = center + left;
+            let b = center + right;
+            mq::draw_circle_lines(
+                center.x,
+                center.y,
+                radius * 1.18,
+                2.4 * scale,
+                fade(bright, 0.40 * strength),
+            );
+            glow_line(
+                a,
+                center + aim * radius * 0.70,
+                fade(tint, 0.48 * strength),
+                1.6 * scale,
+            );
+            glow_line(
+                center + aim * radius * 0.70,
+                b,
+                fade(bright, 0.48 * strength),
+                1.6 * scale,
+            );
+        }
+        WeaponKind::Lightning => {
+            let mut last = muzzle;
+            for i in 0..detail + 2 {
+                let t = (i + 1) as f32 / (detail + 2) as f32;
+                let p = muzzle
+                    + aim * radius * (0.25 + t * 2.35)
+                    + side * ((time * 13.0 + i as f32 * 1.7).sin() * radius * 0.20 * strength);
+                glow_line(last, p, fade(bright, 0.72 * strength), 1.7 * scale);
+                last = p;
+            }
+            for s in [-1.0f32, 1.0] {
+                let split = last + side * s * radius * 0.34;
+                glow_line(last, split, fade(tint, 0.50 * strength), 1.0 * scale);
+                mq::draw_circle(split.x, split.y, radius * 0.06 * strength, bright);
+            }
+        }
+        WeaponKind::Boomerang => {
+            let angle = aim.y.atan2(aim.x) + time * 0.45;
+            let mut last = center + Vec2::from_angle(angle) * radius * 0.50;
+            for i in 1..=detail * 2 {
+                let t = i as f32 / (detail * 2) as f32;
+                let a = angle + t * std::f32::consts::PI * 1.45;
+                let p = center + Vec2::from_angle(a) * radius * (0.55 + t * 0.65);
+                glow_line(last, p, fade(tint, 0.52 * strength), 1.7 * scale);
+                last = p;
+            }
+            mq::draw_circle(last.x, last.y, radius * 0.08 * strength, bright);
+        }
+        WeaponKind::Mine => {
+            mq::draw_circle(
+                center.x,
+                center.y,
+                radius * (0.34 + strength * 0.20),
+                fade(tint, 0.12 * strength),
+            );
+            for ring in 0..detail {
+                let rr = radius * (0.54 + ring as f32 * 0.20 + strength * 0.12);
+                mq::draw_circle_lines(
+                    center.x,
+                    center.y,
+                    rr,
+                    1.5 * scale,
+                    fade(tint, 0.58 * strength / (ring as f32 + 1.0)),
+                );
+            }
+            for i in 0..detail * 2 {
+                let a = i as f32 * std::f32::consts::TAU / (detail * 2) as f32;
+                let d = Vec2::from_angle(a);
+                glow_line(
+                    center + d * radius * 0.45,
+                    center + d * radius * (0.88 + strength * 0.38),
+                    fade(bright, 0.62 * strength),
+                    1.2 * scale,
+                );
+            }
+        }
+    }
+}
+
+fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
+    let scale = game.camera.scale(screen);
+    let pos = screen_pos(&game.camera, game.player.pos, screen);
+    let blink = if game.player.invuln > 0.0 {
+        0.45 + 0.55 * (game.player.invuln * 30.0).sin().abs()
+    } else {
+        1.0
+    };
+    let radius = PLAYER_RADIUS * scale;
+    let accent = game
+        .weapons
+        .first()
+        .map(|weapon| color(weapon.kind.color()))
+        .unwrap_or(color(COLOR_PLAYER));
+    // Корпус всегда бирюзовый, чтобы игрок не сливался с врагами; цвет оружия
+    // остаётся акцентом плаща и наплечников.
+    let body_c = color(COLOR_PLAYER);
+    let time = mq::get_time() as f32;
+
+    // Оружие всегда смотрит туда, куда реально ушёл последний выстрел:
+    // по курсору при ЛКМ, иначе — по автоматически выбранной цели.
+    let aim = safe_dir(Vec2::new(game.aim_dir.x, game.aim_dir.y));
+    let back = Vec2::new(-aim.x, -aim.y);
+
+    draw_shadow(pos, radius, 0.30);
+    glow(pos, radius * 3.0, color_alpha(COLOR_PLAYER, 0.12), 4);
+    // Покачивание корпуса и развевающийся плащ.
+    let action = if matches!(&game.state, State::Victory) {
+        arena::visual::HeroAction::Victory
+    } else if game.player.hp <= 0.0 {
+        arena::visual::HeroAction::Death
+    } else if game.dash_timer > 0.0 {
+        arena::visual::HeroAction::Dash
+    } else if game.player.invuln > 0.04 {
+        arena::visual::HeroAction::Hurt
+    } else if game.shooting || game.muzzle_flash > 0.05 {
+        arena::visual::HeroAction::Attack
+    } else if game.visual_move.len_sq() > 0.01 {
+        arena::visual::HeroAction::Run
+    } else {
+        arena::visual::HeroAction::Idle
+    };
+    let motion = arena::visual::hero_animation(game.character, action, time);
+    let blink = blink * motion.alpha;
+    let bob = motion.bob * radius;
+    let lean_dir = if action == arena::visual::HeroAction::Run {
+        safe_dir(Vec2::new(game.visual_move.x, game.visual_move.y))
+    } else {
+        aim
+    };
+    let pos = pos + Vec2::new(lean_dir.x * motion.lean * radius, bob);
+    let radius = radius * motion.squash;
+
+    if game.dash_timer > 0.0 {
+        let dash_dir = safe_dir(Vec2::new(game.dash_dir.x, game.dash_dir.y));
+        for step in 1..4 {
+            let trail = pos - dash_dir * radius * step as f32 * 0.7;
+            mq::draw_circle(
+                trail.x,
+                trail.y,
+                radius * (0.9 - step as f32 * 0.18),
+                color_alpha(COLOR_PLAYER, 0.16 * blink),
+            );
+        }
+    }
+
+    mq::draw_circle(
+        pos.x,
+        pos.y,
+        radius * 2.1,
+        color_alpha(COLOR_PLAYER, 0.08 * blink),
+    );
+    mq::draw_circle(pos.x, pos.y, radius * 1.55, fade(accent, 0.10 * blink));
+
+    let perp = Vec2::new(-aim.y, aim.x);
+    let head = draw_hero_model_v9(
+        pos,
+        aim,
+        radius,
+        accent,
+        body_c,
+        time,
+        action,
+        motion,
+        blink,
+        game.character,
+    );
+
+    // Классовая анимация и силуэт для каждого из 7 героев.
+    match game.character {
+        CharacterKind::Chronomancer => {
+            mq::draw_circle_lines(
+                pos.x,
+                pos.y,
+                radius * 1.68,
+                1.4,
+                fade(mq::Color::new(0.45, 0.85, 1.0, 0.55), blink),
+            );
+            let h1 = Vec2::from_angle(time * 2.4) * radius * 1.68;
+            let h2 = Vec2::from_angle(-time * 4.2) * radius * 1.32;
+            mq::draw_line(
+                pos.x,
+                pos.y,
+                pos.x + h1.x,
+                pos.y + h1.y,
+                1.6,
+                fade(mq::Color::new(0.98, 0.85, 0.35, 0.75), blink),
+            );
+            mq::draw_circle(
+                pos.x + h2.x,
+                pos.y + h2.y,
+                (2.6 * scale).max(2.0),
+                fade(mq::Color::new(0.55, 0.95, 1.0, 0.9), blink),
+            );
+        }
+        CharacterKind::Arcanist => {
+            for orb_i in 0..3 {
+                let ang = time * 2.8 + orb_i as f32 * (std::f32::consts::TAU / 3.0);
+                let op = pos + Vec2::from_angle(ang) * radius * 1.58;
+                mq::draw_circle(
+                    op.x,
+                    op.y,
+                    (3.2 * scale).max(2.2),
+                    fade(mq::Color::new(0.75, 0.48, 1.0, 0.88), blink),
+                );
+            }
+        }
+        CharacterKind::Oracle => {
+            mq::draw_poly_lines(
+                pos.x,
+                pos.y,
+                8,
+                radius * 1.55,
+                time * 1.4,
+                1.5,
+                fade(mq::Color::new(1.0, 0.88, 0.42, 0.60), blink),
+            );
+        }
+        CharacterKind::Vanguard => {
+            for side in [-1.0f32, 1.0] {
+                let plate = pos + perp * side * radius * 1.25 + aim * radius * 0.25;
+                mq::draw_poly(
+                    plate.x,
+                    plate.y,
+                    4,
+                    radius * 0.36,
+                    aim.angle(),
+                    fade(mq::Color::new(0.95, 0.72, 0.28, 0.92), blink),
+                );
+            }
+        }
+        CharacterKind::Juggernaut => {
+            for side in [-1.0f32, 1.0] {
+                let pauldron = pos + perp * side * radius * 1.05;
+                mq::draw_circle(
+                    pauldron.x,
+                    pauldron.y,
+                    radius * 0.44,
+                    fade(mq::Color::new(0.85, 0.40, 0.26, 0.95), blink),
+                );
+            }
+        }
+        CharacterKind::Engineer => {
+            let drone = pos + back * radius * 1.35 + perp * (time * 3.2).sin() * radius * 0.55;
+            mq::draw_poly(
+                drone.x,
+                drone.y,
+                6,
+                radius * 0.34,
+                time * 3.0,
+                fade(mq::Color::new(0.95, 0.78, 0.30, 0.95), blink),
+            );
+            mq::draw_circle(
+                drone.x,
+                drone.y,
+                radius * 0.14,
+                fade(mq::Color::new(0.35, 0.95, 1.0, 1.0), blink),
+            );
+        }
+        CharacterKind::Ranger => {
+            let laser_end = pos + aim * radius * 2.8;
+            mq::draw_line(
+                head.x,
+                head.y,
+                laser_end.x,
+                laser_end.y,
+                1.0,
+                fade(mq::Color::new(0.40, 1.0, 0.72, 0.35), blink),
+            );
+        }
+    }
+
+    if game.muzzle_flash > 0.05 {
+        let wave_r = radius * (1.2 + (1.0 - game.muzzle_flash.min(1.0)) * 0.9);
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            wave_r,
+            1.6,
+            fade(accent, game.muzzle_flash.min(1.0) * 0.45),
+        );
+    }
+
+    // Диегетическая дуга HP и готовности рывка под героем.
+    let hp_frac = (game.player.hp / game.player.max_hp.max(1.0)).clamp(0.0, 1.0);
+    let hp_w = radius * 2.3;
+    let hp_x = pos.x - hp_w * 0.5;
+    let hp_y = pos.y + radius * 1.58;
+    mq::draw_rectangle(
+        hp_x - 1.0,
+        hp_y - 1.0,
+        hp_w + 2.0,
+        5.0,
+        mq::Color::new(0.04, 0.05, 0.08, 0.85),
+    );
+    let hp_col = if hp_frac > 0.5 {
+        mq::Color::new(0.32, 0.94, 0.56, 0.95)
+    } else if hp_frac > 0.25 {
+        mq::Color::new(0.98, 0.76, 0.26, 0.95)
+    } else {
+        mq::Color::new(0.98, 0.30, 0.32, 0.95)
+    };
+    mq::draw_rectangle(hp_x, hp_y, hp_w * hp_frac, 3.0, hp_col);
+    let dash_ready = game.ability_cooldown <= 0.0;
+    mq::draw_circle(
+        hp_x + hp_w + 5.0,
+        hp_y + 1.5,
+        2.6,
+        if dash_ready {
+            mq::Color::new(0.35, 0.96, 1.0, 0.95)
+        } else {
+            mq::Color::new(0.28, 0.34, 0.42, 0.65)
+        },
+    );
+
+    let weapon = game
+        .weapons
+        .first()
+        .map(|weapon| weapon.kind)
+        .unwrap_or(WeaponKind::Pistol);
+    let weapon_pose =
+        arena::visual::weapon_motion(weapon, time, game.shooting || game.muzzle_flash > 0.05);
+    let weapon_angle = weapon_pose.angle + weapon_pose.swing * 0.22;
+    let weapon_aim = Vec2::new(
+        aim.x * weapon_angle.cos() - aim.y * weapon_angle.sin(),
+        aim.x * weapon_angle.sin() + aim.y * weapon_angle.cos(),
+    );
+    let weapon_perp = Vec2::new(-weapon_aim.y, weapon_aim.x);
+    let weapon_radius = radius * weapon_pose.scale;
+    let kick = game.muzzle_flash.min(1.0) * radius * 0.28 + weapon_pose.recoil * radius * 0.35;
+    let hand = pos + weapon_aim * radius * 0.25 + weapon_perp * radius * 0.66 - weapon_aim * kick;
+    let muzzle = hand + weapon_aim * weapon_radius * 1.05;
+    match weapon {
+        WeaponKind::Pistol => {
+            mq::draw_line(
+                hand.x,
+                hand.y,
+                muzzle.x,
+                muzzle.y,
+                3.5,
+                shade(accent, 1.1, 1.0),
+            );
+            mq::draw_circle(
+                muzzle.x,
+                muzzle.y,
+                3.0 * scale,
+                fade(mq::WHITE, 0.9 * blink),
+            );
+        }
+        WeaponKind::Shotgun => {
+            for offset in [-0.14f32, 0.14] {
+                let shift = weapon_perp * radius * offset;
+                mq::draw_line(
+                    hand.x + shift.x,
+                    hand.y + shift.y,
+                    muzzle.x + shift.x,
+                    muzzle.y + shift.y,
+                    2.8,
+                    shade(accent, 1.1, 1.0),
+                );
+            }
+        }
+        WeaponKind::Knife => {
+            for offset in [0.0f32, 0.28, -0.28] {
+                let direction = safe_dir(weapon_aim + weapon_perp * offset);
+                let start = hand + direction * radius * 0.15;
+                let end = start + direction * weapon_radius * 1.05;
+                draw_triangle(
+                    end,
+                    start + weapon_perp * 3.0,
+                    start - weapon_perp * 3.0,
+                    fade(mq::WHITE, 0.9 * blink),
+                );
+            }
+        }
+        WeaponKind::Boomerang => {
+            let spin = time * 8.0;
+            let tip = hand + weapon_aim * weapon_radius * 0.85;
+            let a = hand + weapon_aim * radius * 0.25 + weapon_perp * weapon_radius * 0.35;
+            let b = hand + weapon_aim * radius * 0.25 - weapon_perp * weapon_radius * 0.35;
+            draw_triangle(a, b, tip, shade(accent, 1.1, 1.0));
+            mq::draw_circle(pos.x, pos.y, radius * 1.8, fade(accent, 0.05));
+            let _ = spin;
+        }
+        WeaponKind::Lightning => {
+            mq::draw_line(
+                hand.x,
+                hand.y,
+                hand.x + weapon_aim.x * weapon_radius * 0.6,
+                hand.y + weapon_aim.y * weapon_radius * 0.6,
+                2.5,
+                shade(accent, 0.8, 1.0),
+            );
+            mq::draw_circle(
+                hand.x + weapon_aim.x * weapon_radius * 0.9,
+                hand.y + weapon_aim.y * weapon_radius * 0.9,
+                weapon_radius * 0.24,
+                fade(mq::Color::new(0.95, 0.95, 0.55, 1.0), blink),
+            );
+            mq::draw_circle_lines(
+                hand.x + weapon_aim.x * weapon_radius * 0.9,
+                hand.y + weapon_aim.y * weapon_radius * 0.9,
+                weapon_radius * 0.36,
+                1.5,
+                fade(mq::WHITE, 0.5 * blink),
+            );
+        }
+        WeaponKind::Aura => {
+            mq::draw_circle_lines(
+                pos.x,
+                pos.y,
+                weapon_radius * 1.9,
+                1.5,
+                fade(accent, 0.5 * blink),
+            );
+        }
+        WeaponKind::Orbit => {
+            mq::draw_circle(
+                hand.x,
+                hand.y,
+                weapon_radius * 0.28,
+                fade(accent, 0.95 * blink),
+            );
+        }
+        WeaponKind::Mine => {
+            mq::draw_rectangle(
+                hand.x - weapon_radius * 0.20,
+                hand.y - weapon_radius * 0.26,
+                weapon_radius * 0.40,
+                weapon_radius * 0.52,
+                shade(accent, 0.9, blink),
+            );
+            mq::draw_circle(
+                hand.x,
+                hand.y - weapon_radius * 0.3,
+                radius * 0.10,
+                fade(mq::Color::new(1.0, 0.4, 0.3, 1.0), blink),
+            );
+        }
+    }
+
+    if game.shooting {
+        let end = muzzle + weapon_aim * radius * (18.0 + weapon_pose.trail * 8.0);
+        glow_line(
+            muzzle,
+            end,
+            fade(accent, 0.20 + weapon_pose.trail * 0.28),
+            1.2 + weapon_pose.trail * 1.2,
+        );
+        mq::draw_circle(
+            end.x,
+            end.y,
+            3.5,
+            fade(mq::Color::new(0.75, 1.0, 0.95, 1.0), 0.8),
+        );
+        mq::draw_circle_lines(
+            end.x,
+            end.y,
+            7.0,
+            1.0,
+            fade(mq::Color::new(0.45, 1.0, 0.85, 1.0), 0.4),
+        );
+    }
+    if game.muzzle_flash > 0.0 {
+        let vfx = arena::visual::weapon_vfx_profile(weapon);
+        let ring_budget = match quality {
+            arena::visual::Quality::Low => 1,
+            arena::visual::Quality::Medium => vfx.rings.min(2),
+            arena::visual::Quality::High => vfx.rings.min(3),
+            arena::visual::Quality::Ultra => vfx.rings,
+        };
+        for ring in 0..ring_budget {
+            let ring_radius = (5.0 + ring as f32 * 7.0 + (1.0 - game.muzzle_flash) * 5.0) * scale;
+            mq::draw_circle_lines(
+                muzzle.x,
+                muzzle.y,
+                ring_radius,
+                (1.0 + vfx.intensity) * scale,
+                fade(accent, game.muzzle_flash * (0.42 / (ring as f32 + 1.0))),
+            );
+        }
+        let ray_budget = match quality {
+            arena::visual::Quality::Low => vfx.rays.min(3),
+            arena::visual::Quality::Medium => vfx.rays.min(5),
+            arena::visual::Quality::High => vfx.rays.min(8),
+            arena::visual::Quality::Ultra => vfx.rays,
+        };
+        for ray in 0..ray_budget {
+            let angle = time * 2.0 + ray as f32 * std::f32::consts::TAU / vfx.rays as f32;
+            let direction = Vec2::from_angle(angle);
+            let start = Vec2::new(muzzle.x, muzzle.y) + direction * radius * 0.2;
+            let end =
+                Vec2::new(muzzle.x, muzzle.y) + direction * radius * (0.7 + vfx.intensity * 0.4);
+            glow_line(
+                start,
+                end,
+                fade(accent, game.muzzle_flash * 0.32),
+                1.0 * scale,
+            );
+        }
+        mq::draw_circle(
+            muzzle.x,
+            muzzle.y,
+            6.0 + game.muzzle_flash * 9.0,
+            color_alpha(Rgba::rgb(253, 224, 71), game.muzzle_flash * 0.8),
+        );
+        mq::draw_circle_lines(
+            muzzle.x,
+            muzzle.y,
+            4.0 + game.muzzle_flash * 12.0,
+            1.5,
+            fade(mq::WHITE, game.muzzle_flash * 0.6),
+        );
+    }
+    // Eight weapon families keep their own discharge language.
+    if game.shooting || game.muzzle_flash > 0.02 {
+        draw_weapon_discharge_v9(
+            pos,
+            muzzle,
+            weapon_aim,
+            radius,
+            scale,
+            weapon,
+            game.muzzle_flash
+                .max(if game.shooting { 0.42 } else { 0.0 }),
+            time,
+            quality,
+        );
+    }
+
+    // Пульс готовности рывка вокруг игрока.
+    if game.ability_ready() {
+        let pulse = (time * 3.0).sin() * 0.5 + 0.5;
+        mq::draw_circle_lines(
+            pos.x,
+            pos.y,
+            radius * (1.5 + pulse * 0.25),
+            1.0,
+            fade(mq::Color::new(0.35, 0.95, 0.80, 1.0), 0.10 + pulse * 0.10),
+        );
+    }
+}
+
+fn draw_float_texts(game: &Game, screen: Vec2) {
+    for text in &game.float_texts.list {
+        let pos = screen_pos(&game.camera, text.pos, screen);
+        let life = (text.life / text.max_life).clamp(0.0, 1.0);
+        let size = 20.0 + (1.0 - life) * 6.0;
+        mq::draw_text(
+            &text.text,
+            pos.x,
+            pos.y,
+            size,
+            color_alpha(text.color, life),
+        );
+    }
+}
+
+fn draw_profiler(
+    screen: mq::Vec2,
+    frame_dt: f64,
+    update_ms: f32,
+    draw_ms: f32,
+    game: Option<&Game>,
+) {
+    let fps = if frame_dt > 0.0 {
+        (1.0 / frame_dt) as f32
+    } else {
+        0.0
+    };
+    let width = 300.0;
+    let height = 110.0;
+    let x = screen.x - width - 22.0;
+    let y = screen.y - height - 120.0;
+    mq::draw_rectangle(x, y, width, height, mq::Color::new(0.02, 0.03, 0.06, 0.88));
+    mq::draw_rectangle_lines(
+        x,
+        y,
+        width,
+        height,
+        1.5,
+        mq::Color::new(0.35, 0.55, 0.65, 0.9),
+    );
+    let white = mq::Color::new(0.85, 0.92, 0.98, 1.0);
+    mq::draw_text(format!("FPS {:.0}", fps), x + 10.0, y + 24.0, 17.0, white);
+    mq::draw_text(
+        format!("update {:.2} ms", update_ms),
+        x + 10.0,
+        y + 46.0,
+        15.0,
+        mq::Color::new(0.62, 0.86, 0.95, 1.0),
+    );
+    mq::draw_text(
+        format!("draw   {:.2} ms", draw_ms),
+        x + 10.0,
+        y + 66.0,
+        15.0,
+        mq::Color::new(0.70, 0.86, 0.70, 1.0),
+    );
+    if let Some(game) = game {
+        mq::draw_text(
+            format!(
+                "врагов {} | пуль {} | зон {}",
+                game.enemies.len(),
+                game.bullets.len() + game.enemy_bullets.len(),
+                game.hazards.len()
+            ),
+            x + 10.0,
+            y + 88.0,
+            13.0,
+            mq::Color::new(0.60, 0.66, 0.76, 1.0),
+        );
+    }
+}
+
+fn draw_ability(game: &Game, screen: mq::Vec2) {
+    let x = 22.0;
+    let y = screen.y - 214.0;
+    let size = 56.0;
+    let ready = game.ability_ready();
+    let accent = if ready {
+        mq::Color::new(0.35, 0.95, 0.80, 1.0)
+    } else {
+        mq::Color::new(0.40, 0.46, 0.55, 1.0)
+    };
+    if ready {
+        glow(
+            Vec2::new(x + size * 0.5, y + size * 0.5),
+            size * 0.95,
+            fade(accent, 0.22),
+            3,
+        );
+    }
+    mq::draw_rectangle(x, y, size, size, mq::Color::new(0.07, 0.10, 0.15, 0.92));
+    mq::draw_rectangle_lines(x, y, size, size, 2.0, accent);
+    let progress = game.ability_progress();
+    mq::draw_rectangle(
+        x + 3.0,
+        y + size - (size - 6.0) * progress - 3.0,
+        size - 6.0,
+        (size - 6.0) * progress,
+        mq::Color::new(0.30, 0.85, 0.72, 0.45),
+    );
+    mq::draw_text("РЫВОК", x + 5.0, y + 22.0, 15.0, mq::WHITE);
+    mq::draw_text(
+        if ready { "SPACE" } else { "..." },
+        x + 5.0,
+        y + 42.0,
+        13.0,
+        accent,
+    );
+}
+
 fn draw_hud(game:&Game,screen:mq::Vec2){
     let scale=ui_scale(screen);
     let dim=mq::Color::new(0.65,0.73,0.82,1.0);
     let bright=mq::Color::new(0.91,0.95,0.99,1.0);
-    let accent=mq::Color::new(0.38,0.91,0.81,1.0);
     let coin=color(COLOR_COIN);
     let top_h=116.0*scale;
     draw_vertical_gradient(0.0,0.0,screen.x,top_h,mq::Color::new(0.012,0.02,0.035,0.92),mq::Color::new(0.012,0.02,0.035,0.0));
@@ -7816,7 +9757,7 @@ fn draw_hud(game:&Game,screen:mq::Vec2){
     let status=if contract.completed{
         format!("{}  •  {}  •  КОНТРАКТ ВЫПОЛНЕН +{}",biome.name,event.name,contract.reward)
     }else{
-        format!("{}  •  {}  •  {} {}/{}",biome.name,event.name,contract.title(),contract.progress_text(),contract.description())
+        format!("{}  •  {}  •  {} {}",biome.name,event.name,contract.title(),contract.progress_text())
     };
     draw_text_clipped(&status,22.0*scale,106.0*scale,11.0*scale,color(biome.accent),screen.x*0.62);
     if let Some(fraction)=game.boss_hp_fraction(){
