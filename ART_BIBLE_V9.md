@@ -1,6 +1,6 @@
 # ART BIBLE V9 — Arena Survivor: Graphics 100x
 
-**Статус:** art-direction baseline / implementation not yet accepted  
+**Статус:** V9 art direction plus implementation map for v9.0.0-work (procedural geometry; runtime acceptance remains with the project owner)  
 **База:** `fc1294a03a6d7a0a9f2ac6c33fac7120b158416c` (`v8.0.0`)  
 **Ограничения:** без новых crates; `macroquad` только в `src/main.rs`; ядро std-only; никакого влияния presentation на RNG, симуляцию, баланс и форматы сейвов.
 
@@ -206,3 +206,23 @@
 | Bundle/ZIP/SHA | verified artifacts | not created |
 
 **Нельзя объявлять V9 final**, пока все обязательные строки таблицы не имеют воспроизводимого evidence. Средний FPS сам по себе не доказывает 60 FPS: в отчёте должны быть min/percentiles/frame-time spikes, аппаратная конфигурация и точный состав стресс-сцены.
+
+
+## 11. Фактическая реализация V9 в рабочей ветке
+
+Ниже — связь арт-направления с текущими renderer-контрактами, а не заявление о наличии внешних sprite sheets или skeletal assets.
+
+- **Враги:** draw_enemy_model — отдельная анатомическая конструкция для каждого из 11 EnemyKind. Старые базовые стрелки/треугольники удалены из authoritative path; суставы, панцирь, конечности, сегменты и детали строятся напрямую в модели.
+- **Герои:** draw_hero_model_v9 содержит семь class branches для Ranger, Juggernaut, Oracle, Arcanist, Vanguard, Engineer и Chronomancer. Portrait icon вызывает ту же модель. HeroAction расширен Victory; std-only hero_animation использует class-specific cadence. Это procedural pose/shape rig, не skeletal animation с внешними ключевыми кадрами.
+- **Боссы:** draw_boss_anatomy_v9 имеет 30 архетипных ветвей, а draw_boss_telegraph_v9 — 30 отдельных геометрий предупреждения. Phase 2/3 меняют раскрытие сегментов, ядро и вторичные части; общая фазовая грамматика дополняет индивидуальную анатомию.
+- **Биомы:** 24 фоновых сценовых мотива, 24 ветки погодных частиц и индексированные рисунки пола. Дальние архитектурные силуэты остаются за плоскостью арены. Боковые landmark-деревья/блоб-декор не используются и не вызываются.
+- **UI:** общая enamel-panel конструкция, bevel/hover action buttons, единая рамка меню draw_ui_frame_v9, 40 пиктограмм снаряжения и семь портретов, повторно использующих игровые модели. Это компонентная унификация существующих экранов, не полная авторская переразметка каждого отдельного экрана.
+- **VFX:** восемь weapon discharge families, 28 fusion compositions и 30 boss telegraph compositions. Качество ограничивает вторичные штрихи/частицы, а не удаляет форму основной угрозы.
+
+Все новые геометрические и анимационные данные презентационные: не вызывают игровой RNG и не меняют симуляционные параметры.
+
+## 12. Поставляемые исходники изображений
+
+tools/generate_v9_assets.py — детерминированный генератор на стандартной библиотеке Python. Он создаёт assets/v9/production-atlas.svg и assets/v9/manifest.json. Atlas содержит 148 reference glyphs: 7 героев, 11 типов врагов, 30 боссов, 24 биома, 40 gear, 8 weapon families и 28 fusion identities.
+
+SVG-atlas — воспроизводимый visual reference, а не runtime-текстура. В игре формы рендерятся непосредственно через macroquad primitives из src/main.rs. Авторские reference glyphs посвящены общественному достоянию по CC0-1.0; сторонние изображения/шрифты не добавлены.
