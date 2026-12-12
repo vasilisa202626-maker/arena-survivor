@@ -1943,7 +1943,6 @@ fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
         0.40+(h*1.13).sin().abs()*0.54,
         0.55+(h*1.67).sin().abs()*0.42,1.0);
     let dark=shade(tint,0.42,1.0);
-    let mid=shade(tint,0.72,1.0);
     let bright=shade(tint,1.48,1.0);
     glow(center,size*(1.20+pulse*0.08),fade(tint,0.065),1);
     match index {
@@ -6694,6 +6693,7 @@ fn draw_hero_model_v9(
     let back=aim*-1.0;
     let cloth=shade(accent,0.48,1.0);
     let steel=shade(body,0.62,1.0);
+    let mid=shade(steel,0.90,1.0);
     let bright=shade(accent,1.46,1.0);
     let gait=(time*(9.0+character.index() as f32*0.45)).sin();
     let body_pos=pos+Vec2::new(aim.x*motion.lean*radius,motion.bob*radius);
