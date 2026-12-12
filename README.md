@@ -1,4 +1,13 @@
-# Arena Survivor 7.4.0 — Depth & UX Milestone (M2) — Content & Balance Milestone (M1)
+# Arena Survivor 8.0.0 — V8 Final (visual overhaul)
+
+## Что нового в 8.0.0 — V8 Final
+- Адаптивный UI, Loadout семи героев (2 слота, 40 предметов), quality/render-scale.
+- 4K/1440p evidence снят через реальный offscreen RenderTarget; 18 экранов в каждом разрешении.
+- 60-секундные профили: 1440p avg 59.90 FPS, 4K avg 59.82 FPS (VSync cap).
+- 30 боссов, 24 биома, 48 реликвий, 40 gear, 36 контрактов сохранены; 321 тест.
+- Полная приёмка: `FINAL_ACCEPTANCE.md`; ограничения procedure-art указаны честно.
+
+
 
 Репозиторий: <https://github.com/vasilisa202626-maker/arena-survivor>
 

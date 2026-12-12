@@ -6,7 +6,7 @@
 ## Проект
 
 `arena` — мини-движок и survivor-like игра на Rust + macroquad
-(Windows, gnu-тулчейн). 302 теста; V8-кандидат 8.0.0-alpha.1 НЕ принят — см. [V8_REVIEW.md](V8_REVIEW.md), следующая задача [TASK_V8_FINISH.md](TASK_V8_FINISH.md), UI на русском, ассетов нет:
+(Windows, gnu-тулчейн). 321 тест; 8.0.0 принят (F1–F7) — см. [FINAL_ACCEPTANCE.md](FINAL_ACCEPTANCE.md), UI на русском, ассетов нет:
 графика — примитивы, звук и музыка синтезируются в WAV в рантайме.
 
 ## Быстрый старт
@@ -16,7 +16,7 @@
 ```powershell
 $env:RUSTUP_HOME="D:\rust\up"; $env:CARGO_HOME="D:\rust\cargo"
 $env:PATH = "D:\rust\cargo\bin;$env:PATH"
-cargo test                # 302 теста (V8-alpha), должны быть зелёными
+cargo test                # 321 тест, должен быть зелёным
 cargo run --release --bin balance -- --runs 100 --difficulty normal --seed 1   # баланс-харнесс
 cargo build --release     # бинарник: D:\rust\targets\arena\release\arena.exe
 ```
@@ -89,14 +89,15 @@ powershell -ExecutionPolicy Bypass -File .\scripts\capture-screens.ps1
 
 ## Git
 
-История линейная, тег `v7.4.0` (последний принятый релиз); 8.0.0-alpha.1 — кандидат. Сообщения коммитов: `arena <версия>: <что сделано>`
+История линейная, тег `v8.0.0`; предыдущий принятый релиз — `v7.4.0`. Сообщения коммитов: `arena <версия>: <что сделано>`
 (примеры: `arena 4.0: procedural music, ...`). Работай в `main` и коммить по завершении
 каждой задачи, чтобы изменения можно было ревьюить.
 
 
-## V8 visual candidate
+## V8 accepted
 
-- Presentation-only helpers live in `src/visual.rs` and must remain std-only.
+- Presentation-only helpers live in `src/visual.rs` and remain std-only.
+- Offscreen 4K/1440p capture: `scripts/capture-screens-offscreen.ps1`;
+  profiles: `scripts/profile-performance-offscreen.ps1`.
 - Never feed presentation time or visual variation into `Game::update`, combat, RNG or save data.
-- HiDPI is requested by `window_conf`; validate on Windows at 100%, 125%, 150% and 200% DPI.
-- Do not claim V8 acceptance until `MILESTONE_REPORT.md` blockers are closed.
+- Acceptance evidence: `FINAL_ACCEPTANCE.md`.

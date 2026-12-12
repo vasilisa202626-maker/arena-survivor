@@ -183,3 +183,22 @@ GitHub Actions workflow run 48750463462, commit c2cf8ac7fc712c61856007e4f5d259ff
   mismatched frames rather than fabricate them.
 - Candidate status: **not 8.0.0 release**. See `VALIDATION_STATUS_8.0.0-alpha.2.md`.
 
+---
+
+## F7 delivery closure — 2026-12-12
+
+- `main`/tag: final 8.0.0; no history rewrite.
+- `verify.ps1`: ALL CHECKS PASSED; 321 tests; clippy `-D warnings`; release build.
+- 4K evidence: 18/18 PNG 3840×2160 via real offscreen RenderTarget
+  (`screenshots-4k/capture-manifest-4k.txt`).
+- 1440p evidence: 18/18 PNG 2560×1440
+  (`screenshots-1440p/capture-manifest-1440p.txt`).
+- 60-second profiles: 1440p avg 59.90 FPS / min 13.26 / max 134.56;
+  4K avg 59.82 / min 9.92 / max 90.51 (VSync-capped).
+  Raw CSVs and reports in `performance-evidence/`.
+- Final artifacts: `arena-8.0.0-final.zip`, `arena-8.0.0.bundle`,
+  `FINAL_ACCEPTANCE.md`.
+- Remaining honest caveats: offscreen rather than physical 4K monitor;
+  procedural art (F4–F6) not AAA asset production; old user saves covered by
+  parser tests, not a manual foreign save run.
+

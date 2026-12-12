@@ -31,7 +31,7 @@ function Invoke-Step {
 }
 
 Invoke-Step "cargo fmt --check" { cargo fmt --check }
-Invoke-Step "cargo clippy --all-targets" { cargo clippy --all-targets }
+Invoke-Step "cargo clippy --all-targets -- -D warnings" { cargo clippy --all-targets -- -D warnings }
 Invoke-Step "cargo test" { cargo test }
 if (-not $SkipBuild) {
     Invoke-Step "cargo build --release" { cargo build --release }

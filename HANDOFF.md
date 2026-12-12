@@ -1,33 +1,19 @@
-# HANDOFF — Arena Survivor 8.0.0-alpha.1 (V8 candidate, НЕ принят)
+# HANDOFF — Arena Survivor 8.0.0 (V8 Final)
 
-## Статус V8 (2026-12-12)
+## F7 закрыт: Windows, 2026-12-12
 
-- `main` содержит финальную ветку `codex/v8-final-overhaul` (fast-forward).
-- `verify.ps1` — pass; **321 тест**; fmt/clippy/release чисто; матрица 54/54
-  (28.9 / 5.4 / 0.0).
-- UI переработан, добавлен Loadout (7 героев, 2 слота, 40 предметов),
-  quality/render-scale/perf-инструменты; 18 скриншотов 1920×1080.
-- **8.0.0 пока не релиз**: нет реальных 1440p/4K кадров, полного sprite/VFX-арта,
-  bundle 8–12 коммитов и ручной проверки DPI. Подробно —
-  `VALIDATION_STATUS_8.0.0-alpha.2.md`.
-- Последний принятый релиз — v7.4.0.
-
-# HANDOFF — Arena Survivor 8.0.0 (V8 visual candidate)
-
-## Текущий статус V8
-
-- Исходное дерево 7.4.0 получено архивом без `.git`; ancestry от `2e4c92d` не подтверждена.
-- Версия пакета поднята до 8.0.0.
-- Добавлен `src/visual.rs` (presentation-only, std-only), HiDPI startup и 1920×1080.
-- Полная приёмка V8 не завершена. См. `MILESTONE_REPORT.md`.
-- Rust/cargo отсутствуют: fmt/build/test/clippy — **не проверено**.
-
-## Перед продолжением
-
-1. Запустить `cargo fmt --check`, `cargo build --release`, `cargo test`, `cargo clippy --all-targets -- -D warnings`.
-2. Реализовать persistent loadout UI, render-target scale и полный DPI layout.
-3. Завершить художественные проходы по 7 героям, 11 врагам, 30 боссам, 24 биомам, 8 оружиям и 28 слияниям.
-4. Захватить настоящие runtime-скриншоты 4K/1440p.
+- `main` + тег `v8.0.0`; история без rewrite/synthetic root.
+- `scripts/verify.ps1` — ALL CHECKS PASSED; **321 тест**; fmt/clippy `-D warnings`/release чисто.
+- Матрица 54/54: Обычная **28.9%** (22.0–34.7), Проклятие **5.4%** (1.0–12.9), Кошмар **0.0%**.
+- **4K/1440p evidence:** offscreen RenderTarget, по **18/18** кадров
+  (`screenshots-4k/`, `screenshots-1440p/`), без апскейла.
+- **60с профили:** 1440p avg **59.90 FPS**, 4K avg **59.82 FPS** (VSync cap);
+  CSV/отчёты — `performance-evidence/`.
+- **F7 упаковка:** `FINAL_ACCEPTANCE.md`, `arena-8.0.0-final.zip`,
+  `arena-8.0.0.bundle`, финальный тег.
+- Ограничения: физический дисплей 1920×1200 (4K/1440p — offscreen target);
+  F4–F6 — процедурный visual pass, не AAA sprite/skeletal art.
+- Предыдущий принятый релиз — v7.4.0; M2-история ниже сохранена.
 
 ---
 

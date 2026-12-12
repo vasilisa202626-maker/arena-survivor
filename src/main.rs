@@ -33,16 +33,38 @@ fn window_conf() -> mq::Conf {
     let fullscreen = std::env::var("ARENA_FULLSCREEN")
         .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE"))
         .unwrap_or(false);
+    let capture_mode = std::env::var("ARENA_CAPTURE_PATH").is_ok();
+    let window_width = std::env::var("ARENA_WINDOW_WIDTH")
+        .ok()
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1920)
+        .clamp(640, 7680);
+    let window_height = std::env::var("ARENA_WINDOW_HEIGHT")
+        .ok()
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1080)
+        .clamp(480, 4320);
     mq::Conf {
-        window_title: "Arena Survivor 8.0.0-alpha.2: V8 Final Candidate".to_owned(),
-        // Помещается на десктоп 1536x960 при масштабе Windows 125%.
-        window_width: 1920,
-        window_height: 1080,
+        window_title: "Arena Survivor 8.0.0: V8 Final".to_owned(),
+        // Обычный режим — 1920x1080; capture/perf могут запросить 2560/3840.
+        window_width,
+        window_height,
         fullscreen,
-        high_dpi: true,
-        window_resizable: !fullscreen,
+        // Для точного framebuffer-захвата нужен физический размер, без DPI-масштаба.
+        high_dpi: !capture_mode,
+        window_resizable: !fullscreen && !capture_mode,
         ..Default::default()
     }
+}
+
+fn offscreen_size() -> Option<(u32, u32)> {
+    let width = std::env::var("ARENA_OFFSCREEN_WIDTH")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())?;
+    let height = std::env::var("ARENA_OFFSCREEN_HEIGHT")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())?;
+    Some((width.clamp(640, 7680), height.clamp(480, 4320)))
 }
 
 /// Все звуки загружаются из процедурных WAV-байтов при старте.
@@ -270,6 +292,12 @@ async fn main() {
     let mut muted = meta.muted;
     let mut visual_quality = arena::visual::Quality::from_index(meta.visual_quality as usize);
     let mut run_target: Option<(u32, u32, mq::RenderTarget)> = None;
+    let offscreen = offscreen_size();
+    let offscreen_target = offscreen.map(|(width, height)| {
+        let target = mq::render_target(width, height);
+        target.texture.set_filter(mq::FilterMode::Linear);
+        (width, height, target)
+    });
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
@@ -309,6 +337,14 @@ async fn main() {
             "elapsed_seconds,bucket_seconds,frame_count,fps_avg,fps_min,fps_max,frame_ms_avg,update_ms,draw_ms,enemies,bosses,quality,width,height"
         );
     }
+    let capture_path = std::env::var("ARENA_CAPTURE_PATH").ok();
+    let capture_delay: u32 = std::env::var("ARENA_CAPTURE_DELAY")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(75)
+        .max(1);
+    let mut captured = false;
+    let mut capture_frames = 0u32;
     let mut music_on = true;
     let mut frozen_demo = false;
     bank.start_music(muted, music_on);
@@ -498,8 +534,19 @@ async fn main() {
         let now = mq::get_time();
         let frame_dt = (now - last).max(0.0);
         last = now;
-        let screen_size = mq::vec2(mq::screen_width(), mq::screen_height());
-        if visual_quality.render_scale() < 0.999 {
+        let window_size = mq::vec2(mq::screen_width(), mq::screen_height());
+        // Логический дизайн всегда 1920x1080; offscreen target может быть 1440p/4K.
+        // Camera2D растягивает логические координаты на весь target, поэтому
+        // текст и вектор растеризуются в физическом разрешении без апскейла.
+        let screen_size = if offscreen.is_some() {
+            mq::vec2(1920.0, 1080.0)
+        } else {
+            window_size
+        };
+        let target_size = offscreen
+            .map(|(width, height)| mq::vec2(width as f32, height as f32))
+            .unwrap_or(window_size);
+        if visual_quality.render_scale() < 0.999 && offscreen.is_none() {
             let width = (screen_size.x * visual_quality.render_scale())
                 .round()
                 .max(1.0) as u32;
@@ -1357,13 +1404,11 @@ async fn main() {
         let draw_start = mq::get_time();
 
         if let Some(game) = run.as_ref() {
-            draw_run(
-                game,
-                screen_size,
-                muted,
-                visual_quality,
-                run_target.as_ref().map(|(_, _, target)| target),
-            );
+            let draw_target = offscreen_target
+                .as_ref()
+                .map(|(_, _, target)| target)
+                .or_else(|| run_target.as_ref().map(|(_, _, target)| target));
+            draw_run(game, screen_size, muted, visual_quality, draw_target);
             if matches!(game.state, State::Playing) && !tutorial.is_done() {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
@@ -1394,32 +1439,43 @@ async fn main() {
                     box_w - 32.0,
                 );
             }
+        } else if let Some((_, _, target)) = offscreen_target.as_ref() {
+            let mut camera = mq::Camera2D::from_display_rect(mq::Rect::new(
+                0.0,
+                0.0,
+                screen_size.x,
+                screen_size.y,
+            ));
+            camera.render_target = Some(target.clone());
+            mq::set_camera(&camera);
+            mq::clear_background(mq::Color::new(0.02, 0.03, 0.06, 1.0));
+            draw_ui_screen(
+                &screen,
+                &meta,
+                saved_mutator,
+                profile_tab,
+                codex_tab,
+                codex_selected,
+                codex_scroll,
+                screen_size,
+            );
+            draw_toasts(&toasts, screen_size);
+            mq::set_default_camera();
         } else {
-            match &screen {
-                Screen::MainMenu { selected } => draw_main_menu(&meta, *selected, screen_size),
-                Screen::Title {
-                    selected,
-                    difficulty,
-                } => draw_title(&meta, *selected, *difficulty, saved_mutator, screen_size),
-                Screen::MetaShop { message, .. } => draw_meta_shop(&meta, message, screen_size),
-                Screen::Loadout {
-                    selected,
-                    slot,
-                    page,
-                    gear_cursor,
-                    ..
-                } => draw_loadout(&meta, *selected, *slot, *page, *gear_cursor, screen_size),
-                Screen::Profile { .. } => draw_profile(
-                    &meta,
-                    profile_tab,
-                    codex_tab,
-                    codex_selected,
-                    codex_scroll,
-                    screen_size,
-                ),
-            }
+            draw_ui_screen(
+                &screen,
+                &meta,
+                saved_mutator,
+                profile_tab,
+                codex_tab,
+                codex_selected,
+                codex_scroll,
+                screen_size,
+            );
         }
-        draw_toasts(&toasts, screen_size);
+        if offscreen_target.is_none() {
+            draw_toasts(&toasts, screen_size);
+        }
         let draw_elapsed = ((mq::get_time() - draw_start) * 1000.0) as f32;
         profiler_draw_ms = profiler_draw_ms * 0.9 + draw_elapsed * 0.1;
         if profiler_on {
@@ -1474,8 +1530,8 @@ async fn main() {
                         enemy_count,
                         boss_count,
                         visual_quality.label(),
-                        screen_size.x,
-                        screen_size.y,
+                        target_size.x,
+                        target_size.y,
                     );
                     let _ = log.flush();
                 }
@@ -1486,6 +1542,37 @@ async fn main() {
             }
         }
 
+        if let Some(path) = capture_path.as_deref() {
+            capture_frames = capture_frames.saturating_add(1);
+            if !captured && capture_frames >= capture_delay {
+                if let Some((_, _, target)) = offscreen_target.as_ref() {
+                    let image = target.texture.get_texture_data();
+                    if let Some(parent) = std::path::Path::new(path).parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    image.export_png(path);
+                    println!(
+                        "captured {} ({}x{}) offscreen",
+                        path, image.width, image.height
+                    );
+                    captured = true;
+                } else {
+                    let image = mq::get_screen_data();
+                    if let Some(parent) = std::path::Path::new(path).parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    image.export_png(path);
+                    println!(
+                        "captured {} ({}x{}) window",
+                        path, image.width, image.height
+                    );
+                    captured = true;
+                }
+            }
+        }
+        if captured {
+            break;
+        }
         mq::next_frame().await;
     }
 }
@@ -3909,6 +3996,42 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: arena::visual::Qu
         }
     }
     let _ = base_y;
+}
+
+#[allow(clippy::too_many_arguments)]
+fn draw_ui_screen(
+    screen: &Screen,
+    meta: &MetaProgress,
+    saved_mutator: RunMutator,
+    profile_tab: usize,
+    codex_tab: CodexTab,
+    codex_selected: usize,
+    codex_scroll: usize,
+    screen_size: mq::Vec2,
+) {
+    match screen {
+        Screen::MainMenu { selected } => draw_main_menu(meta, *selected, screen_size),
+        Screen::Title {
+            selected,
+            difficulty,
+        } => draw_title(meta, *selected, *difficulty, saved_mutator, screen_size),
+        Screen::MetaShop { message, .. } => draw_meta_shop(meta, message, screen_size),
+        Screen::Loadout {
+            selected,
+            slot,
+            page,
+            gear_cursor,
+            ..
+        } => draw_loadout(meta, *selected, *slot, *page, *gear_cursor, screen_size),
+        Screen::Profile { .. } => draw_profile(
+            meta,
+            profile_tab,
+            codex_tab,
+            codex_selected,
+            codex_scroll,
+            screen_size,
+        ),
+    }
 }
 
 fn draw_run(

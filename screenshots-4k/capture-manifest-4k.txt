@@ -1,0 +1,23 @@
+﻿Captured: 2026-12-12 09:27:24 +07:00
+Requested: 4k (3840x2160) offscreen RenderTarget
+Window: 1920x1080 (offscreen target is independent)
+DelayFrames: 90
+OK menu 3840x2160 505556 bytes
+OK profile 3840x2160 894564 bytes
+OK title 3840x2160 983318 bytes
+OK loadout 3840x2160 1031576 bytes
+OK run 3840x2160 539170 bytes
+OK curse 3840x2160 593785 bytes
+OK crystal 3840x2160 593595 bytes
+OK storm 3840x2160 591464 bytes
+OK weapons 3840x2160 776251 bytes
+OK levelup 3840x2160 706391 bytes
+OK bossfight 3840x2160 695622 bytes
+OK hazard 3840x2160 738608 bytes
+OK pause 3840x2160 478552 bytes
+OK victory 3840x2160 660720 bytes
+OK endless 3840x2160 659059 bytes
+OK gameover 3840x2160 662173 bytes
+OK meta 3840x2160 525851 bytes
+OK perf 3840x2160 1130011 bytes
+Capture count: 18/18

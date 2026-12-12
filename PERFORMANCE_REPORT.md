@@ -41,3 +41,17 @@
   avg FPS ~53–60 (1 s buckets), min 13 FPS spike, update ~0.07 ms, draw ~1.6 ms.
 - 1440p/4K and 60 FPS at 4K remain **not measured** (display max 1920×1200).
 
+## F7 actual offscreen measurements (2026-12-12)
+
+Display: primary 1920×1200; target rendered offscreen at physical 1440p/4K.
+Logical layout 1920×1080 is rasterized into the target, so text/vector are real
+target-resolution pixels (no upscale). Stress: 118 enemies + 1 boss, 60 s.
+
+| Target | Avg FPS | Min FPS | Max FPS | Samples | Report |
+|---|---:|---:|---:|---:|---|
+| 2560×1440 | 59.90 | 13.26 | 134.56 | 60 | `performance-evidence/PERFORMANCE-REPORT-offscreen-2560x1440-20261212-092940.md` |
+| 3840×2160 | 59.82 | 9.92 | 90.51 | 60 | `performance-evidence/PERFORMANCE-REPORT-offscreen-3840x2160-20261212-093048.md` |
+
+VSync caps the average near 60 FPS; min/max are startup/timing spikes. Raw CSVs
+are next to the reports. Physical 4K scanout was not available on this machine.
+
