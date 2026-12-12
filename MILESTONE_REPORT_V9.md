@@ -2,7 +2,7 @@
 
 ## Current disposition
 
-**Status: BLOCKED / ART DIRECTION AND AUDIT ONLY. NOT V9.0.0 FINAL.**
+**Status: PARTIAL RENDERER PASS — NOT V9.0.0 FINAL (verified locally 2026-12-12).**
 
 Repository: `vasilisa202626-maker/arena-survivor`  
 Requested base: `fc1294a` (`fc1294a03a6d7a0a9f2ac6c33fac7120b158416c`)  
@@ -92,3 +92,45 @@ No visual model renderer implementation has been merged in this pass. The three 
 | V9 tag / release | intentionally not created |
 
 **Release decision:** do not call this milestone V9.0.0 final and do not create the V9 tag until every required gate above has reproducible evidence.
+
+
+---
+
+## Local verification (Windows, 2026-12-12)
+
+Build/test were actually run on the branch after the renderer commits:
+
+- `cargo build --release` — pass.
+- `cargo test` — **321 tests** (314 lib + 7 bin), 0 failures.
+- `cargo clippy --all-targets -- -D warnings` — initially failed on
+  `unused sway`, manual `%`, and 10-argument `draw_hero_model_v9`; fixed locally,
+  now clean.
+- Screenshots: 18/18 at 1920×1080. Visual review of `shot-run.png`,
+  `shot-bossfight.png`, `shot-title.png`, `shot-loadout.png`.
+
+### What the screenshots show
+
+- Hero/portrait: more layered and class-flavored; visible improvement over V8.
+- Boss: extra limbs/layers are visible, but still one of six families, not
+  30 authored models.
+- Enemies: **base silhouettes are still primitive arrows/triangles**; V9 anatomy
+  is layered on top, not a replacement. This fails the “no primitive enemies”
+  acceptance gate.
+- Biomes: added landmarks are visible, but remain abstract orange/colored blobs,
+  not full authored scenes.
+- UI: buttons/panels/portraits improved; most screens still use the old layout.
+
+### Remaining gates
+
+- 7 independent hero clips/skeletal rigs — not done.
+- 30 distinct boss models — not done (6 families).
+- 11 enemy base silhouettes replaced — not done.
+- 24 full biome scenes/weather/floor — not done.
+- 8+28 bespoke VFX — not done.
+- Full UI redesign of all 18 screens — not done.
+- ≥330 tests — currently 321.
+- 4K/1440p V9 evidence, 60s V9 profiles, bundle/ZIP, V9 tag — not done.
+
+**Verdict: do not merge to main and do not tag V9.0.0. Continue on
+`v9.0.0-work` until the gates above are closed.**
+
