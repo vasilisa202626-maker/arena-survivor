@@ -1108,13 +1108,24 @@ impl MetaProgress {
         if self.visual_quality != 2 {
             text.push_str(&format!("visual_quality={}\n", self.visual_quality.min(3)));
         }
-        if !self.music_enabled { text.push_str("music_enabled=0\n"); }
-        if self.fullscreen { text.push_str("fullscreen=1\n"); }
-        if self.resolution_index != 0 {
-            text.push_str(&format!("resolution_index={}\n", self.resolution_index.min(2)));
+        if !self.music_enabled {
+            text.push_str("music_enabled=0\n");
         }
-        if self.reduced_motion { text.push_str("reduced_motion=1\n"); }
-        if !self.camera_shake { text.push_str("camera_shake=0\n"); }
+        if self.fullscreen {
+            text.push_str("fullscreen=1\n");
+        }
+        if self.resolution_index != 0 {
+            text.push_str(&format!(
+                "resolution_index={}\n",
+                self.resolution_index.min(2)
+            ));
+        }
+        if self.reduced_motion {
+            text.push_str("reduced_motion=1\n");
+        }
+        if !self.camera_shake {
+            text.push_str("camera_shake=0\n");
+        }
         for (hero, slots) in self.loadouts.iter().enumerate() {
             for (slot, gear_index) in slots.iter().copied().enumerate() {
                 if gear_index < GearKind::ALL.len() as u8 {
@@ -1599,9 +1610,8 @@ future_feature=999
     }
     #[test]
     fn v10_ux_settings_roundtrip_and_legacy_defaults() {
-        let legacy = MetaProgress::from_text(
-            "save_version=2\ngold=88\nruns=3\nbest_wave=12\nmuted=1\n",
-        );
+        let legacy =
+            MetaProgress::from_text("save_version=2\ngold=88\nruns=3\nbest_wave=12\nmuted=1\n");
         assert_eq!(legacy.gold, 88);
         assert!(legacy.muted);
         assert!(legacy.music_enabled);
@@ -1621,5 +1631,4 @@ future_feature=999
         let restored = MetaProgress::from_text(&current.to_text());
         assert_eq!(restored, current);
     }
-
 }

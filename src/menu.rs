@@ -3,7 +3,15 @@
 use crate::ui::FocusRing;
 
 /// Пункты главного меню входа.
-pub const MAIN_MENU_OPTIONS: [&str; 7] = ["ИГРАТЬ", "ПРОДОЛЖИТЬ", "ЕЖЕДНЕВНО", "ПРОФИЛЬ", "МАСТЕРСКАЯ", "НАСТРОЙКИ", "ВЫХОД"];
+pub const MAIN_MENU_OPTIONS: [&str; 7] = [
+    "ИГРАТЬ",
+    "ПРОДОЛЖИТЬ",
+    "ЕЖЕДНЕВНО",
+    "ПРОФИЛЬ",
+    "МАСТЕРСКАЯ",
+    "НАСТРОЙКИ",
+    "ВЫХОД",
+];
 
 /// Переместить выделение по кругу.
 pub fn step_selection(current: usize, delta: isize, len: usize) -> usize {
