@@ -1188,7 +1188,7 @@ async fn main() {
                     }
                 }
             },
-
+        }
         }
 
         if let Some(next) = next_screen {
