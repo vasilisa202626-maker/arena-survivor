@@ -1,11 +1,16 @@
-# Arena Survivor 8.0.0 — V8 Final (visual overhaul)
+# Arena Survivor 9.0.0 — V9 procedural renderer
 
-## Что нового в 8.0.0 — V8 Final
-- Адаптивный UI, Loadout семи героев (2 слота, 40 предметов), quality/render-scale.
-- 4K/1440p evidence снят через реальный offscreen RenderTarget; 18 экранов в каждом разрешении.
-- 60-секундные профили: 1440p avg 59.90 FPS, 4K avg 59.82 FPS (VSync cap).
-- 30 боссов, 24 биома, 48 реликвий, 40 gear, 36 контрактов сохранены; 321 тест.
-- Полная приёмка: `FINAL_ACCEPTANCE.md`; ограничения procedure-art указаны честно.
+## V9 graphics package (v9.0.0-work)
+- Шесть направлений renderer: 11 enemy silhouettes, 7 class-specific hero models/actions, 30 boss constructions/telegraphs, 24 biome scenes, unified UI components and 40 gear icons, 8 weapon + 28 fusion VFX signatures.
+- No new crates; macroquad remains in src/main.rs, presentation metadata in src/visual.rs is std-only.
+- Original CC0 reference atlas and deterministic stdlib generator: assets/v9/ and tools/generate_v9_assets.py.
+- This is procedural vector rendering, not a skeletal/sprite production pipeline. Runtime tests and 4K/performance acceptance are left to the project owner; no results are claimed here.
+- Work is on v9.0.0-work; main and tag 9.0.0 are untouched. Package ZIP and bundle are produced by the branch packaging workflow.
+
+## V8 baseline carried forward
+- Adaptive UI, seven-hero Loadout (2 slots, 40 items), quality/render-scale.
+- 30 bosses, 24 biomes, 48 relics, 40 gear, 36 contracts preserved.
+- V8 historical acceptance artifacts in FINAL_ACCEPTANCE.md are not V9 evidence.
 
 
 
