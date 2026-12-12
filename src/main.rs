@@ -10428,184 +10428,119 @@ fn draw_crosshair() {
     mq::draw_circle_lines(x, y, 12.0, 1.5, color);
 }
 
-fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
-    let scale = ui_scale(screen);
-    let shop_rects = intermission_shop_card_rects(
-        screen,
-        game.shop
-            .as_ref()
-            .map(|shop| shop.offers.len())
-            .unwrap_or(0),
-    );
-    let mouse = mq::mouse_position();
-    mq::draw_rectangle(
-        0.0,
-        0.0,
-        screen.x,
-        screen.y,
-        mq::Color::new(0.02, 0.03, 0.06, 0.88),
-    );
-    text_center(
-        "АРСЕНАЛ МЕЖДУ ВОЛНАМИ",
-        screen.y * 0.18,
-        42.0 * scale,
-        mq::WHITE,
-        screen,
-    );
-    text_center(
-        &format!(
-            "волна {} завершена | золото: {}",
-            game.wave, game.earned_gold
-        ),
-        screen.y * 0.18 + 34.0 * scale,
-        20.0 * scale,
-        color(COLOR_COIN),
-        screen,
-    );
-    if let Some(shop) = &game.shop {
-        let card_width = 220.0 * scale;
-        let card_height = 190.0 * scale;
-        let gap = 16.0 * scale;
-        let total = card_width * shop.offers.len() as f32
-            + gap * shop.offers.len().saturating_sub(1) as f32;
-        let start_x = (screen.x - total) / 2.0;
-        let y = screen.y * 0.36;
-        let (mx, my) = mq::mouse_position();
-        for (index, offer) in shop.offers.iter().enumerate() {
-            let x = start_x + index as f32 * (card_width + gap);
-            let affordable = game.earned_gold >= offer.price as u64;
-            let hovered =
-                affordable && mx >= x && mx <= x + card_width && my >= y && my <= y + card_height;
-            let cy = if hovered { y - 4.0 } else { y };
-            let accent = if affordable {
-                mq::Color::new(0.30, 0.85, 0.80, 1.0)
-            } else {
-                mq::Color::new(0.55, 0.35, 0.38, 1.0)
-            };
-            if hovered {
-                mq::draw_rectangle(
-                    x - 3.0 * scale,
-                    cy - 3.0 * scale,
-                    card_width + 6.0 * scale,
-                    card_height + 6.0 * scale,
-                    fade(accent, 0.16),
-                );
-            }
-            draw_vertical_gradient(
-                x,
-                cy,
-                card_width,
-                card_height,
-                mq::Color::new(0.10, 0.13, 0.20, 0.98),
-                mq::Color::new(0.06, 0.08, 0.12, 0.98),
-            );
-            mq::draw_rectangle(x, cy, card_width, 5.0 * scale, accent);
-            mq::draw_rectangle_lines(
-                x,
-                cy,
-                card_width,
-                card_height,
-                if hovered { 2.5 * scale } else { 1.8 * scale },
-                accent,
-            );
-            mq::draw_rectangle(
-                x + 12.0 * scale,
-                cy + 14.0 * scale,
-                24.0 * scale,
-                22.0 * scale,
-                fade(accent, 0.20),
-            );
-            mq::draw_text(
-                (index + 1).to_string(),
-                x + 19.0 * scale,
-                cy + 31.0 * scale,
-                20.0 * scale,
-                accent,
-            );
-            draw_text_clipped(
-                offer.item.name(),
-                x + 44.0 * scale,
-                cy + 31.0 * scale,
-                17.0 * scale,
-                mq::WHITE,
-                card_width - 54.0,
-            );
-            let mut description_lines = [String::new(), String::new()];
-            for word in offer.item.description().split_whitespace() {
-                let candidate = if description_lines[0].is_empty() {
-                    word.to_string()
-                } else {
-                    format!("{} {}", description_lines[0], word)
-                };
-                if mq::measure_text(&candidate, None, (13.0 * scale) as u16, 1.0).width
-                    <= card_width - 28.0 * scale
-                {
-                    description_lines[0] = candidate;
-                } else {
-                    if !description_lines[1].is_empty() {
-                        description_lines[1].push(' ');
-                    }
-                    description_lines[1].push_str(word);
-                }
-            }
-            mq::draw_text(
-                &description_lines[0],
-                x + 14.0 * scale,
-                y + 76.0 * scale,
-                13.0 * scale,
-                mq::Color::new(0.72, 0.78, 0.88, 1.0),
-            );
-            mq::draw_text(
-                &description_lines[1],
-                x + 14.0 * scale,
-                y + 94.0 * scale,
-                13.0 * scale,
-                mq::Color::new(0.72, 0.78, 0.88, 1.0),
-            );
-            mq::draw_text(
-                format!("{} золота", offer.price),
-                x + 14.0 * scale,
-                y + 142.0 * scale,
-                19.0 * scale,
-                color(COLOR_COIN),
-            );
-            mq::draw_text(
-                "нажмите для покупки",
-                x + 14.0 * scale,
-                y + 174.0 * scale,
-                13.0 * scale,
-                accent,
-            );
+fn draw_intermission_shop(game:&Game,screen:mq::Vec2){
+    let scale=ui_scale(screen);
+    mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.012,0.018,0.032,0.90));
+    draw_background_stars(screen);
+    mq::draw_text("АРСЕНАЛ МЕЖДУ ВОЛНАМИ",screen.x*0.08,screen.y*0.17,34.0*scale,mq::WHITE);
+    mq::draw_text(format!("ВОЛНА {} ЗАВЕРШЕНА",game.wave),screen.x*0.082,screen.y*0.205,13.0*scale,mq::Color::new(0.63,0.75,0.85,1.0));
+    mq::draw_text(format!("ЗОЛОТО  {}",game.earned_gold),screen.x*0.78,screen.y*0.18,19.0*scale,color(COLOR_COIN));
+    if let Some(shop)=&game.shop{
+        let rects=intermission_shop_card_rects(screen,shop.offers.len());
+        let mouse=mq::mouse_position();
+        let focus=SHOP_FOCUS.load(Ordering::Relaxed)%shop.offers.len().max(1);
+        for(index,offer)in shop.offers.iter().enumerate(){
+            let rect=rects[index];
+            let affordable=game.earned_gold>=offer.price as u64;
+            let hovered=rect.contains(mouse);
+            let active=index==focus||hovered;
+            let accent=if affordable{mq::Color::new(0.40,0.91,0.80,1.0)}else{mq::Color::new(0.51,0.56,0.64,1.0)};
+            panel(rect.x,rect.y,rect.w,rect.h,accent);
+            if active{mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.4*scale,mq::Color::new(1.0,0.82,0.42,1.0));}
+            mq::draw_circle(rect.x+30.0*scale,rect.y+34.0*scale,17.0*scale,fade(accent,0.2));
+            mq::draw_text(format!("{}",index+1),rect.x+23.0*scale,rect.y+41.0*scale,18.0*scale,accent);
+            draw_text_clipped(offer.item.name(),rect.x+58.0*scale,rect.y+34.0*scale,15.0*scale,if affordable{mq::WHITE}else{mq::Color::new(0.60,0.65,0.72,1.0)},rect.w-72.0*scale);
+            draw_wrapped_text(offer.item.description(),rect.x+16.0*scale,rect.y+68.0*scale,11.0*scale,mq::Color::new(0.68,0.77,0.86,1.0),rect.w-32.0*scale,15.0*scale,3);
+            mq::draw_text(format!("{} ЗОЛОТА",offer.price),rect.x+16.0*scale,rect.y+rect.h-14.0*scale,13.0*scale,if affordable{color(COLOR_COIN)}else{mq::Color::new(0.75,0.51,0.46,1.0)});
+            mq::draw_text(if affordable{"ДОСТУПНО"}else{"НЕДОСТАТОЧНО ЗОЛОТА"},rect.x+rect.w-132.0*scale,rect.y+rect.h-14.0*scale,9.0*scale,if affordable{accent}else{mq::Color::new(0.70,0.54,0.52,1.0)});
         }
-        if let Some((_, offer)) = shop
-            .offers
-            .iter()
-            .enumerate()
-            .find(|(idx, _)| shop_rects.get(*idx).is_some_and(|r| r.contains(mouse)))
-        {
-            text_center(
-                &format!(
-                    "ПОДСКАЗКА: {} — {}",
-                    offer.item.name(),
-                    offer.item.description()
-                ),
-                y + card_height + 26.0,
-                14.5 * scale,
-                mq::Color::new(0.88, 0.92, 0.98, 1.0),
-                screen,
-            );
+        let action=shop_action_rects(screen);
+        draw_action_button(action[0],&format!("ОБНОВИТЬ  •  {} ЗОЛ.",shop.reroll_cost(game.stats.reroll_discount)),mq::Color::new(0.72,0.60,0.96,1.0),pointer_hover(action[0]));
+        draw_action_button(action[1],"К СЛЕДУЮЩЕЙ ВОЛНЕ",mq::Color::new(0.42,0.91,0.78,1.0),pointer_hover(action[1]));
+        if let Some(index)=rects.iter().position(|rect|rect.contains(mouse)){
+            if let Some(offer)=shop.offers.get(index){
+                let box_y=screen.y*0.61;
+                draw_text_wrapped(&format!("{}  —  {}",offer.item.name(),offer.item.description()),screen.x*0.22,box_y,13.0*scale,mq::Color::new(0.85,0.90,0.96,1.0),screen.x*0.56,17.0*scale,2);
+            }
         }
-        text_center(
-            &format!(
-                "R - обновить товары ({} золота) | S - начать следующую волну",
-                shop.reroll_cost(game.stats.reroll_discount)
-            ),
-            y + card_height + 52.0 * scale,
-            18.0 * scale,
-            mq::Color::new(0.72, 0.78, 0.88, 1.0),
-            screen,
-        );
+        mq::draw_text("1–4 — выбрать  •  R — обновить  •  S / Enter — продолжить  •  Tab — фокус",screen.x*0.24,screen.y*0.92,11.0*scale,mq::Color::new(0.53,0.63,0.75,1.0));
     }
+}
+
+fn draw_choice_icon(choice:&Choice,center:Vec2,size:f32,time:f32,accent:mq::Color){
+    match choice{
+        Choice::Weapon(kind)=>draw_weapon_glyph(*kind,center,size*1.35,color(kind.color())),
+        Choice::Gear(kind,_)=>draw_gear_preview(*kind,center,size,time),
+        Choice::Relic(kind)=>{
+            glow(center,size*1.3,fade(color(kind.color()),0.20),2);
+            mq::draw_circle(center.x,center.y,size*0.55,color(kind.color()));
+            mq::draw_circle(center.x-size*0.15,center.y-size*0.18,size*0.16,mq::WHITE);
+            mq::draw_circle_lines(center.x,center.y,size*0.78,1.5,fade(mq::WHITE,0.72));
+        }
+        Choice::Gold(_)=>{
+            mq::draw_circle(center.x,center.y,size*0.62,color(COLOR_COIN));
+            mq::draw_circle_lines(center.x,center.y,size*0.78,2.0,fade(mq::WHITE,0.72));
+            mq::draw_text("G",center.x-size*0.22,center.y+size*0.25,size*0.72,mq::Color::new(0.18,0.14,0.06,1.0));
+        }
+        Choice::Passive(_)=>{
+            for index in 0..3{
+                let p=center+Vec2::from_angle(index as f32*std::f32::consts::TAU/3.0)*size*0.38;
+                mq::draw_circle(p.x,p.y,size*0.22,fade(accent,0.75));
+            }
+            mq::draw_circle(center.x,center.y,size*0.2,mq::WHITE);
+        }
+        Choice::Evolve(_)|Choice::EvolveAlt(_)=>{
+            for index in 0..3{
+                mq::draw_circle_lines(center.x,center.y,size*(0.38+index as f32*0.2),1.6,fade(accent,0.85-index as f32*0.16));
+            }
+            glow(center,size,fade(accent,0.22),2);
+        }
+    }
+}
+
+fn draw_level_up(game:&Game,choices:&[Choice],screen:mq::Vec2){
+    // Shared presentation is implemented in the immediately preceding helper block.
+    let scale=ui_scale(screen);
+    mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.012,0.018,0.035,0.90));
+    draw_background_stars(screen);
+    mq::draw_text("НОВЫЙ УРОВЕНЬ",screen.x*0.08,screen.y*0.22,38.0*scale,mq::WHITE);
+    mq::draw_text(format!("УРОВЕНЬ {}  /  ВЫБЕРИТЕ ОДНО УЛУЧШЕНИЕ",game.level),screen.x*0.082,screen.y*0.255,13.0*scale,mq::Color::new(0.62,0.73,0.84,1.0));
+    let rects=level_up_card_rects(screen,choices.len());
+    let focus=LEVEL_UP_FOCUS.load(Ordering::Relaxed)%choices.len().max(1);
+    let mouse=mq::mouse_position();
+    for(index,choice)in choices.iter().enumerate(){
+        let rect=rects[index];
+        let(accent,badge)=match choice{
+            Choice::Evolve(_)|Choice::EvolveAlt(_)=>(mq::Color::new(0.98,0.82,0.36,1.0),"ЭВОЛЮЦИЯ"),
+            Choice::Weapon(kind)=>(color(kind.color()),"ОРУЖИЕ"),
+            Choice::Passive(_)=>(mq::Color::new(0.38,0.91,0.80,1.0),"ПАССИВ"),
+            Choice::Gold(_)=>(color(COLOR_COIN),"ЗОЛОТО"),
+            Choice::Relic(kind)=>(color(kind.color()),"РЕЛИКВИЯ"),
+            Choice::Gear(_,tier)=>(match ItemRarity::from_tier(*tier){
+                ItemRarity::Common=>mq::Color::new(0.35,0.91,0.76,1.0),
+                ItemRarity::Rare=>mq::Color::new(0.36,0.68,1.0,1.0),
+                ItemRarity::Epic=>mq::Color::new(0.74,0.48,1.0,1.0),
+                ItemRarity::Legendary=>mq::Color::new(1.0,0.76,0.30,1.0),
+            },"СНАРЯЖЕНИЕ"),
+        };
+        let hovered=rect.contains(mouse);
+        let active=index==focus||hovered;
+        panel(rect.x,rect.y,rect.w,rect.h,accent);
+        if active{mq::draw_rectangle_lines(rect.x+2.0*scale,rect.y+2.0*scale,rect.w-4.0*scale,rect.h-4.0*scale,2.8*scale,mq::Color::new(1.0,0.84,0.43,1.0));}
+        draw_choice_icon(choice,Vec2::new(rect.x+48.0*scale,rect.y+52.0*scale),26.0*scale,mq::get_time() as f32,accent);
+        mq::draw_text(format!("ВАРИАНТ {}",index+1),rect.x+86.0*scale,rect.y+25.0*scale,9.5*scale,accent);
+        mq::draw_text(badge,rect.x+86.0*scale,rect.y+44.0*scale,9.5*scale,mq::Color::new(0.70,0.79,0.88,1.0));
+        draw_text_clipped(&choice.title(),rect.x+18.0*scale,rect.y+95.0*scale,17.0*scale,mq::WHITE,rect.w-36.0*scale);
+        draw_wrapped_text(&choice.description(),rect.x+18.0*scale,rect.y+121.0*scale,11.5*scale,mq::Color::new(0.68,0.78,0.88,1.0),rect.w-36.0*scale,15.0*scale,3);
+        mq::draw_text(if active{"ENTER — ВЫБРАТЬ"}else{"НАВЕДИТЕ / 1–3"},rect.x+18.0*scale,rect.y+rect.h-13.0*scale,9.5*scale,accent);
+    }
+    let actions=level_up_action_rects(screen);
+    draw_action_button(actions[0],&format!("ПЕРЕБРОСИТЬ  •  {}",game.rerolls),mq::Color::new(0.72,0.60,0.96,1.0),pointer_hover(actions[0]));
+    draw_action_button(actions[1],"ПРОПУСТИТЬ  •  +15 ЗОЛОТА",mq::Color::new(0.40,0.87,0.75,1.0),pointer_hover(actions[1]));
+    if let Some((_,choice))=choices.iter().enumerate().find(|(idx,_)|rects.get(*idx).is_some_and(|rect|rect.contains(mouse))){
+        draw_text_wrapped(&format!("ПОДСКАЗКА  {}  —  {}",choice.title(),choice.description()),screen.x*0.25,screen.y*0.66,12.0*scale,mq::Color::new(0.84,0.90,0.97,1.0),screen.x*0.50,16.0*scale,2);
+    }
+    mq::draw_text("↑/↓ или ←/→ — фокус  •  Enter / Space — выбрать  •  R — переброс  •  S — пропуск",screen.x*0.20,screen.y*0.92,11.0*scale,mq::Color::new(0.53,0.63,0.75,1.0));
 }
 
 fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
