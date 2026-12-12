@@ -12,7 +12,7 @@ use crate::characters::CharacterKind;
 use crate::contracts::RunContract;
 use crate::ecs::{Entity, Slab};
 use crate::floating::FloatTexts;
-use crate::gear::{GearKind, ItemRarity};
+use crate::gear::{GearKind, GearLoadout, ItemRarity};
 use crate::math::{clamp, Rect, Rgba, Vec2};
 use crate::meta::MetaProgress;
 use crate::momentum::KillMomentum;
@@ -1255,6 +1255,40 @@ impl Game {
         let mut game = Self::new_with_difficulty(character, meta, difficulty, seed);
         game.daily_day = Some(day_key);
         game
+    }
+
+    pub fn new_with_mutator_and_loadout(
+        character: CharacterKind,
+        meta: &MetaProgress,
+        difficulty: Difficulty,
+        mutator: RunMutator,
+        seed: u64,
+        loadout: &GearLoadout,
+    ) -> Self {
+        let mut game = Self::new_with_mutator(character, meta, difficulty, mutator, seed);
+        game.apply_starting_loadout(loadout, meta);
+        game
+    }
+
+    pub fn new_daily_with_loadout(
+        day_key: u32,
+        meta: &MetaProgress,
+        loadout: &GearLoadout,
+    ) -> Self {
+        let mut game = Self::new_daily(day_key, meta);
+        game.apply_starting_loadout(loadout, meta);
+        game
+    }
+
+    fn apply_starting_loadout(&mut self, loadout: &GearLoadout, meta: &MetaProgress) {
+        if loadout.slots.iter().all(Option::is_none) {
+            return;
+        }
+        self.gear = loadout.slots.iter().flatten().copied().collect();
+        self.gear_quality = vec![0; self.gear.len()];
+        self.recompute_stats(meta);
+        self.stats.luck += self.difficulty.gold_mult() - 1.0;
+        self.player.hp = self.player.max_hp;
     }
 
     // ---------------------------------------------------------------- stats
@@ -4304,6 +4338,33 @@ mod tests {
         let weapon = game.weapon(WeaponKind::Pistol).unwrap();
         assert!(weapon.evolved && weapon.evolved_alt);
         assert_eq!(weapon.display_name(), "Ионный пронзатель");
+    }
+
+    #[test]
+    fn persistent_loadout_is_applied_to_new_runs() {
+        let mut meta = MetaProgress::default();
+        meta.discover_gear(GearKind::WarDrum);
+        meta.discover_gear(GearKind::PrismLens);
+        let mut loadout = GearLoadout::default();
+        loadout
+            .set(0, Some(GearKind::WarDrum), meta.codex_gear)
+            .unwrap();
+        loadout
+            .set(1, Some(GearKind::PrismLens), meta.codex_gear)
+            .unwrap();
+        let game = Game::new_with_mutator_and_loadout(
+            CharacterKind::Ranger,
+            &meta,
+            Difficulty::Normal,
+            RunMutator::Standard,
+            0xF3,
+            &loadout,
+        );
+        assert_eq!(game.gear, vec![GearKind::WarDrum, GearKind::PrismLens]);
+        assert_eq!(game.gear_quality, vec![0, 0]);
+        assert!(game.stats.might > 1.0);
+        assert!(game.stats.crit_chance > 0.0);
+        assert_eq!(game.active_gear_set_name(), Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ"));
     }
 
     #[test]

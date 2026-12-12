@@ -4,23 +4,26 @@
 //! забег, итоги. Симуляция шагается фиксированным шагом 60 Гц и рисуется каждый кадр.
 
 use arena::biomes;
+use arena::bosses::BossArchetype;
 use arena::bot::Bot;
 use arena::characters::CharacterKind;
 use arena::codex::{self, CodexTab};
 use arena::game::{
-    Choice, Difficulty, EliteAffix, EnemyKind, Game, GameEvent, InputState, PickupKind, RunMutator,
-    State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
+    Choice, Difficulty, EliteAffix, Enemy, EnemyKind, Game, GameEvent, InputState, PickupKind,
+    RunMutator, State, Stats, Weapon, WeaponKind, ARENA_HALF, COLOR_COIN, COLOR_GEM, COLOR_PLAYER,
     PLAYER_RADIUS, WAVES_TO_WIN,
 };
-use arena::gear::ItemRarity;
+use arena::gear::{GearKind, GearLoadout, GearLoadoutPresets, ItemRarity};
 use arena::math::{Rgba, Vec2};
 use arena::menu;
 use arena::meta::{Achievement, MetaProgress, MetaUpgrade, WEAPON_MAX_LEVEL};
+use arena::particles::Burst;
 use arena::profile::{ProfileSummary, TROPHY_NAMES};
 use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 use arena::tutorial::TutorialState;
+use arena::visual::{self, Quality};
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
@@ -28,14 +31,43 @@ use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
 
 const STEP: f32 = 1.0 / 60.0;
 
+fn command_line_value(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let index = args.iter().position(|arg| arg == name)?;
+    args.get(index + 1).cloned()
+}
+
+fn command_line_flag(name: &str) -> bool {
+    std::env::args().any(|arg| arg == name)
+}
+
+fn parse_quality() -> Quality {
+    match command_line_value("--quality").as_deref() {
+        Some("low") => Quality::Low,
+        Some("medium") => Quality::Medium,
+        Some("ultra") => Quality::Ultra,
+        Some("high") => Quality::High,
+        None => Quality::Ultra,
+        Some(_) => Quality::High,
+    }
+}
+
 fn window_conf() -> mq::Conf {
+    let width = command_line_value("--width")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1920)
+        .clamp(1280, 7680);
+    let height = command_line_value("--height")
+        .and_then(|value| value.parse::<i32>().ok())
+        .unwrap_or(1080)
+        .clamp(720, 4320);
     mq::Conf {
-        window_title: "Arena Survivor 8.0.0-alpha.1: V8 Foundation".to_owned(),
-        // Помещается на десктоп 1536x960 при масштабе Windows 125%.
-        window_width: 1920,
-        window_height: 1080,
+        window_title: "Arena Survivor 8.0.0".to_owned(),
+        window_width: width,
+        window_height: height,
         high_dpi: true,
         window_resizable: true,
+        fullscreen: command_line_flag("--fullscreen"),
         ..Default::default()
     }
 }
@@ -69,6 +101,270 @@ struct SoundCooldowns {
     kill: f32,
     pickup: f32,
     coin: f32,
+}
+
+#[derive(Default)]
+struct RenderTargetCache {
+    target: Option<mq::RenderTarget>,
+    width: u32,
+    height: u32,
+}
+
+impl RenderTargetCache {
+    fn ensure(&mut self, width: u32, height: u32) -> &mq::RenderTarget {
+        let width = width.max(1);
+        let height = height.max(1);
+        let recreate = self.target.is_none() || self.width != width || self.height != height;
+        if recreate {
+            let target = mq::render_target(width, height);
+            target.texture.set_filter(mq::FilterMode::Linear);
+            self.target = Some(target);
+            self.width = width;
+            self.height = height;
+        }
+        self.target.as_ref().expect("render target was created")
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct PerfSample {
+    elapsed: f64,
+    frame_ms: f64,
+    update_ms: f32,
+    draw_ms: f32,
+    enemies: usize,
+    projectiles: usize,
+    particles: usize,
+    hazards: usize,
+    boss: bool,
+}
+
+struct PerfRecorder {
+    started_at: f64,
+    warmup_seconds: f64,
+    duration_seconds: f64,
+    expected_size: Option<(u32, u32)>,
+    output_path: std::path::PathBuf,
+    samples: Vec<PerfSample>,
+    last_size: (u32, u32),
+}
+
+impl PerfRecorder {
+    fn new() -> Self {
+        let duration_seconds = command_line_value("--perf-seconds")
+            .and_then(|value| value.parse::<f64>().ok())
+            .unwrap_or(30.0)
+            .clamp(5.0, 180.0);
+        let expected_size = command_line_value("--width")
+            .and_then(|width| width.parse::<u32>().ok())
+            .zip(command_line_value("--height").and_then(|height| height.parse::<u32>().ok()));
+        let quality = parse_quality();
+        let fallback = format!(
+            "performance-{}x{}-{}.csv",
+            expected_size.map_or(0, |size| size.0),
+            expected_size.map_or(0, |size| size.1),
+            quality_slug(quality),
+        );
+        Self {
+            started_at: mq::get_time(),
+            warmup_seconds: 3.0,
+            duration_seconds,
+            expected_size,
+            output_path: command_line_value("--perf-output")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from(fallback)),
+            samples: Vec::new(),
+            last_size: (0, 0),
+        }
+    }
+
+    fn record(
+        &mut self,
+        now: f64,
+        frame_dt: f64,
+        update_ms: f32,
+        draw_ms: f32,
+        game: Option<&Game>,
+        screen: mq::Vec2,
+    ) -> bool {
+        let elapsed = now - self.started_at;
+        self.last_size = (screen.x.round() as u32, screen.y.round() as u32);
+        if elapsed < self.warmup_seconds {
+            return false;
+        }
+        if elapsed >= self.warmup_seconds + self.duration_seconds {
+            return true;
+        }
+        if frame_dt > 0.0 && frame_dt.is_finite() {
+            self.samples.push(PerfSample {
+                elapsed: elapsed - self.warmup_seconds,
+                frame_ms: frame_dt * 1000.0,
+                update_ms,
+                draw_ms,
+                enemies: game.map_or(0, |game| game.enemies.len()),
+                projectiles: game.map_or(0, |game| game.bullets.len() + game.enemy_bullets.len()),
+                particles: game.map_or(0, |game| game.particles.len()),
+                hazards: game.map_or(0, |game| game.hazards.len()),
+                boss: game.is_some_and(|game| game.boss.is_some()),
+            });
+        }
+        false
+    }
+
+    fn finish(
+        &self,
+        quality: Quality,
+    ) -> std::io::Result<(std::path::PathBuf, std::path::PathBuf)> {
+        use std::io::{Error, ErrorKind};
+        if self.samples.is_empty() {
+            return Err(Error::new(
+                ErrorKind::InvalidData,
+                "performance capture produced no frame samples",
+            ));
+        }
+        if let Some(expected) = self.expected_size {
+            if expected != self.last_size {
+                return Err(Error::new(
+                    ErrorKind::InvalidData,
+                    format!(
+                        "requested {}x{} but actual framebuffer is {}x{}",
+                        expected.0, expected.1, self.last_size.0, self.last_size.1
+                    ),
+                ));
+            }
+        }
+
+        let frame_ms: Vec<f64> = self.samples.iter().map(|sample| sample.frame_ms).collect();
+        let update_ms: Vec<f64> = self
+            .samples
+            .iter()
+            .map(|sample| sample.update_ms as f64)
+            .collect();
+        let draw_ms: Vec<f64> = self
+            .samples
+            .iter()
+            .map(|sample| sample.draw_ms as f64)
+            .collect();
+        let mean_frame_ms = frame_ms.iter().sum::<f64>() / frame_ms.len() as f64;
+        let p50 = percentile(&frame_ms, 0.50);
+        let p95 = percentile(&frame_ms, 0.95);
+        let p99 = percentile(&frame_ms, 0.99);
+        let average_fps = 1000.0 / mean_frame_ms.max(0.001);
+        let one_percent_low = 1000.0 / p99.max(0.001);
+        let max_enemies = self
+            .samples
+            .iter()
+            .map(|sample| sample.enemies)
+            .max()
+            .unwrap_or(0);
+        let max_projectiles = self
+            .samples
+            .iter()
+            .map(|sample| sample.projectiles)
+            .max()
+            .unwrap_or(0);
+        let max_particles = self
+            .samples
+            .iter()
+            .map(|sample| sample.particles)
+            .max()
+            .unwrap_or(0);
+        let max_hazards = self
+            .samples
+            .iter()
+            .map(|sample| sample.hazards)
+            .max()
+            .unwrap_or(0);
+        let boss_seen = self.samples.iter().any(|sample| sample.boss);
+        let (render_width, render_height) =
+            visual::render_dimensions(self.last_size.0, self.last_size.1, quality);
+
+        let mut csv = String::from(
+            "elapsed_seconds,frame_ms,update_ms,draw_ms,fps,enemies,projectiles,particles,hazards,boss\n",
+        );
+        for sample in &self.samples {
+            csv.push_str(&format!(
+                "{:.4},{:.4},{:.4},{:.4},{:.2},{},{},{},{},{}\n",
+                sample.elapsed,
+                sample.frame_ms,
+                sample.update_ms,
+                sample.draw_ms,
+                1000.0 / sample.frame_ms.max(0.001),
+                sample.enemies,
+                sample.projectiles,
+                sample.particles,
+                sample.hazards,
+                sample.boss,
+            ));
+        }
+
+        let csv_path = self.output_path.clone();
+        let report_path = csv_path.with_extension("md");
+        let report = format!(
+            concat!(
+                "# Runtime performance capture\n\n",
+                "- Resolution: {}x{} (actual framebuffer)\n",
+                "- Quality: {}\n",
+                "- Internal render target: {}x{}\n",
+                "- Warm-up: {:.1}s; measured interval: {:.1}s\n",
+                "- Samples: {}\n",
+                "- Average FPS: {:.2}\n",
+                "- 1% low FPS (1000 / p99 frame time): {:.2}\n",
+                "- Frame time p50/p95/p99: {:.3} / {:.3} / {:.3} ms\n",
+                "- Update p95: {:.3} ms; draw p95: {:.3} ms\n",
+                "- Max entities in sample: {} enemies, {} projectiles, {} particles, {} hazards\n",
+                "- Boss present during capture: {}\n",
+                "- Capture uses the real running game; no synthetic FPS values are inserted.\n"
+            ),
+            self.last_size.0,
+            self.last_size.1,
+            quality.label(),
+            render_width,
+            render_height,
+            self.warmup_seconds,
+            self.duration_seconds,
+            self.samples.len(),
+            average_fps,
+            one_percent_low,
+            p50,
+            p95,
+            p99,
+            percentile(&update_ms, 0.95),
+            percentile(&draw_ms, 0.95),
+            max_enemies,
+            max_projectiles,
+            max_particles,
+            max_hazards,
+            boss_seen,
+        );
+        if let Some(parent) = csv_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        std::fs::write(&csv_path, csv)?;
+        std::fs::write(&report_path, report)?;
+        Ok((csv_path, report_path))
+    }
+}
+
+fn percentile(values: &[f64], fraction: f64) -> f64 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let index = ((sorted.len() - 1) as f64 * fraction.clamp(0.0, 1.0)).round() as usize;
+    sorted[index]
+}
+
+fn quality_slug(quality: Quality) -> &'static str {
+    match quality {
+        Quality::Low => "low",
+        Quality::Medium => "medium",
+        Quality::High => "high",
+        Quality::Ultra => "ultra",
+    }
 }
 
 impl SoundBank {
@@ -221,6 +517,12 @@ enum Screen {
     Profile {
         origin: MenuOrigin,
     },
+    Loadout {
+        character: CharacterKind,
+        selected_item: usize,
+        scroll: usize,
+        slot: usize,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -245,6 +547,21 @@ async fn main() {
         .as_ref()
         .map(|path| MetaProgress::load(path))
         .unwrap_or_default();
+    let loadout_path = save_path
+        .as_ref()
+        .map(|path| path.with_file_name("loadout.txt"));
+    let mut loadout = loadout_path
+        .as_ref()
+        .map(|path| GearLoadout::load(path, meta.codex_gear))
+        .unwrap_or_default();
+    let presets_path = save_path
+        .as_ref()
+        .map(|path| path.with_file_name("loadout_presets.txt"));
+    let mut loadout_presets = presets_path
+        .as_ref()
+        .map(|path| GearLoadoutPresets::load(path, meta.codex_gear))
+        .unwrap_or_default();
+    let mut selected_preset = 0_usize;
     let mut saved_difficulty = Difficulty::from_index(meta.difficulty as usize);
     let mut saved_mutator = RunMutator::Standard;
 
@@ -258,6 +575,10 @@ async fn main() {
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
     let mut fullscreen = false;
+    let perf_mode = parse_demo().as_deref() == Some("perf");
+    let mut visual_quality = parse_quality();
+    let mut render_target_cache = RenderTargetCache::default();
+    let mut perf_recorder = perf_mode.then(PerfRecorder::new);
     let mut profiler_on = false;
     let mut profile_tab: usize = 0;
     let mut tutorial = TutorialState::new(meta.tutorial_seen);
@@ -320,6 +641,18 @@ async fn main() {
                 simulate(&mut game, &meta, "run");
                 run = Some(game);
                 run_banked = true;
+            }
+            "perf" => {
+                let mut game = Game::new_with_difficulty(
+                    CharacterKind::Ranger,
+                    &meta,
+                    Difficulty::Normal,
+                    0xF2_4B_4E_4E_43_48,
+                );
+                prepare_perf_scenario(&mut game);
+                run = Some(game);
+                run_banked = true;
+                frozen_demo = true;
             }
             "meta" => {
                 meta.gold = 480;
@@ -405,6 +738,10 @@ async fn main() {
         }
         if mq::is_key_pressed(mq::KeyCode::F3) {
             profiler_on = !profiler_on;
+        }
+        if mq::is_key_pressed(mq::KeyCode::F4) {
+            visual_quality = visual_quality.next();
+            toasts.push((format!("Качество графики: {}", visual_quality.label()), 1.8));
         }
         if mq::is_key_pressed(mq::KeyCode::N) {
             music_on = !music_on;
@@ -533,7 +870,11 @@ async fn main() {
                         );
                     }
                     if mq::is_key_pressed(mq::KeyCode::D) && run.is_none() {
-                        run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                        run = Some(Game::new_daily_with_loadout(
+                            current_utc_day_key(),
+                            &meta,
+                            &loadout,
+                        ));
                         run_banked = false;
                         checkpoint = None;
                         checkpoint_saved_wave = None;
@@ -566,12 +907,13 @@ async fn main() {
                     match clicked_action {
                         Some(0) if run.is_none() => {
                             let character = CharacterKind::ALL[*selected];
-                            run = Some(Game::new_with_mutator(
+                            run = Some(Game::new_with_mutator_and_loadout(
                                 character,
                                 &meta,
                                 *difficulty,
                                 saved_mutator,
                                 next_seed(),
+                                &loadout,
                             ));
                             run_banked = false;
                             checkpoint = None;
@@ -581,7 +923,11 @@ async fn main() {
                             }
                         }
                         Some(1) if run.is_none() => {
-                            run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                            run = Some(Game::new_daily_with_loadout(
+                                current_utc_day_key(),
+                                &meta,
+                                &loadout,
+                            ));
                             run_banked = false;
                             checkpoint = None;
                             checkpoint_saved_wave = None;
@@ -614,20 +960,154 @@ async fn main() {
                             message: String::new(),
                             origin: MenuOrigin::Title,
                         };
+                    } else if mq::is_key_pressed(mq::KeyCode::L) {
+                        next_screen = Some(Screen::Loadout {
+                            character: CharacterKind::ALL[*selected],
+                            selected_item: 0,
+                            scroll: 0,
+                            slot: 0,
+                        });
                     } else if pressed_enter() && run.is_none() && next_screen.is_none() {
                         let character = CharacterKind::ALL[*selected];
-                        run = Some(Game::new_with_mutator(
+                        run = Some(Game::new_with_mutator_and_loadout(
                             character,
                             &meta,
                             *difficulty,
                             saved_mutator,
                             next_seed(),
+                            &loadout,
                         ));
                         run_banked = false;
                         checkpoint = None;
                         checkpoint_saved_wave = None;
                         if let Some(path) = run_save_path.as_ref() {
                             RunCheckpoint::clear(path);
+                        }
+                    }
+                }
+            }
+            Screen::Loadout {
+                character,
+                selected_item,
+                scroll,
+                slot,
+            } => {
+                let available: Vec<GearKind> = GearKind::ALL
+                    .iter()
+                    .copied()
+                    .filter(|item| meta.is_gear_discovered(*item))
+                    .collect();
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(Screen::Title {
+                        selected: character.index(),
+                        difficulty: saved_difficulty,
+                    });
+                } else {
+                    if mq::is_key_pressed(mq::KeyCode::Tab) {
+                        *slot = 1 - *slot;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Q) {
+                        selected_preset = (selected_preset + GearLoadoutPresets::COUNT - 1)
+                            % GearLoadoutPresets::COUNT;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::E) {
+                        selected_preset = (selected_preset + 1) % GearLoadoutPresets::COUNT;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::F5) {
+                        if let Some(preset) = loadout_presets.get(selected_preset) {
+                            loadout = *preset;
+                            save_loadout(&loadout, loadout_path.as_deref());
+                            toasts.push((format!("Пресет {} применён", selected_preset + 1), 2.0));
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::F6) {
+                        match loadout_presets.save_preset(selected_preset, &loadout) {
+                            Ok(()) => {
+                                if let Some(path) = presets_path.as_deref() {
+                                    if let Err(error) = loadout_presets.save(path) {
+                                        toasts.push((
+                                            format!("Ошибка сохранения пресета: {error}"),
+                                            3.0,
+                                        ));
+                                    } else {
+                                        toasts.push((
+                                            format!("Пресет {} сохранён", selected_preset + 1),
+                                            2.0,
+                                        ));
+                                    }
+                                }
+                            }
+                            Err(error) => toasts.push((error, 2.0)),
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Key1) {
+                        *slot = 0;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Key2) {
+                        *slot = 1;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
+                        *selected_item = selected_item.saturating_sub(1);
+                    }
+                    if (mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S))
+                        && !available.is_empty()
+                    {
+                        *selected_item = (*selected_item + 1).min(available.len() - 1);
+                    }
+                    if *selected_item < *scroll {
+                        *scroll = *selected_item;
+                    }
+                    if *selected_item >= *scroll + 16 {
+                        *scroll = selected_item.saturating_sub(15);
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::X)
+                        || mq::is_key_pressed(mq::KeyCode::Backspace)
+                    {
+                        let _ = loadout.set(*slot, None, meta.codex_gear);
+                        save_loadout(&loadout, loadout_path.as_deref());
+                    }
+                    if pressed_enter() {
+                        if let Some(item) = available.get(*selected_item).copied() {
+                            match loadout.set(*slot, Some(item), meta.codex_gear) {
+                                Ok(()) => {
+                                    save_loadout(&loadout, loadout_path.as_deref());
+                                    toasts.push((
+                                        format!("{} надет в слот {}", item.name(), *slot + 1),
+                                        2.0,
+                                    ));
+                                }
+                                Err(error) => toasts.push((error, 2.0)),
+                            }
+                        }
+                    }
+                    if let Some(pointer) = pointer_click() {
+                        let p = mq::vec2(pointer.0, pointer.1);
+                        for (index, rect) in loadout_slot_rects(screen_size).iter().enumerate() {
+                            if rect.contains(p) {
+                                *slot = index;
+                            }
+                        }
+                        for (visible, rect) in loadout_item_rects(screen_size).iter().enumerate() {
+                            let index = *scroll + visible;
+                            if rect.contains(p) {
+                                if let Some(item) = available.get(index).copied() {
+                                    *selected_item = index;
+                                    match loadout.set(*slot, Some(item), meta.codex_gear) {
+                                        Ok(()) => {
+                                            save_loadout(&loadout, loadout_path.as_deref());
+                                            toasts.push((
+                                                format!(
+                                                    "{} надет в слот {}",
+                                                    item.name(),
+                                                    *slot + 1
+                                                ),
+                                                2.0,
+                                            ));
+                                        }
+                                        Err(error) => toasts.push((error, 2.0)),
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1082,7 +1562,13 @@ async fn main() {
         let draw_start = mq::get_time();
 
         if let Some(game) = run.as_ref() {
-            draw_run(game, screen_size, muted);
+            draw_run(
+                game,
+                screen_size,
+                muted,
+                visual_quality,
+                &mut render_target_cache,
+            );
             if matches!(game.state, State::Playing) && !tutorial.is_done() {
                 let box_w = (screen_size.x * 0.56).min(640.0);
                 let bx = (screen_size.x - box_w) * 0.5;
@@ -1129,6 +1615,20 @@ async fn main() {
                     codex_scroll,
                     screen_size,
                 ),
+                Screen::Loadout {
+                    character,
+                    selected_item,
+                    scroll,
+                    slot,
+                } => draw_loadout(
+                    &meta,
+                    (*character, (&loadout_presets, selected_preset)),
+                    &loadout,
+                    *selected_item,
+                    *scroll,
+                    *slot,
+                    screen_size,
+                ),
             }
         }
         draw_toasts(&toasts, screen_size);
@@ -1141,7 +1641,32 @@ async fn main() {
                 profiler_update_ms,
                 profiler_draw_ms,
                 run.as_ref(),
+                visual_quality,
             );
+        }
+        if let Some(recorder) = perf_recorder.as_mut() {
+            if recorder.record(
+                mq::get_time(),
+                frame_dt,
+                update_elapsed,
+                draw_elapsed,
+                run.as_ref(),
+                screen_size,
+            ) {
+                match recorder.finish(visual_quality) {
+                    Ok((csv_path, report_path)) => {
+                        eprintln!(
+                            "performance capture saved: {} and {}",
+                            csv_path.display(),
+                            report_path.display()
+                        );
+                    }
+                    Err(error) => {
+                        eprintln!("performance capture failed: {error}");
+                    }
+                }
+                break;
+            }
         }
 
         mq::next_frame().await;
@@ -1183,11 +1708,82 @@ fn save_meta(meta: &MetaProgress, path: Option<&std::path::Path>) {
     }
 }
 
+fn save_loadout(loadout: &GearLoadout, path: Option<&std::path::Path>) {
+    if let Some(path) = path {
+        let _ = loadout.save(path);
+    }
+}
+
 /// `--demo run|levelup|boss|gameover|victory|meta` открывает готовый экран.
 fn parse_demo() -> Option<String> {
     let args: Vec<String> = std::env::args().collect();
     let index = args.iter().position(|arg| arg == "--demo")?;
     args.get(index + 1).cloned()
+}
+
+/// Static, deterministic draw-load fixture: 112 enemies, one real boss, and
+/// a full visual particle burst. It uses a separate presentation RNG and
+/// leaves the gameplay RNG and saved profile untouched.
+fn prepare_perf_scenario(game: &mut Game) {
+    game.wave = 30;
+    game.enemies.clear();
+    game.boss = None;
+    game.bullets.clear();
+    game.enemy_bullets.clear();
+    game.hazards.clear();
+    game.mines.clear();
+    game.boss_beams.clear();
+    game.particles.clear();
+
+    let enemy_kinds = [
+        EnemyKind::Chaser,
+        EnemyKind::Runner,
+        EnemyKind::Tank,
+        EnemyKind::Elite,
+        EnemyKind::EmberHound,
+        EnemyKind::BriarGuard,
+        EnemyKind::FrostWisp,
+        EnemyKind::RiftStalker,
+        EnemyKind::ArchiveSentinel,
+        EnemyKind::CrimsonDuelist,
+    ];
+    for index in 0..112 {
+        let angle = index as f32 * 2.399_963_1;
+        let ring = 220.0 + (index % 7) as f32 * 52.0;
+        let pos = Vec2::new(angle.cos() * ring, angle.sin() * ring * 0.72);
+        let kind = enemy_kinds[index % enemy_kinds.len()];
+        let enemy = Enemy::new(kind, pos, 8.0, 0.0, 0.0);
+        game.enemies.insert(enemy);
+    }
+
+    let archetype = BossArchetype::encounter(game.wave);
+    let mut boss = Enemy::new(
+        EnemyKind::Boss,
+        Vec2::new(0.0, -180.0),
+        18.0 * archetype.profile().hp,
+        0.0,
+        0.0,
+    );
+    boss.boss_archetype = Some(archetype);
+    boss.boss_phase = 3;
+    boss.enraged = true;
+    boss.hazard_timer = 0.0;
+    boss.volley_timer = 0.0;
+    let boss_entity = game.enemies.insert(boss);
+    game.boss = Some(boss_entity);
+
+    let particle_colors = [
+        Rgba::rgb(72, 226, 218),
+        Rgba::rgb(95, 160, 255),
+        Rgba::rgb(190, 110, 255),
+        Rgba::rgb(255, 190, 76),
+    ];
+    let mut visual_rng = Rng::new(0xF2_5649_534C_4F41);
+    game.particles.spawn_burst(
+        Vec2::ZERO,
+        Burst::new(900, 260.0, 4.0, 3.0, &particle_colors),
+        &mut visual_rng,
+    );
 }
 
 /// Гоняем симуляцию синтетическим вводом до нужной ситуации.
@@ -1410,27 +2006,40 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
     );
 }
 
+fn ui_scale(screen: mq::Vec2) -> f32 {
+    visual::Viewport::fit(screen.x.max(1.0), screen.y.max(1.0))
+        .scale
+        .clamp(0.75, 2.0)
+}
+
+fn ui_safe_area_pixels(screen: mq::Vec2) -> f32 {
+    visual::Viewport::fit(screen.x.max(1.0), screen.y.max(1.0)).safe_margin_pixels()
+}
+
 fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
+    let scale = ui_scale(screen);
     let card_x = screen.x * 0.075;
-    let card_w = 430.0;
-    let button_h = 58.0;
-    let gap = 12.0;
+    let card_w = (430.0 * scale).min(screen.x * 0.42);
+    let button_h = 58.0 * scale;
+    let gap = 12.0 * scale;
     let buttons_y = screen.y * 0.36;
     std::array::from_fn(|index| UiRect {
         x: card_x,
-        y: buttons_y + 16.0 + index as f32 * (button_h + gap),
+        y: buttons_y + 16.0 * scale + index as f32 * (button_h + gap),
         w: card_w,
         h: button_h,
     })
 }
 
-fn hero_card_size() -> (f32, f32, f32) {
-    (205.0, 168.0, 12.0)
+fn hero_card_size(screen: mq::Vec2) -> (f32, f32, f32) {
+    let scale = ui_scale(screen);
+    (205.0 * scale, 168.0 * scale, 12.0 * scale)
 }
 
 fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
-    let (card_width, card_height, gap) = hero_card_size();
-    let start_y = screen.y * 0.17;
+    let (card_width, card_height, gap) = hero_card_size(screen);
+    let scale = ui_scale(screen);
+    let start_y = screen.y * 0.15;
     std::array::from_fn(|index| {
         let col = index % 4;
         let row = index / 4;
@@ -1439,7 +2048,7 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
         let start_x = (screen.x - total) / 2.0;
         UiRect {
             x: start_x + col as f32 * (card_width + gap),
-            y: start_y + row as f32 * (card_height + 10.0),
+            y: start_y + row as f32 * (card_height + 10.0 * scale),
             w: card_width,
             h: card_height,
         }
@@ -1447,12 +2056,18 @@ fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
 }
 
 fn title_action_rects(screen: mq::Vec2) -> [UiRect; 5] {
-    let width = 122.0;
-    let height = 26.0;
-    let gap = 10.0;
+    let scale = ui_scale(screen);
+    let width = 122.0 * scale;
+    let height = 40.0 * scale;
+    let gap = 10.0 * scale;
     let total = width * 5.0 + gap * 4.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y - 46.0;
+    let cards_bottom = hero_card_rects(screen)
+        .iter()
+        .map(|rect| rect.y + rect.h)
+        .fold(0.0_f32, f32::max);
+    // Кнопки располагаются сразу под блоком героя и его характеристик.
+    let y = cards_bottom + 145.0 * scale;
     std::array::from_fn(|index| UiRect {
         x: x + index as f32 * (width + gap),
         y,
@@ -1462,16 +2077,17 @@ fn title_action_rects(screen: mq::Vec2) -> [UiRect; 5] {
 }
 
 fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
-    let width = 132.0;
-    let height = 28.0;
+    let scale = ui_scale(screen);
+    let width = 132.0 * scale;
+    let height = 36.0 * scale;
     let back = UiRect {
-        x: screen.x * 0.52 + screen.x * 0.42 - width - 18.0,
-        y: screen.y * 0.13 - 4.0,
+        x: screen.x - screen.x * 0.06 - width,
+        y: screen.y * 0.075,
         w: width,
         h: height,
     };
     let shop = UiRect {
-        x: back.x - width - 12.0,
+        x: back.x - width - 12.0 * scale,
         y: back.y,
         w: width,
         h: height,
@@ -1480,23 +2096,24 @@ fn profile_action_rects(screen: mq::Vec2) -> (UiRect, UiRect) {
 }
 
 fn profile_weapon_rects(screen: mq::Vec2) -> [UiRect; 8] {
+    let scale = ui_scale(screen);
     let left_x = screen.x * 0.06;
     let left_w = screen.x * 0.42;
     let top = screen.y * 0.13;
-    let summary_h = 258.0;
-    let trophy_y = top + summary_h + 16.0;
-    let arms_y = trophy_y + 76.0 + 16.0;
-    let arms_h = (screen.y - 60.0 - arms_y).max(130.0);
-    let column_w = (left_w - 36.0) / 2.0;
-    let row_height = ((arms_h - 44.0) / 4.0).clamp(18.0, 30.0);
+    let summary_h = 258.0 * scale;
+    let trophy_y = top + summary_h + 16.0 * scale;
+    let arms_y = trophy_y + 76.0 * scale + 16.0 * scale;
+    let arms_h = (screen.y - 60.0 * scale - arms_y).max(130.0 * scale);
+    let column_w = (left_w - 36.0 * scale) / 2.0;
+    let row_height = ((arms_h - 44.0 * scale) / 4.0).clamp(18.0 * scale, 30.0 * scale);
     std::array::from_fn(|index| {
         let col = index % 2;
         let row = index / 2;
         UiRect {
-            x: left_x + 12.0 + col as f32 * column_w,
-            y: arms_y + 36.0 + row as f32 * row_height,
-            w: column_w - 6.0,
-            h: row_height - 2.0,
+            x: left_x + 12.0 * scale + col as f32 * column_w,
+            y: arms_y + 36.0 * scale + row as f32 * row_height,
+            w: column_w - 6.0 * scale,
+            h: row_height - 2.0 * scale,
         }
     })
 }
@@ -1546,6 +2163,7 @@ fn draw_menu_background(screen: mq::Vec2, time: f32) {
 }
 
 fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
     let time = mq::get_time() as f32;
     draw_menu_background(screen, time);
     let summary = ProfileSummary::from_meta(meta);
@@ -1555,42 +2173,43 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         "ARENA SURVIVOR",
         screen.x * 0.075,
         screen.y * 0.17,
-        58.0,
+        58.0 * scale,
         mq::WHITE,
     );
     mq::draw_text(
         "ВХОД В ПРОФИЛЬ",
         screen.x * 0.078,
-        screen.y * 0.17 + 34.0,
-        20.0,
+        screen.y * 0.17 + 34.0 * scale,
+        20.0 * scale,
         accent,
     );
     mq::draw_text(
         "процедурная арена • шесть героев • бесконечные волны",
         screen.x * 0.078,
-        screen.y * 0.17 + 60.0,
-        15.0,
+        screen.y * 0.17 + 60.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.55, 0.64, 0.74, 1.0),
     );
 
+    let scale = ui_scale(screen);
     let card_x = screen.x * 0.075;
-    let card_w = 430.0;
-    let button_h = 58.0;
-    let gap = 12.0;
+    let card_w = (430.0 * scale).min(screen.x * 0.42);
+    let button_h = 58.0 * scale;
+    let gap = 12.0 * scale;
     let buttons_y = screen.y * 0.36;
     let button_rects = main_menu_rects(screen);
     panel(
         card_x - 16.0,
-        buttons_y - 20.0,
-        card_w + 32.0,
-        button_h * 4.0 + gap * 3.0 + 40.0,
+        buttons_y - 20.0 * scale,
+        card_w + 32.0 * scale,
+        button_h * 4.0 + gap * 3.0 + 40.0 * scale,
         mq::Color::new(0.25, 0.35, 0.42, 1.0),
     );
     mq::draw_text(
         "ГЛАВНОЕ МЕНЮ",
         card_x,
-        buttons_y - 4.0,
-        14.0,
+        buttons_y - 4.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.62, 0.72, 0.80, 1.0),
     );
 
@@ -1603,13 +2222,19 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.07, 0.10, 0.14, 1.0)
         };
-        mq::draw_rectangle(card_x, y, card_w, button_h, fill);
-        mq::draw_rectangle_lines(
-            card_x,
+        mq::draw_rectangle(
+            button_rects[index].x,
             y,
-            card_w,
+            button_rects[index].w,
             button_h,
-            if active { 2.5 } else { 1.2 },
+            fill,
+        );
+        mq::draw_rectangle_lines(
+            button_rects[index].x,
+            y,
+            button_rects[index].w,
+            button_h,
+            if active { 2.5 * scale } else { 1.2 * scale },
             if active {
                 accent
             } else {
@@ -1617,22 +2242,22 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             },
         );
         if active {
-            mq::draw_rectangle(card_x, y, 6.0, button_h, accent);
+            mq::draw_rectangle(button_rects[index].x, y, 6.0 * scale, button_h, accent);
             let pulse = (time * 3.0).sin() * 0.5 + 0.5;
             mq::draw_rectangle_lines(
-                card_x - 3.0,
-                y - 3.0,
-                card_w + 6.0,
-                button_h + 6.0,
-                1.5,
+                button_rects[index].x - 3.0 * scale,
+                y - 3.0 * scale,
+                button_rects[index].w + 6.0 * scale,
+                button_h + 6.0 * scale,
+                1.5 * scale,
                 fade(accent, 0.18 + pulse * 0.16),
             );
         }
         mq::draw_text(
             format!("{}", index + 1),
-            card_x + 20.0,
-            y + button_h * 0.5 + 7.0,
-            18.0,
+            button_rects[index].x + 20.0 * scale,
+            y + button_h * 0.5 + 7.0 * scale,
+            18.0 * scale,
             if active {
                 accent
             } else {
@@ -1641,9 +2266,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         );
         mq::draw_text(
             *option,
-            card_x + 58.0,
-            y + button_h * 0.5 + 8.0,
-            24.0,
+            button_rects[index].x + 58.0 * scale,
+            y + button_h * 0.5 + 8.0 * scale,
+            24.0 * scale,
             if active {
                 mq::WHITE
             } else {
@@ -1653,9 +2278,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
         if *option == "ВЫХОД" {
             mq::draw_text(
                 "закрыть игру",
-                card_x + card_w - 132.0,
-                y + button_h * 0.5 + 6.0,
-                13.0,
+                button_rects[index].x + button_rects[index].w - 132.0 * scale,
+                y + button_h * 0.5 + 6.0 * scale,
+                13.0 * scale,
                 mq::Color::new(0.55, 0.58, 0.64, 1.0),
             );
         }
@@ -1665,32 +2290,33 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
     let info_x = screen.x * 0.56;
     let info_y = screen.y * 0.26;
     let info_w = screen.x * 0.36;
+    let info_h = 250.0 * scale;
     panel(
         info_x,
         info_y,
         info_w,
-        250.0,
+        info_h,
         mq::Color::new(0.30, 0.42, 0.50, 1.0),
     );
     mq::draw_text(
         "ПРОФИЛЬ ИГРОКА",
-        info_x + 20.0,
-        info_y + 32.0,
-        18.0,
+        info_x + 20.0 * scale,
+        info_y + 32.0 * scale,
+        18.0 * scale,
         mq::Color::new(0.75, 0.85, 0.92, 1.0),
     );
     mq::draw_text(
         format!("золото: {}", summary.gold),
-        info_x + 20.0,
-        info_y + 62.0,
-        17.0,
+        info_x + 20.0 * scale,
+        info_y + 62.0 * scale,
+        17.0 * scale,
         color(COLOR_COIN),
     );
     mq::draw_text(
         format!("забегов: {}", summary.runs),
-        info_x + 20.0,
-        info_y + 88.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 88.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.78, 0.86, 1.0),
     );
     mq::draw_text(
@@ -1698,9 +2324,9 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             "рекорд: волна {} | убийств {}",
             summary.best_wave, summary.best_kills
         ),
-        info_x + 20.0,
-        info_y + 112.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 112.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.78, 0.86, 1.0),
     );
     mq::draw_text(
@@ -1708,16 +2334,16 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             "достижения: {}/{}",
             summary.achievements, summary.achievements_total
         ),
-        info_x + 20.0,
-        info_y + 142.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 142.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.72, 0.86, 0.80, 1.0),
     );
     progress_bar(
-        info_x + 20.0,
-        info_y + 152.0,
-        info_w - 40.0,
-        10.0,
+        info_x + 20.0 * scale,
+        info_y + 152.0 * scale,
+        info_w - 40.0 * scale,
+        10.0 * scale,
         summary.achievement_percent() as f32 / 100.0,
         mq::Color::new(0.35, 0.86, 0.72, 1.0),
     );
@@ -1726,24 +2352,24 @@ fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
             "герои: {}/{} | трофеи: {}/2",
             summary.heroes, summary.heroes_total, summary.trophies
         ),
-        info_x + 20.0,
-        info_y + 190.0,
-        15.0,
+        info_x + 20.0 * scale,
+        info_y + 190.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.72, 0.78, 0.90, 1.0),
     );
     mq::draw_text(
         format!("версия {}", env!("CARGO_PKG_VERSION")),
-        info_x + 20.0,
-        info_y + 222.0,
-        13.0,
+        info_x + 20.0 * scale,
+        info_y + 222.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.45, 0.52, 0.60, 1.0),
     );
 
     mq::draw_text(
         "W/S или 1-4 — выбор | ENTER — войти | M — звук | F11 — полный экран",
         screen.x * 0.075,
-        screen.y - 26.0,
-        15.0,
+        screen.y - 26.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.48, 0.56, 0.66, 1.0),
     );
 }
@@ -2538,6 +3164,307 @@ fn current_utc_day_key() -> u32 {
     (secs / 86_400) as u32
 }
 
+fn loadout_slot_rects(screen: mq::Vec2) -> [mq::Rect; 2] {
+    let scale = ui_scale(screen);
+    let width = (screen.x * 0.27).min(420.0 * scale);
+    let gap = 18.0 * scale;
+    let start_x = (screen.x - (width * 2.0 + gap)) * 0.5;
+    let y = screen.y * 0.145;
+    [
+        mq::Rect::new(start_x, y, width, 54.0 * scale),
+        mq::Rect::new(start_x + width + gap, y, width, 54.0 * scale),
+    ]
+}
+
+fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
+    let scale = ui_scale(screen);
+    let start_x = screen.x * 0.07;
+    let start_y = screen.y * 0.355;
+    let gap_x = 12.0 * scale;
+    let gap_y = 7.0 * scale;
+    let width = (screen.x * 0.415 - gap_x).max(180.0 * scale);
+    let height = 47.0 * scale;
+    (0..16)
+        .map(|index| {
+            let column = index % 2;
+            let row = index / 2;
+            mq::Rect::new(
+                start_x + column as f32 * (width + gap_x),
+                start_y + row as f32 * (height + gap_y),
+                width,
+                height,
+            )
+        })
+        .collect()
+}
+
+fn draw_loadout(
+    meta: &MetaProgress,
+    hero_preset_state: (CharacterKind, (&GearLoadoutPresets, usize)),
+    loadout: &GearLoadout,
+    selected_item: usize,
+    scroll: usize,
+    slot: usize,
+    screen: mq::Vec2,
+) {
+    let (character, preset_state) = hero_preset_state;
+    mq::clear_background(mq::Color::new(0.025, 0.035, 0.055, 1.0));
+    draw_background_stars(screen);
+    let scale = ui_scale(screen);
+    text_center(
+        "СТАРТОВАЯ ЭКИПИРОВКА",
+        screen.y * 0.075,
+        38.0 * scale,
+        mq::WHITE,
+        screen,
+    );
+    let hero_build_label = format!(
+        "{} · стартовое оружие: {} · метка «СИНЕРГИЯ» — бонус оружия героя",
+        character.name(),
+        character.starting_weapon().name()
+    );
+    text_center(
+        &hero_build_label,
+        screen.y * 0.12,
+        16.0 * scale,
+        mq::Color::new(0.62, 0.72, 0.82, 1.0),
+        screen,
+    );
+    for (index, rect) in loadout_slot_rects(screen).iter().enumerate() {
+        let active = index == slot;
+        let label = loadout.slots[index]
+            .map_or_else(|| "пусто".to_string(), |gear| gear.name().to_string());
+        mq::draw_rectangle(
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if active {
+                mq::Color::new(0.08, 0.25, 0.25, 1.0)
+            } else {
+                mq::Color::new(0.07, 0.10, 0.15, 1.0)
+            },
+        );
+        mq::draw_rectangle_lines(
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if active { 2.5 * scale } else { scale },
+            if active {
+                mq::Color::new(0.35, 0.92, 0.82, 1.0)
+            } else {
+                mq::Color::new(0.28, 0.35, 0.44, 1.0)
+            },
+        );
+        mq::draw_text(
+            format!("СЛОТ {}: {}", index + 1, label),
+            rect.x + 14.0 * scale,
+            rect.y + 33.0 * scale,
+            18.0 * scale,
+            mq::WHITE,
+        );
+    }
+    let (presets, selected_preset) = preset_state;
+    let preset_label = presets
+        .get(selected_preset)
+        .map(|preset| {
+            let first = preset.slots[0].map_or("—", GearKind::name);
+            let second = preset.slots[1].map_or("—", GearKind::name);
+            format!("ПРЕСЕТ {}: {} + {}", selected_preset + 1, first, second)
+        })
+        .unwrap_or_else(|| format!("ПРЕСЕТ {}", selected_preset + 1));
+    mq::draw_text(
+        preset_label,
+        screen.x * 0.07,
+        screen.y * 0.205,
+        13.0 * scale,
+        mq::Color::new(0.90, 0.78, 0.42, 1.0),
+    );
+    let equipped: Vec<GearKind> = loadout.slots.iter().flatten().copied().collect();
+    if let Some(preview) = arena::gear::gear_set_preview(&equipped) {
+        mq::draw_text(
+            format!("КОМПЛЕКТ АКТИВЕН: {}", preview.name),
+            screen.x * 0.07,
+            screen.y * 0.235,
+            15.0 * scale,
+            mq::Color::new(0.42, 0.96, 0.76, 1.0),
+        );
+        mq::draw_text(
+            &preview.effects,
+            screen.x * 0.07,
+            screen.y * 0.255,
+            12.0 * scale,
+            mq::Color::new(0.72, 0.84, 0.82, 1.0),
+        );
+    } else {
+        let hint = if equipped.len() == 1 {
+            "КОМПЛЕКТ: надень второй предмет, чтобы открыть парный бонус"
+        } else {
+            "КОМПЛЕКТ: выбери два предмета — совместимые пары дают особый бонус"
+        };
+        mq::draw_text(
+            hint,
+            screen.x * 0.07,
+            screen.y * 0.245,
+            13.0 * scale,
+            mq::Color::new(0.72, 0.78, 0.88, 1.0),
+        );
+    }
+    let preview = arena::gear::loadout_stat_preview(character, meta, loadout);
+    let base = &preview.base;
+    let equipped = &preview.equipped;
+    let line_one = format!(
+        "HP {:.0} → {:.0} ({:+.0})  |  БРОНЯ {:.1} → {:.1} ({:+.1})  |  МОЩЬ {:.0}% → {:.0}% ({:+.0}%)  |  СКОРОСТЬ {:.0} → {:.0} ({:+.0})",
+        base.max_hp,
+        equipped.max_hp,
+        equipped.max_hp - base.max_hp,
+        base.armor,
+        equipped.armor,
+        equipped.armor - base.armor,
+        base.might * 100.0,
+        equipped.might * 100.0,
+        (equipped.might - base.might) * 100.0,
+        base.move_speed,
+        equipped.move_speed,
+        equipped.move_speed - base.move_speed,
+    );
+    let line_two = format!(
+        "ПЛОЩАДЬ {:.0}% → {:.0}% ({:+.0}%)  |  КД {:.0}% → {:.0}%  |  КРИТ {:.0}% → {:.0}% ({:+.0}%)  |  РЕГЕН {:.1} → {:.1} ({:+.1})",
+        base.area * 100.0,
+        equipped.area * 100.0,
+        (equipped.area - base.area) * 100.0,
+        base.cooldown * 100.0,
+        equipped.cooldown * 100.0,
+        base.crit_chance * 100.0,
+        equipped.crit_chance * 100.0,
+        (equipped.crit_chance - base.crit_chance) * 100.0,
+        base.regen,
+        equipped.regen,
+        equipped.regen - base.regen,
+    );
+    let line_three = format!(
+        "МАГНИТ {:.0}% → {:.0}%  |  УДАЧА {:.0}% → {:.0}%  |  ЗОЛОТО {:.0}% → {:.0}%  |  ОПЫТ {:.0}% → {:.0}%",
+        base.magnet * 100.0,
+        equipped.magnet * 100.0,
+        base.luck * 100.0,
+        equipped.luck * 100.0,
+        base.greed * 100.0,
+        equipped.greed * 100.0,
+        base.growth * 100.0,
+        equipped.growth * 100.0,
+    );
+    mq::draw_text(
+        "СРАВНЕНИЕ СТАРТОВЫХ ХАРАКТЕРИСТИК: БЕЗ ЭКИПИРОВКИ → С ЭКИПИРОВКОЙ",
+        screen.x * 0.07,
+        screen.y * 0.276,
+        11.0 * scale,
+        mq::Color::new(0.90, 0.78, 0.42, 1.0),
+    );
+    mq::draw_text(
+        &line_one,
+        screen.x * 0.07,
+        screen.y * 0.296,
+        10.0 * scale,
+        mq::Color::new(0.76, 0.88, 0.94, 1.0),
+    );
+    mq::draw_text(
+        &line_two,
+        screen.x * 0.07,
+        screen.y * 0.316,
+        10.0 * scale,
+        mq::Color::new(0.76, 0.88, 0.94, 1.0),
+    );
+    mq::draw_text(
+        &line_three,
+        screen.x * 0.07,
+        screen.y * 0.336,
+        10.0 * scale,
+        mq::Color::new(0.76, 0.88, 0.94, 1.0),
+    );
+    let available: Vec<GearKind> = GearKind::ALL
+        .iter()
+        .copied()
+        .filter(|item| meta.is_gear_discovered(*item))
+        .collect();
+    if available.is_empty() {
+        text_center(
+            "Пока нет найденного снаряжения. Отыщи предметы в забегах.",
+            screen.y * 0.48,
+            20.0 * scale,
+            mq::Color::new(0.95, 0.72, 0.38, 1.0),
+            screen,
+        );
+    }
+    for (visible, rect) in loadout_item_rects(screen).iter().enumerate() {
+        let index = scroll + visible;
+        let Some(item) = available.get(index).copied() else {
+            continue;
+        };
+        let active = index == selected_item;
+        mq::draw_rectangle(
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if active {
+                mq::Color::new(0.10, 0.19, 0.22, 1.0)
+            } else {
+                mq::Color::new(0.055, 0.075, 0.11, 0.94)
+            },
+        );
+        mq::draw_rectangle_lines(
+            rect.x,
+            rect.y,
+            rect.w,
+            rect.h,
+            if active { 2.0 * scale } else { 0.8 * scale },
+            if active {
+                mq::Color::new(0.35, 0.92, 0.82, 1.0)
+            } else {
+                mq::Color::new(0.20, 0.28, 0.36, 1.0)
+            },
+        );
+        let recommendation = arena::gear::gear_recommendation(character.starting_weapon(), item);
+        let item_label = if recommendation.is_some() {
+            format!("{:02}. {}  [СИНЕРГИЯ]", index + 1, item.name())
+        } else {
+            format!("{:02}. {}", index + 1, item.name())
+        };
+        mq::draw_text(
+            item_label,
+            rect.x + 12.0 * scale,
+            rect.y + 19.0 * scale,
+            14.0 * scale,
+            if recommendation.is_some() {
+                mq::Color::new(0.52, 0.96, 0.78, 1.0)
+            } else {
+                mq::WHITE
+            },
+        );
+        draw_text_clipped(
+            recommendation.unwrap_or(item.description()),
+            rect.x + 12.0 * scale,
+            rect.y + 37.0 * scale,
+            10.5 * scale,
+            mq::Color::new(0.62, 0.70, 0.79, 1.0),
+            rect.w - 24.0 * scale,
+        );
+    }
+    text_center(
+        &format!(
+            "Герой: {} | Найдено: {}/{} | Q/E пресет | F5 применить | F6 сохранить | 1/2 слот | Enter надеть | X снять | Esc назад",
+            character.name(),
+            available.len(),
+            GearKind::ALL.len()
+        ),
+        screen.y - 28.0 * scale,
+        13.0 * scale,
+        mq::Color::new(0.55, 0.65, 0.75, 1.0),
+        screen,
+    );
+}
+
 fn draw_title(
     meta: &MetaProgress,
     selected: usize,
@@ -2545,26 +3472,28 @@ fn draw_title(
     mutator: RunMutator,
     screen: mq::Vec2,
 ) {
+    let scale = ui_scale(screen);
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
     text_center(
         "ARENA SURVIVOR: DOMINION",
         screen.y * 0.09,
-        48.0,
+        48.0 * scale,
         mq::WHITE,
         screen,
     );
     text_center(
         "выбери героя | собери билд | покори арену",
-        screen.y * 0.09 + 32.0,
-        20.0,
+        screen.y * 0.09 + 32.0 * scale,
+        20.0 * scale,
         mq::Color::new(0.55, 0.65, 0.75, 1.0),
         screen,
     );
 
-    let (card_width, card_height, _gap) = hero_card_size();
+    let scale = ui_scale(screen);
+    let (card_width, card_height, _gap) = hero_card_size(screen);
     let card_rects = hero_card_rects(screen);
-    let start_y = screen.y * 0.17;
+    let start_y = screen.y * 0.15;
 
     for (index, character) in CharacterKind::ALL.iter().enumerate() {
         let x = card_rects[index].x;
@@ -2590,17 +3519,17 @@ fn draw_title(
             y,
             card_width,
             card_height,
-            if active { 3.0 } else { 1.5 },
+            if active { 3.0 * scale } else { 1.5 * scale },
             border,
         );
         if active {
             let pulse = (mq::get_time() as f32 * 3.0).sin() * 0.5 + 0.5;
             mq::draw_rectangle_lines(
-                x - 4.0,
-                y - 4.0,
-                card_width + 8.0,
-                card_height + 8.0,
-                1.0,
+                x - 4.0 * scale,
+                y - 4.0 * scale,
+                card_width + 8.0 * scale,
+                card_height + 8.0 * scale,
+                1.0 * scale,
                 fade(border, 0.18 + pulse * 0.18),
             );
             glow(
@@ -2612,31 +3541,37 @@ fn draw_title(
         }
         draw_hero_icon(
             *character,
-            Vec2::new(x + card_width - 30.0, y + 24.0),
-            26.0,
+            Vec2::new(x + card_width - 30.0 * scale, y + 24.0 * scale),
+            26.0 * scale,
             mq::get_time() as f32 + index as f32,
         );
-        mq::draw_text(format!("{}", index + 1), x + 12.0, y + 26.0, 20.0, border);
+        mq::draw_text(
+            format!("{}", index + 1),
+            x + 12.0 * scale,
+            y + 26.0 * scale,
+            20.0 * scale,
+            border,
+        );
         mq::draw_text(
             character.name(),
-            x + 42.0,
-            y + 26.0,
-            20.0,
+            x + 42.0 * scale,
+            y + 26.0 * scale,
+            20.0 * scale,
             if unlocked { mq::WHITE } else { border },
         );
         draw_text_clipped(
             character.tagline(),
-            x + 12.0,
-            y + 48.0,
-            14.0,
+            x + 12.0 * scale,
+            y + 48.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.62, 0.70, 0.80, 1.0),
             card_width - 64.0,
         );
         mq::draw_text(
             format!("старт: {}", character.starting_weapon().name()),
-            x + 12.0,
-            y + 70.0,
-            15.0,
+            x + 12.0 * scale,
+            y + 70.0 * scale,
+            15.0 * scale,
             color(character.starting_weapon().color()),
         );
         let mut stats = Stats::default();
@@ -2649,24 +3584,24 @@ fn draw_title(
                 stats.armor,
                 stats.might * 100.0
             ),
-            x + 12.0,
-            y + 93.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 93.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
         let signature = arena::hero_traits::HeroTrait::for_character(*character);
         mq::draw_text(
             signature.name,
-            x + 12.0,
-            y + 115.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 115.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.40, 0.88, 0.78, 1.0),
         );
         draw_text_clipped(
             signature.description,
-            x + 12.0,
-            y + 133.0,
-            11.0,
+            x + 12.0 * scale,
+            y + 133.0 * scale,
+            11.0 * scale,
             mq::Color::new(0.62, 0.70, 0.80, 1.0),
             card_width - 24.0,
         );
@@ -2680,16 +3615,16 @@ fn draw_title(
             };
             draw_text_clipped(
                 requirement,
-                x + 12.0,
-                y + 151.0,
-                12.0,
+                x + 12.0 * scale,
+                y + 151.0 * scale,
+                12.0 * scale,
                 mq::Color::new(0.95, 0.68, 0.35, 1.0),
                 card_width - 24.0,
             );
         }
     }
 
-    let diff_y = start_y + card_height * 2.0 + 10.0 + 22.0;
+    let diff_y = start_y + card_height * 2.0 + 32.0 * scale;
     let diff_color = match difficulty {
         Difficulty::Normal => mq::Color::new(0.30, 0.85, 0.80, 1.0),
         Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
@@ -2704,7 +3639,7 @@ fn draw_title(
             mutator.description()
         ),
         diff_y,
-        16.0,
+        16.0 * scale,
         diff_color,
         screen,
     );
@@ -2722,8 +3657,8 @@ fn draw_title(
             daily_diff.name(),
             daily_status
         ),
-        diff_y + 30.0,
-        17.0,
+        diff_y + 30.0 * scale,
+        17.0 * scale,
         mq::WHITE,
         screen,
     );
@@ -2734,8 +3669,8 @@ fn draw_title(
             meta.unlocked_count(),
             Achievement::ALL.len()
         ),
-        diff_y + 58.0,
-        17.0,
+        diff_y + 58.0 * scale,
+        17.0 * scale,
         color(COLOR_COIN),
         screen,
     );
@@ -2745,16 +3680,16 @@ fn draw_title(
                 "рекорд: волна {} | убийств {} | забегов {}",
                 meta.records.best_wave, meta.records.best_kills, meta.records.runs
             ),
-            diff_y + 82.0,
-            15.0,
+            diff_y + 82.0 * scale,
+            15.0 * scale,
             mq::Color::new(0.62, 0.68, 0.78, 1.0),
             screen,
         );
     }
     text_center(
         "долгие цели: слияния • легендарные находки • Кошмар • 10 забегов",
-        diff_y + 105.0,
-        13.0,
+        diff_y + 105.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.72, 0.62, 0.88, 1.0),
         screen,
     );
@@ -2771,9 +3706,9 @@ fn draw_title(
         draw_action_button(actions[index], label, tints[index], false);
     }
     text_center(
-        "1-7 / клик — герой | C — продолжить забег | Enter — старт | Esc — назад",
-        screen.y - 10.0,
-        11.0,
+        "1-7 / клик — герой | L — стартовая экипировка | C — продолжить | Enter — старт | Esc — назад",
+        actions[0].y + actions[0].h + 26.0 * scale,
+        12.0 * scale,
         mq::Color::new(0.45, 0.52, 0.62, 1.0),
         screen,
     );
@@ -2783,25 +3718,33 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
     mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
     draw_background_stars(screen);
 
+    let scale = ui_scale(screen);
     text_center(
         "ПОСТОЯННЫЕ УЛУЧШЕНИЯ",
         screen.y * 0.10,
-        40.0,
+        40.0 * scale,
         mq::WHITE,
         screen,
     );
     text_center(
         &format!("золото: {}", meta.gold),
-        screen.y * 0.10 + 40.0,
-        24.0,
+        screen.y * 0.10 + 40.0 * scale,
+        24.0 * scale,
         color(COLOR_COIN),
         screen,
     );
 
-    let row_height = 43.0;
+    let row_height = 50.0 * scale;
     let start_y = screen.y * 0.20;
-    let left = screen.x * 0.16;
-    let width = screen.x * 0.68;
+    let left = screen.x * 0.12;
+    let width = screen.x * 0.76;
+    panel(
+        left - 18.0 * scale,
+        start_y - 16.0 * scale,
+        width + 36.0 * scale,
+        MetaUpgrade::ALL.len() as f32 * row_height + 30.0 * scale,
+        mq::Color::new(0.95, 0.78, 0.40, 1.0),
+    );
 
     for (index, upgrade) in MetaUpgrade::ALL.iter().enumerate() {
         let y = start_y + index as f32 * row_height;
@@ -2814,45 +3757,57 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.06, 0.07, 0.09, 1.0)
         };
-        mq::draw_rectangle(left, y, width, row_height - 6.0, row_color);
+        mq::draw_rectangle(left, y, width, row_height - 6.0 * scale, row_color);
         if affordable {
             mq::draw_rectangle_lines(
                 left,
                 y,
                 width,
-                row_height - 6.0,
-                1.5,
+                row_height - 6.0 * scale,
+                1.5 * scale,
                 mq::Color::new(0.30, 0.85, 0.80, 0.8),
             );
         }
         mq::draw_text(
             format!("{}", index + 1),
-            left + 12.0,
-            y + 25.0,
-            20.0,
+            left + 12.0 * scale,
+            y + 30.0 * scale,
+            20.0 * scale,
             if affordable {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.35, 0.40, 0.48, 1.0)
             },
         );
-        mq::draw_text(upgrade.name(), left + 44.0, y + 22.0, 19.0, mq::WHITE);
+        mq::draw_text(
+            upgrade.name(),
+            left + 44.0 * scale,
+            y + 25.0 * scale,
+            19.0 * scale,
+            mq::WHITE,
+        );
         mq::draw_text(
             upgrade.description(),
-            left + 44.0,
-            y + 38.0,
-            13.0,
+            left + 44.0 * scale,
+            y + 43.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.62, 0.72, 1.0),
         );
 
         for pip in 0..MetaUpgrade::MAX_LEVEL {
-            let pip_x = left + width * 0.52 + pip as f32 * 15.0;
+            let pip_x = left + width * 0.52 + pip as f32 * 18.0 * scale;
             let pip_color = if pip < level {
                 mq::Color::new(0.30, 0.85, 0.80, 1.0)
             } else {
                 mq::Color::new(0.18, 0.22, 0.28, 1.0)
             };
-            mq::draw_rectangle(pip_x, y + 11.0, 10.0, 18.0, pip_color);
+            mq::draw_rectangle(
+                pip_x,
+                y + 14.0 * scale,
+                12.0 * scale,
+                22.0 * scale,
+                pip_color,
+            );
         }
 
         let label = if maxed {
@@ -2867,12 +3822,13 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
         } else {
             mq::Color::new(0.45, 0.35, 0.30, 1.0)
         };
-        let measured = mq::measure_text(&label, None, 18, 1.0);
+        let font_size = (18.0 * scale).round().clamp(12.0, 36.0) as u16;
+        let measured = mq::measure_text(&label, None, font_size, 1.0);
         mq::draw_text(
             &label,
-            left + width - measured.width - 12.0,
-            y + 27.0,
-            17.0,
+            left + width - measured.width - 12.0 * scale,
+            y + 31.0 * scale,
+            font_size as f32,
             label_color,
         );
     }
@@ -2880,8 +3836,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
     if !message.is_empty() {
         text_center(
             message,
-            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 16.0,
-            19.0,
+            start_y + MetaUpgrade::ALL.len() as f32 * row_height + 18.0 * scale,
+            19.0 * scale,
             color(COLOR_COIN),
             screen,
         );
@@ -2889,8 +3845,8 @@ fn draw_meta_shop(meta: &MetaProgress, message: &str, screen: mq::Vec2) {
 
     text_center(
         "1-0 - купить | TAB / ESC / ENTER - назад",
-        screen.y - 22.0,
-        19.0,
+        screen.y - 22.0 * scale,
+        19.0 * scale,
         mq::Color::new(0.55, 0.62, 0.72, 1.0),
         screen,
     );
@@ -2907,12 +3863,12 @@ fn draw_background_stars(screen: mq::Vec2) {
 
 // ------------------------------------------------------------------- забег
 
-fn draw_weather(game: &Game, screen: Vec2, time: f32) {
+fn draw_weather(game: &Game, screen: Vec2, time: f32, quality: Quality) {
     let biome = biomes::for_wave(game.wave);
     let width = screen.x;
     let height = screen.y;
     let base_y = screen.y * 0.18;
-    for index in 0..72 {
+    for index in 0..quality.weather_budget() {
         let seed = index as f32;
         let depth = 0.35 + (seed % 4.0) * 0.16;
         match biome.kind {
@@ -3030,14 +3986,15 @@ fn draw_weather(game: &Game, screen: Vec2, time: f32) {
     let _ = base_y;
 }
 
-fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
+fn draw_run_scene(game: &Game, screen: mq::Vec2, quality: Quality) {
     let screen_size = to_math(screen);
     mq::clear_background(mq::Color::new(0.02, 0.03, 0.05, 1.0));
-    draw_run_backdrop(screen_size, mq::get_time() as f32);
+    let time = mq::get_time() as f32;
+    draw_run_backdrop(screen_size, time);
     draw_arena(game, screen_size);
     draw_aura(game, screen_size);
     draw_pickups(game, screen_size);
-    draw_particles(game, screen_size);
+    draw_particles(game, screen_size, quality);
     draw_bullets(game, screen_size);
     draw_enemies(game, screen_size);
     draw_enemy_bullets(game, screen_size);
@@ -3047,9 +4004,11 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_orbs(game, screen_size);
     draw_player(game, screen_size);
     draw_float_texts(game, screen_size);
-    draw_weather(game, screen_size, mq::get_time() as f32);
+    draw_weather(game, screen_size, time, quality);
     draw_vignette(screen_size);
+}
 
+fn draw_run_overlay(game: &Game, screen: mq::Vec2, muted: bool) {
     draw_hud(game, screen);
     draw_ability(game, screen);
     draw_minimap(game, screen);
@@ -3069,9 +4028,9 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
         let size = mq::measure_text(text, None, 15, 1.0);
         mq::draw_text(
             text,
-            screen.x - size.width - 22.0,
-            screen.y - 64.0,
-            15.0,
+            screen.x - size.width - ui_safe_area_pixels(screen),
+            screen.y - 64.0 * ui_scale(screen),
+            15.0 * ui_scale(screen),
             mq::Color::new(0.55, 0.55, 0.62, 1.0),
         );
     }
@@ -3085,6 +4044,45 @@ fn draw_run(game: &Game, screen: mq::Vec2, muted: bool) {
         State::Playing => {}
     }
     draw_crosshair();
+}
+
+fn draw_run(
+    game: &Game,
+    screen: mq::Vec2,
+    muted: bool,
+    quality: Quality,
+    render_target_cache: &mut RenderTargetCache,
+) {
+    if quality.render_scale() < 1.0 {
+        let (target_width, target_height) =
+            visual::render_dimensions(screen.x.round() as u32, screen.y.round() as u32, quality);
+        let target = render_target_cache.ensure(target_width, target_height);
+        let base_camera =
+            mq::Camera2D::from_display_rect(mq::Rect::new(0.0, 0.0, screen.x, screen.y));
+        let camera = mq::Camera2D {
+            render_target: Some(target.clone()),
+            ..base_camera
+        };
+        mq::set_camera(&camera);
+        draw_run_scene(game, screen, quality);
+        mq::set_default_camera();
+        mq::draw_texture_ex(
+            &target.texture,
+            0.0,
+            0.0,
+            mq::WHITE,
+            mq::DrawTextureParams {
+                dest_size: Some(mq::Vec2::new(screen.x, screen.y)),
+                flip_y: true,
+                ..Default::default()
+            },
+        );
+    } else {
+        draw_run_scene(game, screen, quality);
+    }
+
+    // HUD and menus always render at native framebuffer resolution.
+    draw_run_overlay(game, screen, muted);
 }
 
 /// Красная рамка при низком HP.
@@ -3137,57 +4135,60 @@ fn pointer_hover(rect: UiRect) -> bool {
 }
 
 fn pause_action_rects(screen: mq::Vec2) -> [UiRect; 4] {
-    let width = 560.0;
-    let height = 330.0;
+    let scale = ui_scale(screen);
+    let width = 560.0 * scale;
+    let height = 330.0 * scale;
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     [
         UiRect {
-            x: x + 20.0,
-            y: y + 98.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 98.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
-            y: y + 130.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 138.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
-            y: y + 162.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 178.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
         UiRect {
-            x: x + 20.0,
-            y: y + 194.0,
-            w: width - 40.0,
-            h: 30.0,
+            x: x + 20.0 * scale,
+            y: y + 218.0 * scale,
+            w: width - 40.0 * scale,
+            h: 36.0 * scale,
         },
     ]
 }
 
 fn meta_shop_row_rects(screen: mq::Vec2) -> Vec<UiRect> {
-    let row_height = 43.0;
+    let scale = ui_scale(screen);
+    let row_height = 50.0 * scale;
     let start_y = screen.y * 0.20;
-    let left = screen.x * 0.16;
-    let width = screen.x * 0.68;
+    let left = screen.x * 0.12;
+    let width = screen.x * 0.76;
     (0..MetaUpgrade::ALL.len())
         .map(|index| UiRect {
             x: left,
             y: start_y + index as f32 * row_height,
             w: width,
-            h: row_height - 6.0,
+            h: row_height - 6.0 * scale,
         })
         .collect()
 }
 
 fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
-    let card_width = 220.0;
-    let card_height = 190.0;
-    let gap = 16.0;
+    let scale = ui_scale(screen);
+    let card_width = 220.0 * scale;
+    let card_height = 190.0 * scale;
+    let gap = 16.0 * scale;
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
     let start_x = (screen.x - total) / 2.0;
     let y = screen.y * 0.36;
@@ -3202,9 +4203,10 @@ fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
 }
 
 fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
-    let card_width = 280.0;
-    let card_height = 170.0;
-    let gap = 24.0;
+    let scale = ui_scale(screen);
+    let card_width = 280.0 * scale;
+    let card_height = 170.0 * scale;
+    let gap = 24.0 * scale;
     let total = card_width * count as f32 + gap * count.saturating_sub(1) as f32;
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
@@ -3219,12 +4221,13 @@ fn level_up_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
 }
 
 fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
-    let width = 156.0;
-    let height = 40.0;
-    let gap = 16.0;
+    let scale = ui_scale(screen);
+    let width = 156.0 * scale;
+    let height = 40.0 * scale;
+    let gap = 16.0 * scale;
     let total = width * 3.0 + gap * 2.0;
     let x = (screen.x - total) / 2.0;
-    let y = screen.y * 0.38 + 224.0;
+    let y = screen.y * 0.38 + 224.0 * scale;
     (
         UiRect {
             x,
@@ -3248,6 +4251,8 @@ fn end_action_rects(screen: mq::Vec2) -> (UiRect, UiRect, UiRect) {
 }
 
 fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
+    let screen = mq::Vec2::new(mq::screen_width(), mq::screen_height());
+    let scale = ui_scale(screen);
     let hover = hot || pointer_hover(rect);
     mq::draw_rectangle(
         rect.x,
@@ -3265,7 +4270,7 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
         rect.y,
         rect.w,
         rect.h,
-        if hover { 2.0 } else { 1.2 },
+        if hover { 2.0 * scale } else { 1.2 * scale },
         if hover {
             accent
         } else {
@@ -3280,12 +4285,13 @@ fn draw_action_button(rect: UiRect, label: &str, accent: mq::Color, hot: bool) {
             2,
         );
     }
-    let measured = mq::measure_text(label, None, 16, 1.0);
+    let font_size = (16.0 * scale).round().clamp(12.0, 36.0) as u16;
+    let measured = mq::measure_text(label, None, font_size, 1.0);
     mq::draw_text(
         label,
         rect.x + (rect.w - measured.width) / 2.0,
-        rect.y + 26.0,
-        16.0,
+        rect.y + (rect.h + font_size as f32) * 0.5 - 2.0 * scale,
+        font_size as f32,
         if hover {
             mq::WHITE
         } else {
@@ -3302,17 +4308,24 @@ fn draw_pause_screen(screen: mq::Vec2) {
         screen.y,
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    let width = 560.0;
-    let height = 330.0;
+    let scale = ui_scale(screen);
+    let width = 560.0 * scale;
+    let height = 330.0 * scale;
     let x = (screen.x - width) / 2.0;
     let y = (screen.y - height) / 2.0;
     panel(x, y, width, height, mq::Color::new(0.35, 0.85, 0.78, 1.0));
-    mq::draw_text("ПАУЗА", x + 24.0, y + 52.0, 40.0, mq::WHITE);
+    mq::draw_text(
+        "ПАУЗА",
+        x + 24.0 * scale,
+        y + 52.0 * scale,
+        40.0 * scale,
+        mq::WHITE,
+    );
     mq::draw_text(
         "забег сохранён — можно вернуться к охоте",
-        x + 26.0,
-        y + 78.0,
-        14.0,
+        x + 26.0 * scale,
+        y + 78.0 * scale,
+        14.0 * scale,
         mq::Color::new(0.58, 0.68, 0.76, 1.0),
     );
     let buttons = pause_action_rects(screen);
@@ -3327,17 +4340,17 @@ fn draw_pause_screen(screen: mq::Vec2) {
         draw_action_button(rect, label, mq::Color::new(0.35, 0.92, 0.82, 1.0), false);
         mq::draw_text(
             *key,
-            rect.x + rect.w - 64.0,
-            rect.y + 26.0,
-            13.0,
+            rect.x + rect.w - 64.0 * scale,
+            rect.y + rect.h * 0.5 + 5.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.55, 0.72, 0.72, 1.0),
         );
     }
     mq::draw_text(
         "M — звук | F11 — полный экран | клик мышью тоже работает",
-        x + 24.0,
-        y + height - 22.0,
-        13.0,
+        x + 24.0 * scale,
+        y + height - 22.0 * scale,
+        13.0 * scale,
         mq::Color::new(0.62, 0.70, 0.78, 1.0),
     );
 }
@@ -4263,9 +5276,14 @@ fn draw_minimap(game: &Game, screen: mq::Vec2) {
     );
 }
 
-fn draw_particles(game: &Game, screen: Vec2) {
+fn draw_particles(game: &Game, screen: Vec2, quality: Quality) {
     let scale = game.camera.scale(screen);
-    for particle in &game.particles.list {
+    let first_visible = game
+        .particles
+        .list
+        .len()
+        .saturating_sub(quality.particle_budget());
+    for particle in game.particles.list.iter().skip(first_visible) {
         let pos = screen_pos(&game.camera, particle.pos, screen);
         let life = (particle.life / particle.max_life).clamp(0.0, 1.0);
         mq::draw_circle(
@@ -5028,16 +6046,19 @@ fn draw_profiler(
     update_ms: f32,
     draw_ms: f32,
     game: Option<&Game>,
+    quality: Quality,
 ) {
     let fps = if frame_dt > 0.0 {
         (1.0 / frame_dt) as f32
     } else {
         0.0
     };
-    let width = 300.0;
-    let height = 110.0;
-    let x = screen.x - width - 22.0;
-    let y = screen.y - height - 120.0;
+    let scale = ui_scale(screen);
+    let width = 340.0 * scale;
+    let height = 150.0 * scale;
+    let safe = ui_safe_area_pixels(screen);
+    let x = screen.x - width - safe;
+    let y = screen.y - height - safe;
     mq::draw_rectangle(x, y, width, height, mq::Color::new(0.02, 0.03, 0.06, 0.88));
     mq::draw_rectangle_lines(
         x,
@@ -5048,41 +6069,60 @@ fn draw_profiler(
         mq::Color::new(0.35, 0.55, 0.65, 0.9),
     );
     let white = mq::Color::new(0.85, 0.92, 0.98, 1.0);
-    mq::draw_text(format!("FPS {:.0}", fps), x + 10.0, y + 24.0, 17.0, white);
+    mq::draw_text(
+        format!("FPS {:.0}", fps),
+        x + 12.0 * scale,
+        y + 27.0 * scale,
+        18.0 * scale,
+        white,
+    );
     mq::draw_text(
         format!("update {:.2} ms", update_ms),
-        x + 10.0,
-        y + 46.0,
-        15.0,
+        x + 12.0 * scale,
+        y + 52.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.62, 0.86, 0.95, 1.0),
     );
     mq::draw_text(
         format!("draw   {:.2} ms", draw_ms),
-        x + 10.0,
-        y + 66.0,
-        15.0,
+        x + 12.0 * scale,
+        y + 77.0 * scale,
+        15.0 * scale,
         mq::Color::new(0.70, 0.86, 0.70, 1.0),
+    );
+    mq::draw_text(
+        format!(
+            "{} · render {:.0}%",
+            quality.label(),
+            quality.render_scale() * 100.0
+        ),
+        x + 12.0 * scale,
+        y + 127.0 * scale,
+        12.0 * scale,
+        mq::Color::new(0.75, 0.84, 0.96, 1.0),
     );
     if let Some(game) = game {
         mq::draw_text(
             format!(
-                "врагов {} | пуль {} | зон {}",
+                "врагов {} | пуль {} | зон {} | частицы {}",
                 game.enemies.len(),
                 game.bullets.len() + game.enemy_bullets.len(),
-                game.hazards.len()
+                game.hazards.len(),
+                game.particles.len()
             ),
-            x + 10.0,
-            y + 88.0,
-            13.0,
+            x + 12.0 * scale,
+            y + 102.0 * scale,
+            13.0 * scale,
             mq::Color::new(0.60, 0.66, 0.76, 1.0),
         );
     }
 }
 
 fn draw_ability(game: &Game, screen: mq::Vec2) {
-    let x = 22.0;
-    let y = screen.y - 214.0;
-    let size = 56.0;
+    let scale = ui_scale(screen);
+    let x = ui_safe_area_pixels(screen);
+    let y = screen.y - 214.0 * scale;
+    let size = 56.0 * scale;
     let ready = game.ability_ready();
     let accent = if ready {
         mq::Color::new(0.35, 0.95, 0.80, 1.0)
@@ -5118,6 +6158,8 @@ fn draw_ability(game: &Game, screen: mq::Vec2) {
 }
 
 fn draw_hud(game: &Game, screen: mq::Vec2) {
+    let scale = ui_scale(screen);
+    let safe = ui_safe_area_pixels(screen);
     let white = mq::WHITE;
     let dim = mq::Color::new(0.62, 0.68, 0.78, 1.0);
     // Панели HUD: мягкие градиенты сверху и снизу.
@@ -5171,33 +6213,39 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     let biome = biomes::for_wave(game.wave);
-    mq::draw_text(biome.name, 22.0, 84.0, 16.0, color(biome.accent));
+    mq::draw_text(
+        biome.name,
+        safe,
+        84.0 * scale,
+        16.0 * scale,
+        color(biome.accent),
+    );
     let (biome_eff, _) = biome.effect_info();
     mq::draw_text(
         format!("ЭФФЕКТ: {}", biome_eff),
-        22.0,
-        102.0,
-        13.0,
+        safe,
+        102.0 * scale,
+        13.0 * scale,
         fade(color(biome.accent), 0.88),
     );
-    let mut hud_y = 122.0;
+    let mut hud_y = 122.0 * scale;
     let arena_event = arena::arena_events::for_wave(game.wave, biome.kind);
     mq::draw_text(
         format!("СОБЫТИЕ: {}", arena_event.name),
-        22.0,
+        safe,
         hud_y,
-        14.0,
+        14.0 * scale,
         color(biome.accent),
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
     mq::draw_text(
         arena_event.description,
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         mq::Color::new(0.72, 0.78, 0.88, 1.0),
     );
-    hud_y += 19.0;
+    hud_y += 19.0 * scale;
     let contract = &game.contract;
     let contract_line = if contract.completed {
         format!(
@@ -5215,16 +6263,16 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     };
     mq::draw_text(
         &contract_line,
-        22.0,
+        safe,
         hud_y,
-        13.0,
+        13.0 * scale,
         if contract.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.65, 0.73, 0.84, 1.0)
         },
     );
-    hud_y += 18.0;
+    hud_y += 18.0 * scale;
 
     if !game.relics.is_empty() {
         let relic_names = game
@@ -5235,12 +6283,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("РЕЛИКВИИ: {}", relic_names),
-            22.0,
+            safe,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.78, 0.68, 1.0, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         let resonances = game.active_relic_resonances();
         if !resonances.is_empty() {
             let label = resonances
@@ -5250,12 +6298,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 .join(" / ");
             mq::draw_text(
                 format!("РЕЗОНАНС: {}", label),
-                22.0,
+                safe,
                 hud_y,
-                13.0,
+                13.0 * scale,
                 mq::Color::new(0.48, 0.90, 0.82, 1.0),
             );
-            hud_y += 18.0;
+            hud_y += 18.0 * scale;
         }
     }
 
@@ -5275,21 +6323,21 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("ЭКИПИРОВКА: {}", gear_names),
-            22.0,
+            safe,
             hud_y,
-            13.0,
+            13.0 * scale,
             mq::Color::new(0.42, 0.92, 0.72, 1.0),
         );
-        hud_y += 18.0;
+        hud_y += 18.0 * scale;
         if let Some(set_name) = game.active_gear_set_name() {
             mq::draw_text(
                 set_name,
-                22.0,
+                safe,
                 hud_y,
-                12.0,
+                12.0 * scale,
                 mq::Color::new(1.0, 0.78, 0.30, 1.0),
             );
-            hud_y += 17.0;
+            hud_y += 17.0 * scale;
         }
     }
 
@@ -5302,12 +6350,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             .join(" / ");
         mq::draw_text(
             format!("СЛИЯНИЕ: {}", names),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.80, 0.58, 1.0, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let room = &game.secret_room;
@@ -5330,16 +6378,16 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 )
             }
         ),
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         if room.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
             mq::Color::new(0.72, 0.82, 0.94, 1.0)
         },
     );
-    hud_y += 17.0;
+    hud_y += 17.0 * scale;
 
     if game.mutator != RunMutator::Standard {
         mq::draw_text(
@@ -5348,12 +6396,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.mutator.name(),
                 game.mutator.description()
             ),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.95, 0.78, 0.38, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     if game.curse_stacks > 0 {
@@ -5364,12 +6412,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 game.curse_stacks as u32 * 20,
                 game.curse_stacks as u32 * 15
             ),
-            22.0,
+            safe,
             hud_y,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.96, 0.48, 0.56, 1.0),
         );
-        hud_y += 17.0;
+        hud_y += 17.0 * scale;
     }
 
     let trial = &game.realm_trial;
@@ -5385,9 +6433,9 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
                 ""
             }
         ),
-        22.0,
+        safe,
         hud_y,
-        12.0,
+        12.0 * scale,
         if trial.completed {
             mq::Color::new(0.98, 0.82, 0.38, 1.0)
         } else {
@@ -5396,41 +6444,54 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     );
 
     // Здоровье.
-    let hp_width = 250.0;
+    let hp_width = 250.0 * scale;
     mq::draw_rectangle(
-        22.0,
-        20.0,
+        safe,
+        20.0 * scale,
         hp_width,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.08, 0.08, 0.12, 1.0),
     );
     let hp_fill = hp_width * game.hp_fraction();
     draw_vertical_gradient(
-        22.0,
-        20.0,
+        safe,
+        20.0 * scale,
         hp_fill,
-        16.0,
+        16.0 * scale,
         mq::Color::new(0.98, 0.42, 0.38, 1.0),
         mq::Color::new(0.72, 0.14, 0.20, 1.0),
     );
-    mq::draw_rectangle(22.0, 20.0, hp_fill, 4.0, fade(mq::WHITE, 0.22));
+    mq::draw_rectangle(
+        safe,
+        20.0 * scale,
+        hp_fill,
+        4.0 * scale,
+        fade(mq::WHITE, 0.22),
+    );
     if hp_fill > 0.0 {
         mq::draw_circle(
-            22.0 + hp_fill,
-            28.0,
-            3.0,
+            safe + hp_fill,
+            28.0 * scale,
+            3.0 * scale,
             fade(mq::Color::new(1.0, 0.75, 0.60, 1.0), 0.8),
         );
     }
     for tick in 1..5 {
-        let tx = 22.0 + hp_width * tick as f32 / 5.0;
-        mq::draw_line(tx, 20.0, tx, 36.0, 1.0, mq::Color::new(0.0, 0.0, 0.0, 0.35));
+        let tx = safe + hp_width * tick as f32 / 5.0;
+        mq::draw_line(
+            tx,
+            20.0 * scale,
+            tx,
+            36.0 * scale,
+            1.0 * scale,
+            mq::Color::new(0.0, 0.0, 0.0, 0.35),
+        );
     }
     mq::draw_text(
         format!("HP {:.0}/{:.0}", game.player.hp.ceil(), game.player.max_hp),
-        22.0,
-        58.0,
-        20.0,
+        safe,
+        58.0 * scale,
+        20.0 * scale,
         white,
     );
 
@@ -5440,12 +6501,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
     } else {
         format!("ВОЛНА {} / {}", game.wave, WAVES_TO_WIN)
     };
-    let wave_size = mq::measure_text(&wave_text, None, 22, 1.0);
+    let wave_size = mq::measure_text(&wave_text, None, (22.0 * scale) as u16, 1.0);
     mq::draw_text(
         &wave_text,
         (screen.x - wave_size.width) / 2.0,
-        36.0,
-        22.0,
+        36.0 * scale,
+        22.0 * scale,
         white,
     );
     let shown_time = if game.endless {
@@ -5458,35 +6519,41 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         (shown_time / 60.0) as u32,
         (shown_time % 60.0) as u32
     );
-    let timer_size = mq::measure_text(&timer_text, None, 20, 1.0);
+    let timer_size = mq::measure_text(&timer_text, None, (20.0 * scale) as u16, 1.0);
     mq::draw_text(
         &timer_text,
         (screen.x - timer_size.width) / 2.0,
-        62.0,
-        20.0,
+        62.0 * scale,
+        20.0 * scale,
         dim,
     );
 
     // Полоса босса.
     if let Some(fraction) = game.boss_hp_fraction() {
-        let bar_width = screen.x * 0.5;
+        let bar_width = screen.x * 0.5 - safe * 2.0;
         let x = (screen.x - bar_width) / 2.0;
         mq::draw_rectangle(
             x,
-            76.0,
+            76.0 * scale,
             bar_width,
-            12.0,
+            12.0 * scale,
             mq::Color::new(0.10, 0.05, 0.08, 1.0),
         );
         draw_vertical_gradient(
             x,
-            76.0,
+            76.0 * scale,
             bar_width * fraction,
-            12.0,
+            12.0 * scale,
             mq::Color::new(1.0, 0.35, 0.35, 1.0),
             mq::Color::new(0.62, 0.08, 0.18, 1.0),
         );
-        mq::draw_rectangle(x, 76.0, bar_width * fraction, 3.0, fade(mq::WHITE, 0.25));
+        mq::draw_rectangle(
+            x,
+            76.0 * scale,
+            bar_width * fraction,
+            3.0 * scale,
+            fade(mq::WHITE, 0.25),
+        );
         let boss_profile = game
             .boss
             .and_then(|entity| game.enemies.get(entity))
@@ -5499,10 +6566,10 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             let tx = x + bar_width * marker;
             mq::draw_line(
                 tx,
-                75.0,
+                75.0 * scale,
                 tx,
-                89.0,
-                1.6,
+                89.0 * scale,
+                1.6 * scale,
                 mq::Color::new(1.0, 0.92, 0.55, 0.72),
             );
         }
@@ -5513,8 +6580,8 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         mq::draw_text(
             &boss_label,
             x,
-            72.0,
-            15.0,
+            72.0 * scale,
+            15.0 * scale,
             mq::Color::new(1.0, 0.60, 0.56, 1.0),
         );
         if let Some(enemy) = game.boss.and_then(|entity| game.enemies.get(entity)) {
@@ -5530,12 +6597,12 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             } else {
                 mq::Color::new(0.75, 0.78, 0.86, 1.0)
             };
-            let phase_size = mq::measure_text(phase, None, 12, 1.0);
+            let phase_size = mq::measure_text(phase, None, (12.0 * scale) as u16, 1.0);
             mq::draw_text(
                 phase,
                 x + bar_width - phase_size.width,
-                72.0,
-                12.0,
+                72.0 * scale,
+                12.0 * scale,
                 phase_color,
             );
         }
@@ -5548,26 +6615,32 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
         game.gold_earned(),
         game.level
     );
-    let counters_size = mq::measure_text(&counters, None, 18, 1.0);
+    let counters_size = mq::measure_text(&counters, None, (18.0 * scale) as u16, 1.0);
     mq::draw_text(
         &counters,
-        screen.x - counters_size.width - 22.0,
-        34.0,
-        18.0,
+        screen.x - counters_size.width - safe,
+        34.0 * scale,
+        18.0 * scale,
         white,
     );
     let fps = format!("{} fps", mq::get_fps());
-    let fps_size = mq::measure_text(&fps, None, 15, 1.0);
-    mq::draw_text(&fps, screen.x - fps_size.width - 22.0, 56.0, 15.0, dim);
+    let fps_size = mq::measure_text(&fps, None, (15.0 * scale) as u16, 1.0);
+    mq::draw_text(
+        &fps,
+        screen.x - fps_size.width - safe,
+        56.0 * scale,
+        15.0 * scale,
+        dim,
+    );
 
     // Оружие и пассивки: две строки чипов.
-    let mut wx = 22.0;
-    let weapons_y = screen.y - 92.0;
+    let mut wx = safe;
+    let weapons_y = screen.y - 92.0 * scale;
     for weapon in &game.weapons {
         let text = format!("{} {}", weapon.display_name(), weapon.level);
-        let size = mq::measure_text(&text, None, 15, 1.0);
-        let chip_width = size.width + 18.0;
-        if wx + chip_width > screen.x - 20.0 {
+        let size = mq::measure_text(&text, None, (15.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 18.0 * scale;
+        if wx + chip_width > screen.x - safe {
             break;
         }
         let border = if weapon.evolved {
@@ -5579,46 +6652,52 @@ fn draw_hud(game: &Game, screen: mq::Vec2) {
             wx,
             weapons_y,
             chip_width,
-            24.0,
+            24.0 * scale,
             mq::Color::new(0.08, 0.10, 0.14, 0.9),
         );
-        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0, 1.5, border);
-        mq::draw_text(&text, wx + 9.0, weapons_y + 17.0, 15.0, mq::WHITE);
-        wx += chip_width + 7.0;
+        mq::draw_rectangle_lines(wx, weapons_y, chip_width, 24.0 * scale, 1.5 * scale, border);
+        mq::draw_text(
+            &text,
+            wx + 9.0 * scale,
+            weapons_y + 17.0 * scale,
+            15.0 * scale,
+            mq::WHITE,
+        );
+        wx += chip_width + 7.0 * scale;
     }
 
-    let mut px = 22.0;
-    let passives_y = screen.y - 64.0;
+    let mut px = safe;
+    let passives_y = screen.y - 64.0 * scale;
     for passive in game.passives.iter() {
         let text = format!("{} {}", passive.kind.name(), passive.level);
-        let size = mq::measure_text(&text, None, 14, 1.0);
-        let chip_width = size.width + 14.0;
-        if px + chip_width > screen.x - 20.0 {
+        let size = mq::measure_text(&text, None, (14.0 * scale) as u16, 1.0);
+        let chip_width = size.width + 14.0 * scale;
+        if px + chip_width > screen.x - safe {
             break;
         }
         mq::draw_rectangle(
             px,
             passives_y,
             chip_width,
-            22.0,
+            22.0 * scale,
             mq::Color::new(0.07, 0.09, 0.12, 0.9),
         );
         mq::draw_rectangle_lines(
             px,
             passives_y,
             chip_width,
-            22.0,
-            1.0,
+            22.0 * scale,
+            1.0 * scale,
             mq::Color::new(0.35, 0.40, 0.50, 0.9),
         );
         mq::draw_text(
             &text,
-            px + 7.0,
-            passives_y + 16.0,
-            14.0,
+            px + 7.0 * scale,
+            passives_y + 16.0 * scale,
+            14.0 * scale,
             mq::Color::new(0.70, 0.78, 0.88, 1.0),
         );
-        px += chip_width + 7.0;
+        px += chip_width + 7.0 * scale;
     }
 
     let synergies = game.active_synergies();
@@ -5760,9 +6839,10 @@ fn draw_intermission_shop(game: &Game, screen: mq::Vec2) {
         screen,
     );
     if let Some(shop) = &game.shop {
-        let card_width = 220.0;
-        let card_height = 190.0;
-        let gap = 16.0;
+        let scale = ui_scale(screen);
+        let card_width = 220.0 * scale;
+        let card_height = 190.0 * scale;
+        let gap = 16.0 * scale;
         let total = card_width * shop.offers.len() as f32
             + gap * shop.offers.len().saturating_sub(1) as f32;
         let start_x = (screen.x - total) / 2.0;
@@ -5895,21 +6975,28 @@ fn draw_level_up(game: &Game, choices: &[Choice], screen: mq::Vec2) {
         screen.y,
         mq::Color::new(0.02, 0.02, 0.05, 0.82),
     );
-    text_center("НОВЫЙ УРОВЕНЬ", screen.y * 0.24, 52.0, mq::WHITE, screen);
+    let scale = ui_scale(screen);
+    text_center(
+        "НОВЫЙ УРОВЕНЬ",
+        screen.y * 0.24,
+        52.0 * scale,
+        mq::WHITE,
+        screen,
+    );
     text_center(
         &format!(
             "уровень {} | рероллы {} | R - реролл | S - пропуск (+15 золота)",
             game.level, game.rerolls
         ),
-        screen.y * 0.24 + 30.0,
-        18.0,
+        screen.y * 0.24 + 30.0 * scale,
+        18.0 * scale,
         mq::Color::new(0.60, 0.68, 0.78, 1.0),
         screen,
     );
 
-    let card_width = 280.0;
-    let card_height = 170.0;
-    let gap = 24.0;
+    let card_width = 280.0 * scale;
+    let card_height = 170.0 * scale;
+    let gap = 24.0 * scale;
     let total = card_width * 3.0 + gap * 2.0;
     let start_x = (screen.x - total) / 2.0;
     let card_y = screen.y * 0.36;
@@ -6180,6 +7267,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn performance_percentiles_use_ordered_frame_samples() {
+        let samples = [50.0, 10.0, 30.0, 20.0, 40.0];
+        assert_eq!(percentile(&samples, 0.50), 30.0);
+        assert_eq!(percentile(&samples, 0.95), 50.0);
+        assert_eq!(percentile(&[], 0.95), 0.0);
+    }
+
+    #[test]
+    fn performance_fixture_contains_one_hundred_twelve_enemies_boss_and_particles() {
+        let meta = MetaProgress::default();
+        let mut game =
+            Game::new_with_difficulty(CharacterKind::Ranger, &meta, Difficulty::Normal, 42);
+        prepare_perf_scenario(&mut game);
+
+        assert_eq!(game.enemies.len(), 113);
+        assert!(game.boss.is_some());
+        assert_eq!(game.particles.len(), 900);
+        let boss = game
+            .boss
+            .and_then(|entity| game.enemies.get(entity))
+            .expect("benchmark boss must remain in the enemy slab");
+        assert!(boss.boss_archetype.is_some());
+        assert_eq!(boss.boss_phase, 3);
+    }
+
+    #[test]
+    fn ui_safe_area_uses_physical_pixel_scale() {
+        assert_eq!(ui_safe_area_pixels(mq::Vec2::new(1920.0, 1080.0)), 48.0);
+        assert_eq!(ui_safe_area_pixels(mq::Vec2::new(3840.0, 2160.0)), 96.0);
+    }
+
+    #[test]
     fn merge_edges_accumulates_single_frame_presses() {
         let first = InputState {
             ability: true,
@@ -6201,6 +7320,32 @@ mod tests {
         };
         let pending = merge_edges(pending, &third);
         assert!(pending.ability && pending.toggle_pause);
+    }
+
+    #[test]
+    fn title_layout_stays_inside_supported_desktop_resolutions() {
+        for (width, height) in [(1920.0, 1080.0), (2560.0, 1440.0), (3840.0, 2160.0)] {
+            let screen = mq::Vec2::new(width, height);
+            let cards = hero_card_rects(screen);
+            let actions = title_action_rects(screen);
+            let scale = ui_scale(screen);
+            let cards_bottom = cards
+                .iter()
+                .map(|rect| rect.y + rect.h)
+                .fold(0.0_f32, f32::max);
+
+            assert!(actions[0].y >= cards_bottom + 140.0 * scale);
+            assert!(actions[0].x >= 0.0);
+            assert!(actions[4].x + actions[4].w <= width);
+            assert!(actions[4].y + actions[4].h < height - 40.0 * scale);
+            for pair in actions.windows(2) {
+                assert!(pair[0].x + pair[0].w <= pair[1].x);
+            }
+            for card in cards {
+                assert!(card.x >= 0.0 && card.x + card.w <= width);
+                assert!(card.y >= 0.0 && card.y + card.h <= height);
+            }
+        }
     }
 
     #[test]

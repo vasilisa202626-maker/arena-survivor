@@ -1,5 +1,7 @@
 //! Run-only equipment: two slots with distinct stat hooks and build affinities.
+use crate::characters::CharacterKind;
 use crate::game::{PassiveKind, Stats, WeaponKind};
+use crate::meta::MetaProgress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -600,6 +602,189 @@ impl GearKind {
     }
 }
 
+/// Three independent starter-build presets. Stored outside campaign/run saves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GearLoadoutPresets {
+    presets: [GearLoadout; 3],
+}
+
+impl Default for GearLoadoutPresets {
+    fn default() -> Self {
+        Self {
+            presets: std::array::from_fn(|_| GearLoadout::default()),
+        }
+    }
+}
+
+impl GearLoadoutPresets {
+    pub const COUNT: usize = 3;
+
+    pub fn get(&self, index: usize) -> Option<&GearLoadout> {
+        self.presets.get(index)
+    }
+
+    pub fn save_preset(&mut self, index: usize, loadout: &GearLoadout) -> Result<(), String> {
+        let Some(preset) = self.presets.get_mut(index) else {
+            return Err("Неизвестный пресет экипировки".to_string());
+        };
+        *preset = *loadout;
+        Ok(())
+    }
+
+    pub fn to_text(&self) -> String {
+        let mut text = String::from("loadout_presets_version=1\n");
+        for (index, preset) in self.presets.iter().enumerate() {
+            for (slot, gear) in preset.slots.iter().enumerate() {
+                if let Some(item) = gear {
+                    text.push_str(&format!("preset_{index}_slot_{slot}={}\n", item.index()));
+                }
+            }
+        }
+        text
+    }
+
+    pub fn from_text(text: &str, discovered_mask: u64) -> Self {
+        let mut presets = Self::default();
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let Some(rest) = key.trim().strip_prefix("preset_") else {
+                continue;
+            };
+            let Some((preset_text, slot_text)) = rest.split_once("_slot_") else {
+                continue;
+            };
+            let (Ok(preset_index), Ok(slot_index)) =
+                (preset_text.parse::<usize>(), slot_text.parse::<usize>())
+            else {
+                continue;
+            };
+            let Some(item) = value
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(GearKind::from_index)
+            else {
+                continue;
+            };
+            if let Some(preset) = presets.presets.get_mut(preset_index) {
+                let _ = preset.set(slot_index, Some(item), discovered_mask);
+            }
+        }
+        presets
+    }
+
+    pub fn load(path: &std::path::Path, discovered_mask: u64) -> Self {
+        std::fs::read_to_string(path)
+            .map(|text| Self::from_text(&text, discovered_mask))
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let temporary = path.with_extension("txt.tmp");
+        std::fs::write(&temporary, self.to_text())?;
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        std::fs::rename(temporary, path)
+    }
+}
+
+/// Two-slot starter equipment stored independently from the player's game saves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct GearLoadout {
+    pub slots: [Option<GearKind>; GearKind::MAX_SLOTS],
+}
+
+impl GearLoadout {
+    pub fn set(
+        &mut self,
+        slot: usize,
+        gear: Option<GearKind>,
+        discovered_mask: u64,
+    ) -> Result<(), String> {
+        if slot >= self.slots.len() {
+            return Err("Неизвестный слот экипировки".to_string());
+        }
+        if let Some(item) = gear {
+            if discovered_mask & (1_u64 << item.index()) == 0 {
+                return Err("Сначала найди этот предмет в забеге".to_string());
+            }
+            if self
+                .slots
+                .iter()
+                .enumerate()
+                .any(|(index, equipped)| index != slot && *equipped == Some(item))
+            {
+                return Err("Этот предмет уже надет в другом слоте".to_string());
+            }
+        }
+        self.slots[slot] = gear;
+        Ok(())
+    }
+
+    pub fn to_text(self) -> String {
+        let mut text = String::from("loadout_version=1\n");
+        for (slot, gear) in self.slots.iter().enumerate() {
+            if let Some(item) = gear {
+                text.push_str(&format!("slot_{slot}={}\n", item.index()));
+            }
+        }
+        text
+    }
+
+    pub fn from_text(text: &str, discovered_mask: u64) -> Self {
+        let mut loadout = Self::default();
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            let Some(slot) = key
+                .trim()
+                .strip_prefix("slot_")
+                .and_then(|suffix| suffix.parse::<usize>().ok())
+            else {
+                continue;
+            };
+            let gear = value
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .and_then(GearKind::from_index);
+            if let Some(item) = gear {
+                let _ = loadout.set(slot, Some(item), discovered_mask);
+            }
+        }
+        loadout
+    }
+
+    pub fn load(path: &std::path::Path, discovered_mask: u64) -> Self {
+        std::fs::read_to_string(path)
+            .map(|text| Self::from_text(&text, discovered_mask))
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)?;
+            }
+        }
+        let temporary = path.with_extension("txt.tmp");
+        std::fs::write(&temporary, self.to_text())?;
+        if path.exists() {
+            std::fs::remove_file(path)?;
+        }
+        std::fs::rename(temporary, path)
+    }
+}
+
 pub fn apply_gear_set(gear: &[GearKind], stats: &mut Stats) -> Option<&'static str> {
     if gear.len() < 2 {
         return None;
@@ -727,6 +912,135 @@ pub fn apply_gear_set(gear: &[GearKind], stats: &mut Stats) -> Option<&'static s
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GearSetPreview {
+    pub name: &'static str,
+    pub effects: String,
+}
+
+/// Returns the exact two-piece bonus for the currently equipped pair.
+/// This is a read-only preview: it never changes the run or any save file.
+pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
+    let mut preview = Stats::default();
+    let name = apply_gear_set(gear, &mut preview)?;
+    let base = Stats::default();
+    let mut effects = Vec::new();
+    let percent = |value: f32| format!("{:+.0}%", value * 100.0);
+    if (preview.might - base.might).abs() > f32::EPSILON {
+        effects.push(format!("{} мощи", percent(preview.might - base.might)));
+    }
+    if (preview.crit_chance - base.crit_chance).abs() > f32::EPSILON {
+        effects.push(format!(
+            "{} крит. шанса",
+            percent(preview.crit_chance - base.crit_chance)
+        ));
+    }
+    if (preview.armor - base.armor).abs() > f32::EPSILON {
+        effects.push(format!("{:+.1} брони", preview.armor - base.armor));
+    }
+    if (preview.max_hp - base.max_hp).abs() > f32::EPSILON {
+        effects.push(format!("{:+.0} макс. HP", preview.max_hp - base.max_hp));
+    }
+    if (preview.move_speed - base.move_speed).abs() > f32::EPSILON {
+        effects.push(format!(
+            "{:+.0} скорости",
+            preview.move_speed - base.move_speed
+        ));
+    }
+    if (preview.cooldown - base.cooldown).abs() > f32::EPSILON {
+        effects.push(format!(
+            "{} перезарядки",
+            percent(base.cooldown - preview.cooldown)
+        ));
+    }
+    if (preview.greed - base.greed).abs() > f32::EPSILON {
+        effects.push(format!("{} золота", percent(preview.greed - base.greed)));
+    }
+    if (preview.area - base.area).abs() > f32::EPSILON {
+        effects.push(format!("{} площади", percent(preview.area - base.area)));
+    }
+    if (preview.regen - base.regen).abs() > f32::EPSILON {
+        effects.push(format!("{:+.1} HP/с", preview.regen - base.regen));
+    }
+    if (preview.magnet - base.magnet).abs() > f32::EPSILON {
+        effects.push(format!("{} магнита", percent(preview.magnet - base.magnet)));
+    }
+    if (preview.luck - base.luck).abs() > f32::EPSILON {
+        effects.push(format!("{} удачи", percent(preview.luck - base.luck)));
+    }
+    Some(GearSetPreview {
+        name,
+        effects: effects.join(" · "),
+    })
+}
+
+
+
+/// Side-by-side start-of-run stats with and without the selected starter gear.
+/// Mirrors Game::recompute_stats for the initial hero, meta upgrades and starting
+/// weapon; future passives, relics, boss rewards and in-run upgrades are excluded.
+#[derive(Debug, Clone)]
+pub struct LoadoutStatPreview {
+    pub base: Stats,
+    pub equipped: Stats,
+    pub set_name: Option<&'static str>,
+}
+
+pub fn loadout_stat_preview(
+    character: CharacterKind,
+    meta: &MetaProgress,
+    loadout: &GearLoadout,
+) -> LoadoutStatPreview {
+    let mut base = Stats::default();
+    meta.apply(&mut base);
+    character.apply(&mut base);
+    crate::hero_traits::HeroTrait::for_character(character).apply(&mut base);
+
+    let mut equipped = base.clone();
+    let items: Vec<GearKind> = loadout.slots.iter().flatten().copied().collect();
+    for item in &items {
+        item.apply(&mut equipped);
+    }
+    let set_name = apply_gear_set(&items, &mut equipped);
+    apply_gear_affinities(&items, &[character.starting_weapon()], &[], &mut equipped);
+
+    LoadoutStatPreview {
+        base,
+        equipped,
+        set_name,
+    }
+}
+
+/// Returns a reason when a gear item activates a real affinity for the hero's
+/// starting weapon. This is a read-only recommendation; it does not alter balance.
+pub fn gear_recommendation(weapon: WeaponKind, item: GearKind) -> Option<&'static str> {
+    match (weapon, item) {
+        (WeaponKind::Pistol, GearKind::PrismLens) => Some("Пистолет: +5% крит. шанса"),
+        (WeaponKind::Pistol, GearKind::StormHarness) => Some("Пистолет: +10 скорости"),
+        (WeaponKind::Shotgun, GearKind::WarDrum) => Some("Дробовик: +5% мощи"),
+        (WeaponKind::Shotgun, GearKind::ObsidianGreaves) => Some("Дробовик: +6% мощи"),
+        (WeaponKind::Orbit, GearKind::AegisCoil) => Some("Орбиты: +1 броня"),
+        (WeaponKind::Orbit, GearKind::CrystalCore) => Some("Орбиты: +8% площади"),
+        (WeaponKind::Orbit, GearKind::FrostMantle) => Some("Орбиты: +0,8 брони"),
+        (WeaponKind::Lightning, GearKind::PrismLens) => Some("Молния: +5% крит. шанса"),
+        (WeaponKind::Lightning, GearKind::ChronoSpindle) => {
+            Some("Молния + пассивка «Удача»: +10% удачи")
+        }
+        (WeaponKind::Lightning, GearKind::StormHarness) => Some("Молния: +10 скорости"),
+        (WeaponKind::Lightning, GearKind::ThunderGauntlet) => Some("Молния: +5% крит. шанса"),
+        (WeaponKind::Aura, GearKind::AegisCoil) => Some("Аура: +1 броня"),
+        (WeaponKind::Aura, GearKind::CrystalCore) => Some("Аура: +8% площади"),
+        (WeaponKind::Aura, GearKind::BastionPlate) => Some("Аура + пассивка «Броня»: +1 броня"),
+        (WeaponKind::Mine, GearKind::VoidRing) => Some("Мины: +8% площади"),
+        (WeaponKind::Boomerang, GearKind::WarDrum) => Some("Бумеранг: +5% мощи"),
+        (WeaponKind::Boomerang, GearKind::PhaseBoots) => Some("Бумеранг: -4% перезарядки"),
+        (WeaponKind::Boomerang, GearKind::TemporalOrb) => {
+            Some("Бумеранг + пассивка «Перезарядка»: -5% перезарядки")
+        }
+        _ => None,
+    }
+}
+
 pub fn apply_gear_affinities(
     gear: &[GearKind],
     weapons: &[WeaponKind],
@@ -821,6 +1135,111 @@ mod tests {
         assert_eq!(GearKind::MAX_SLOTS, 2);
     }
     #[test]
+    fn starter_loadout_is_validated_and_serialized_separately() {
+        let mut loadout = GearLoadout::default();
+        assert!(loadout.set(0, Some(GearKind::WarDrum), 0).is_err());
+        let discovered =
+            (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
+        loadout.set(0, Some(GearKind::WarDrum), discovered).unwrap();
+        loadout
+            .set(1, Some(GearKind::PrismLens), discovered)
+            .unwrap();
+        assert!(loadout.set(1, Some(GearKind::WarDrum), discovered).is_err());
+        let restored = GearLoadout::from_text(&loadout.to_text(), discovered);
+        assert_eq!(restored, loadout);
+        assert_eq!(
+            GearLoadout::from_text(&loadout.to_text(), 0),
+            GearLoadout::default()
+        );
+    }
+
+    #[test]
+    fn starter_loadout_sidecar_roundtrips_without_touching_game_saves() {
+        let directory =
+            std::env::temp_dir().join(format!("arena-loadout-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("loadout.txt");
+        let discovered =
+            (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
+        let mut loadout = GearLoadout::default();
+        loadout.set(0, Some(GearKind::WarDrum), discovered).unwrap();
+        loadout.save(&path).unwrap();
+        assert_eq!(GearLoadout::load(&path, discovered), loadout);
+        assert!(!directory.join("save.txt").exists());
+        assert!(!directory.join("run.txt").exists());
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn loadout_preview_includes_character_trait_meta_and_weapon_affinity() {
+        let mut meta = MetaProgress::default();
+        meta.levels[crate::meta::MetaUpgrade::MaxHp.index()] = 2;
+        let loadout = GearLoadout {
+            slots: [Some(GearKind::PrismLens), None],
+        };
+
+        let preview = loadout_stat_preview(CharacterKind::Ranger, &meta, &loadout);
+
+        assert!((preview.base.max_hp - 120.0).abs() < 0.001);
+        assert!((preview.base.crit_chance - 0.06).abs() < 0.001);
+        assert!((preview.equipped.crit_chance - 0.15).abs() < 0.001);
+        assert!((preview.equipped.area - 1.10).abs() < 0.001);
+        assert_eq!(preview.set_name, None);
+    }
+
+    #[test]
+    fn loadout_preview_includes_exact_pair_set_bonus_without_mutating_base() {
+        let loadout = GearLoadout {
+            slots: [Some(GearKind::WarDrum), Some(GearKind::PrismLens)],
+        };
+
+        let preview =
+            loadout_stat_preview(CharacterKind::Ranger, &MetaProgress::default(), &loadout);
+
+        assert_eq!(preview.set_name, Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ"));
+        assert!((preview.base.might - 1.0).abs() < 0.001);
+        assert!((preview.equipped.might - 1.16).abs() < 0.001);
+        assert!((preview.base.crit_chance - 0.06).abs() < 0.001);
+        assert!((preview.equipped.crit_chance - 0.21).abs() < 0.001);
+    }
+
+    #[test]
+    fn empty_loadout_preview_matches_hero_start_stats() {
+        for character in CharacterKind::ALL {
+            let preview =
+                loadout_stat_preview(character, &MetaProgress::default(), &GearLoadout::default());
+            assert!((preview.base.max_hp - preview.equipped.max_hp).abs() < 0.001);
+            assert!((preview.base.armor - preview.equipped.armor).abs() < 0.001);
+            assert!((preview.base.might - preview.equipped.might).abs() < 0.001);
+            assert_eq!(preview.set_name, None);
+        }
+    }
+
+    #[test]
+    fn every_hero_starting_weapon_has_a_real_gear_recommendation() {
+        let cases = [
+            (WeaponKind::Pistol, GearKind::PrismLens),
+            (WeaponKind::Shotgun, GearKind::WarDrum),
+            (WeaponKind::Orbit, GearKind::AegisCoil),
+            (WeaponKind::Lightning, GearKind::ThunderGauntlet),
+            (WeaponKind::Aura, GearKind::CrystalCore),
+            (WeaponKind::Mine, GearKind::VoidRing),
+            (WeaponKind::Boomerang, GearKind::PhaseBoots),
+        ];
+        for (weapon, item) in cases {
+            assert!(
+                gear_recommendation(weapon, item).is_some(),
+                "missing recommendation for {weapon:?} and {item:?}"
+            );
+        }
+        assert_eq!(
+            gear_recommendation(WeaponKind::Pistol, GearKind::WarDrum),
+            None
+        );
+    }
+
+    #[test]
     fn gear_affinity_requires_the_matching_build_piece() {
         let mut plain = Stats::default();
         apply_gear_affinities(&[GearKind::WarDrum], &[WeaponKind::Pistol], &[], &mut plain);
@@ -845,6 +1264,37 @@ mod tests {
         GearKind::WarDrum.apply(&mut legendary);
         GearKind::WarDrum.apply_quality(ItemRarity::Legendary, &mut legendary);
         assert!(legendary.might > common.might);
+    }
+
+    #[test]
+    fn loadout_presets_roundtrip_and_filter_locked_items() {
+        let discovered =
+            (1_u64 << GearKind::WarDrum.index()) | (1_u64 << GearKind::PrismLens.index());
+        let mut first = GearLoadout::default();
+        first.set(0, Some(GearKind::WarDrum), discovered).unwrap();
+        first.set(1, Some(GearKind::PrismLens), discovered).unwrap();
+        let mut presets = GearLoadoutPresets::default();
+        presets.save_preset(0, &first).unwrap();
+        assert!(presets
+            .save_preset(GearLoadoutPresets::COUNT, &first)
+            .is_err());
+        let restored = GearLoadoutPresets::from_text(&presets.to_text(), discovered);
+        assert_eq!(restored.get(0), Some(&first));
+        assert_eq!(restored.get(1), Some(&GearLoadout::default()));
+        let locked = GearLoadoutPresets::from_text(&presets.to_text(), 0);
+        assert_eq!(locked.get(0), Some(&GearLoadout::default()));
+    }
+
+    #[test]
+    fn gear_set_preview_reports_the_exact_active_bonus_without_mutating_input() {
+        assert!(gear_set_preview(&[GearKind::WarDrum]).is_none());
+        assert!(gear_set_preview(&[]).is_none());
+        let preview = gear_set_preview(&[GearKind::WarDrum, GearKind::PrismLens]).unwrap();
+        assert_eq!(preview.name, "АРСЕНАЛЬНЫЙ КОМПЛЕКТ");
+        assert!(preview.effects.contains("+8% мощи"));
+        assert!(preview.effects.contains("+6% крит. шанса"));
+        let reverse = gear_set_preview(&[GearKind::PrismLens, GearKind::WarDrum]).unwrap();
+        assert_eq!(reverse, preview);
     }
 
     #[test]
