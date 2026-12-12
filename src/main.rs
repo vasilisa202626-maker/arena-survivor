@@ -3179,7 +3179,7 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [mq::Rect; 2] {
 fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
     let scale = ui_scale(screen);
     let start_x = screen.x * 0.07;
-    let start_y = screen.y * 0.265;
+    let start_y = screen.y * 0.33;
     let gap_x = 12.0 * scale;
     let gap_y = 7.0 * scale;
     let width = (screen.x * 0.415 - gap_x).max(180.0 * scale);
@@ -3311,6 +3311,59 @@ fn draw_loadout(
             mq::Color::new(0.72, 0.78, 0.88, 1.0),
         );
     }
+    let preview = arena::gear::loadout_stat_preview(character, meta, loadout);
+    let base = &preview.base;
+    let equipped = &preview.equipped;
+    let line_one = format!(
+        "HP {:.0} → {:.0} ({:+.0})  |  БРОНЯ {:.1} → {:.1} ({:+.1})  |  МОЩЬ {:.0}% → {:.0}% ({:+.0}%)  |  СКОРОСТЬ {:.0} → {:.0} ({:+.0})",
+        base.max_hp,
+        equipped.max_hp,
+        equipped.max_hp - base.max_hp,
+        base.armor,
+        equipped.armor,
+        equipped.armor - base.armor,
+        base.might * 100.0,
+        equipped.might * 100.0,
+        (equipped.might - base.might) * 100.0,
+        base.move_speed,
+        equipped.move_speed,
+        equipped.move_speed - base.move_speed,
+    );
+    let line_two = format!(
+        "ПЛОЩАДЬ {:.0}% → {:.0}% ({:+.0}%)  |  КД {:.0}% → {:.0}%  |  КРИТ {:.0}% → {:.0}% ({:+.0}%)  |  РЕГЕН {:.1} → {:.1} ({:+.1})",
+        base.area * 100.0,
+        equipped.area * 100.0,
+        (equipped.area - base.area) * 100.0,
+        base.cooldown * 100.0,
+        equipped.cooldown * 100.0,
+        base.crit_chance * 100.0,
+        equipped.crit_chance * 100.0,
+        (equipped.crit_chance - base.crit_chance) * 100.0,
+        base.regen,
+        equipped.regen,
+        equipped.regen - base.regen,
+    );
+    mq::draw_text(
+        "СРАВНЕНИЕ СТАРТОВЫХ ХАРАКТЕРИСТИК: БЕЗ ЭКИПИРОВКИ → С ЭКИПИРОВКОЙ",
+        screen.x * 0.07,
+        screen.y * 0.276,
+        11.0 * scale,
+        mq::Color::new(0.90, 0.78, 0.42, 1.0),
+    );
+    mq::draw_text(
+        &line_one,
+        screen.x * 0.07,
+        screen.y * 0.296,
+        10.0 * scale,
+        mq::Color::new(0.76, 0.88, 0.94, 1.0),
+    );
+    mq::draw_text(
+        &line_two,
+        screen.x * 0.07,
+        screen.y * 0.316,
+        10.0 * scale,
+        mq::Color::new(0.76, 0.88, 0.94, 1.0),
+    );
     let available: Vec<GearKind> = GearKind::ALL
         .iter()
         .copied()

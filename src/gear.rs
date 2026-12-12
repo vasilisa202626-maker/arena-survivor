@@ -1,5 +1,7 @@
 //! Run-only equipment: two slots with distinct stat hooks and build affinities.
+use crate::characters::CharacterKind;
 use crate::game::{PassiveKind, Stats, WeaponKind};
+use crate::meta::MetaProgress;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
@@ -972,6 +974,47 @@ pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
     })
 }
 
+
+/// Side-by-side start-of-run stats with and without the selected starter gear.
+/// Mirrors Game::recompute_stats for the initial hero, meta upgrades and starting
+/// weapon; future passives, relics, boss rewards and in-run upgrades are excluded.
+#[derive(Debug, Clone)]
+pub struct LoadoutStatPreview {
+    pub base: Stats,
+    pub equipped: Stats,
+    pub set_name: Option<&'static str>,
+}
+
+pub fn loadout_stat_preview(
+    character: CharacterKind,
+    meta: &MetaProgress,
+    loadout: &GearLoadout,
+) -> LoadoutStatPreview {
+    let mut base = Stats::default();
+    meta.apply(&mut base);
+    character.apply(&mut base);
+    crate::hero_traits::HeroTrait::for_character(character).apply(&mut base);
+
+    let mut equipped = base.clone();
+    let items: Vec<GearKind> = loadout.slots.iter().flatten().copied().collect();
+    for item in &items {
+        item.apply(&mut equipped);
+    }
+    let set_name = apply_gear_set(&items, &mut equipped);
+    apply_gear_affinities(
+        &items,
+        &[character.starting_weapon()],
+        &[],
+        &mut equipped,
+    );
+
+    LoadoutStatPreview {
+        base,
+        equipped,
+        set_name,
+    }
+}
+
 /// Returns a reason when a gear item activates a real affinity for the hero's
 /// starting weapon. This is a read-only recommendation; it does not alter balance.
 pub fn gear_recommendation(weapon: WeaponKind, item: GearKind) -> Option<&'static str> {
@@ -1130,6 +1173,57 @@ mod tests {
         assert!(!directory.join("save.txt").exists());
         assert!(!directory.join("run.txt").exists());
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn loadout_preview_includes_character_trait_meta_and_weapon_affinity() {
+        let mut meta = MetaProgress::default();
+        meta.levels[crate::meta::MetaUpgrade::MaxHp.index()] = 2;
+        let loadout = GearLoadout {
+            slots: [Some(GearKind::PrismLens), None],
+        };
+
+        let preview = loadout_stat_preview(CharacterKind::Ranger, &meta, &loadout);
+
+        assert!((preview.base.max_hp - 120.0).abs() < 0.001);
+        assert!((preview.base.crit_chance - 0.06).abs() < 0.001);
+        assert!((preview.equipped.crit_chance - 0.15).abs() < 0.001);
+        assert!((preview.equipped.area - 1.10).abs() < 0.001);
+        assert_eq!(preview.set_name, None);
+    }
+
+    #[test]
+    fn loadout_preview_includes_exact_pair_set_bonus_without_mutating_base() {
+        let loadout = GearLoadout {
+            slots: [Some(GearKind::WarDrum), Some(GearKind::PrismLens)],
+        };
+
+        let preview = loadout_stat_preview(
+            CharacterKind::Ranger,
+            &MetaProgress::default(),
+            &loadout,
+        );
+
+        assert_eq!(preview.set_name, Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ"));
+        assert!((preview.base.might - 1.0).abs() < 0.001);
+        assert!((preview.equipped.might - 1.16).abs() < 0.001);
+        assert!((preview.base.crit_chance - 0.06).abs() < 0.001);
+        assert!((preview.equipped.crit_chance - 0.21).abs() < 0.001);
+    }
+
+    #[test]
+    fn empty_loadout_preview_matches_hero_start_stats() {
+        for character in CharacterKind::ALL {
+            let preview = loadout_stat_preview(
+                character,
+                &MetaProgress::default(),
+                &GearLoadout::default(),
+            );
+            assert!((preview.base.max_hp - preview.equipped.max_hp).abs() < 0.001);
+            assert!((preview.base.armor - preview.equipped.armor).abs() < 0.001);
+            assert!((preview.base.might - preview.equipped.might).abs() < 0.001);
+            assert_eq!(preview.set_name, None);
+        }
     }
 
     #[test]
