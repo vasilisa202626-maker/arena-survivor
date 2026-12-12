@@ -1,0 +1,10 @@
+SPDX-License-Identifier: CC0-1.0
+
+The original SVG reference atlas and its generated vector glyphs in this directory
+are dedicated to the public domain under Creative Commons CC0 1.0 Universal, to
+the extent permitted by law. Where a public-domain dedication is not effective,
+the author grants everyone an irrevocable, royalty-free, worldwide, non-exclusive
+license to use, reproduce, modify, distribute and otherwise exploit the material
+for any purpose, without conditions.
+
+Full license text: https://creativecommons.org/publicdomain/zero/1.0/legalcode
