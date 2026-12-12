@@ -21,6 +21,8 @@ use arena::rng::Rng;
 use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 use arena::tutorial::TutorialState;
+use arena::ui::{BackStack, UiMetrics};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
@@ -28,6 +30,8 @@ use macroquad::text::{load_ttf_font_from_bytes, set_default_font};
 use std::io::Write;
 
 const STEP: f32 = 1.0 / 60.0;
+static CAMERA_SHAKE_ENABLED: AtomicBool = AtomicBool::new(true);
+static REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
 
 fn window_conf() -> mq::Conf {
     let fullscreen = std::env::var("ARENA_FULLSCREEN")
@@ -45,7 +49,7 @@ fn window_conf() -> mq::Conf {
         .unwrap_or(1080)
         .clamp(480, 4320);
     mq::Conf {
-        window_title: "Arena Survivor 9.0.1: V9 Renderer".to_owned(),
+        window_title: "Arena Survivor: Dominion".to_owned(),
         // Обычный режим — 1920x1080; capture/perf могут запросить 2560/3840.
         window_width,
         window_height,
@@ -228,34 +232,49 @@ fn install_cyrillic_font() {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum MenuOrigin {
-    Main,
-    Title,
+enum MenuOrigin { Main, Title }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SettingsOrigin { Main, Title, Pause }
+
+#[derive(Debug, Clone, Copy)]
+struct SettingsDraft {
+    music_enabled: bool,
+    muted: bool,
+    quality: u8,
+    fullscreen: bool,
+    resolution_index: u8,
+    camera_shake: bool,
+    reduced_motion: bool,
+}
+impl SettingsDraft {
+    fn from_meta(meta: &MetaProgress, fullscreen: bool) -> Self {
+        Self {
+            music_enabled: meta.music_enabled,
+            muted: meta.muted,
+            quality: meta.visual_quality.min(3),
+            fullscreen,
+            resolution_index: meta.resolution_index.min(2),
+            camera_shake: meta.camera_shake,
+            reduced_motion: meta.reduced_motion,
+        }
+    }
 }
 
+#[derive(Clone)]
 enum Screen {
-    MainMenu {
-        selected: usize,
-    },
-    Title {
-        selected: usize,
-        difficulty: Difficulty,
-    },
-    MetaShop {
-        message: String,
-        origin: MenuOrigin,
-    },
-    Profile {
-        origin: MenuOrigin,
-    },
+    Splash { elapsed: f32, has_save: bool },
+    MainMenu { selected: usize },
+    Title { selected: usize, difficulty: Difficulty },
+    MetaShop { message: String, origin: MenuOrigin },
+    Profile { origin: MenuOrigin },
     Loadout {
-        selected: usize,
-        slot: usize,
-        page: usize,
-        gear_cursor: usize,
-        difficulty: Difficulty,
-        origin: MenuOrigin,
+        selected: usize, slot: usize, page: usize, gear_cursor: usize,
+        difficulty: Difficulty, origin: MenuOrigin,
     },
+    Settings { selected: usize, draft: SettingsDraft, origin: SettingsOrigin },
+    ConfirmExit { selected: usize },
+    ConfirmLeaveRun { selected: usize },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,7 +302,8 @@ async fn main() {
     let mut saved_difficulty = Difficulty::from_index(meta.difficulty as usize);
     let mut saved_mutator = RunMutator::Standard;
 
-    let mut screen = Screen::MainMenu { selected: 0 };
+    let mut screen = Screen::Splash { elapsed: 0.0, has_save: save_path.as_ref().is_some_and(|p| p.exists()) };
+    let mut navigation: BackStack<Screen> = BackStack::default();
     let mut run: Option<Game> = None;
     let mut run_banked = false;
     let mut clock = FixedTimestep::new(STEP as f64, 5);
@@ -300,7 +320,17 @@ async fn main() {
     });
     let mut cooldowns = SoundCooldowns::default();
     let mut toasts: Vec<(String, f32)> = Vec::new();
-    let mut fullscreen = false;
+    let mut fullscreen = meta.fullscreen;
+    CAMERA_SHAKE_ENABLED.store(meta.camera_shake, Ordering::Relaxed);
+    REDUCED_MOTION.store(meta.reduced_motion, Ordering::Relaxed);
+    if fullscreen { mq::set_fullscreen(true); }
+    if offscreen_size().is_none() {
+        let sizes = [(1920.0, 1080.0), (2560.0, 1440.0), (3840.0, 2160.0)];
+        let (w,h) = sizes[meta.resolution_index.min(2) as usize];
+        if (w - mq::screen_width()).abs() > 1.0 || (h - mq::screen_height()).abs() > 1.0 {
+            mq::request_new_screen_size(w, h);
+        }
+    }
     let mut profiler_on = false;
     let mut profile_tab: usize = 0;
     let mut tutorial = TutorialState::new(meta.tutorial_seen);
@@ -345,12 +375,13 @@ async fn main() {
         .max(1);
     let mut captured = false;
     let mut capture_frames = 0u32;
-    let mut music_on = true;
+    let mut music_on = meta.music_enabled;
     let mut frozen_demo = false;
     bank.start_music(muted, music_on);
 
     // Демо-режим для скриншотов и QA: сразу открывает нужный экран.
     if let Some(demo) = demo_mode.clone() {
+        navigation.clear();
         match demo.as_str() {
             "menu" => {
                 screen = Screen::MainMenu { selected: 0 };
@@ -570,7 +601,9 @@ async fn main() {
 
         if mq::is_key_pressed(mq::KeyCode::F11) {
             fullscreen = !fullscreen;
+            meta.fullscreen = fullscreen;
             mq::set_fullscreen(fullscreen);
+            save_meta(&meta, save_path.as_deref());
         }
         if mq::is_key_pressed(mq::KeyCode::F3) {
             profiler_on = !profiler_on;
@@ -583,6 +616,8 @@ async fn main() {
         }
         if mq::is_key_pressed(mq::KeyCode::N) {
             music_on = !music_on;
+            meta.music_enabled = music_on;
+            save_meta(&meta, save_path.as_deref());
             bank.restart_music(muted, music_on);
             toasts.push((
                 if music_on {
@@ -615,7 +650,15 @@ async fn main() {
         bank.tick(frame_dt_f32, &mut cooldowns);
 
         let mut next_screen: Option<Screen> = None;
+        let mut back_navigation = false;
         match &mut screen {
+            Screen::Splash { elapsed, .. } => {
+                *elapsed += frame_dt as f32;
+                if *elapsed >= 1.05 {
+                    next_screen = Some(Screen::MainMenu { selected: 0 });
+                    back_navigation = true;
+                }
+            }
             Screen::MainMenu { selected } => {
                 if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
                     *selected = menu::step_selection(*selected, -1, menu::MAIN_MENU_OPTIONS.len());
@@ -1148,13 +1191,20 @@ async fn main() {
         }
 
         if let Some(next) = next_screen {
-            screen = next;
+            if back_navigation {
+                screen = next;
+            } else {
+                let previous = std::mem::replace(&mut screen, next);
+                navigation.push(previous);
+            }
         }
 
         let mut leave_run: Option<(usize, Difficulty, LeaveTarget)> = None;
         let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
         if let Some(game) = run.as_mut() {
-            let input = read_run_input(game, screen_size);
+            let input = if matches!(screen, Screen::Settings { .. } | Screen::ConfirmLeaveRun { .. }) {
+                InputState::default()
+            } else { read_run_input(game, screen_size) };
             if had_run && !frozen_demo {
                 pending_edges = merge_edges(pending_edges, &input);
             } else {
@@ -1457,6 +1507,7 @@ async fn main() {
                 codex_tab,
                 codex_selected,
                 codex_scroll,
+                checkpoint.is_some(),
                 screen_size,
             );
             draw_toasts(&toasts, screen_size);
@@ -1871,65 +1922,118 @@ fn progress_bar(x: f32, y: f32, width: f32, height: f32, fraction: f32, fill: mq
     );
 }
 
-fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 4] {
+fn main_menu_rects(screen: mq::Vec2) -> [UiRect; 7] {
     let scale = ui_scale(screen);
-    let card_x = screen.x * 0.075;
-    let card_w = 430.0 * scale;
-    let button_h = 58.0 * scale;
-    let gap = 12.0 * scale;
-    let buttons_y = screen.y * 0.36;
+    let x = screen.x * 0.065;
+    let width = 520.0 * scale;
+    let height = 58.0 * scale;
+    let gap = 10.0 * scale;
+    let y = screen.y * 0.295;
     std::array::from_fn(|index| UiRect {
-        x: card_x,
-        y: buttons_y + 16.0 + index as f32 * (button_h + gap),
-        w: card_w,
-        h: button_h,
+        x, y: y + index as f32 * (height + gap), w: width, h: height,
     })
 }
 
 fn ui_scale(screen: mq::Vec2) -> f32 {
-    (screen.x / 1920.0).min(screen.y / 1080.0).clamp(0.65, 2.0)
+    UiMetrics::fit(screen.x, screen.y).scale
 }
 
 fn hero_card_size(screen: mq::Vec2) -> (f32, f32, f32) {
     let scale = ui_scale(screen);
-    (205.0 * scale, 168.0 * scale, 12.0 * scale)
+    let gap = 12.0 * scale;
+    let width = (screen.x - 96.0 * scale - gap * 6.0) / 7.0;
+    (width, 146.0 * scale, gap)
 }
 
 fn hero_card_rects(screen: mq::Vec2) -> [UiRect; 7] {
     let (card_width, card_height, gap) = hero_card_size(screen);
-    let start_y = screen.y * 0.17;
+    let scale = ui_scale(screen);
+    let start_x = 48.0 * scale;
+    let y = screen.y * 0.625;
+    std::array::from_fn(|index| UiRect {
+        x: start_x + index as f32 * (card_width + gap),
+        y, w: card_width, h: card_height,
+    })
+}
+
+fn title_action_rects(screen: mq::Vec2) -> [UiRect; 3] {
+    let scale = ui_scale(screen);
+    let width = 250.0 * scale;
+    let height = 56.0 * scale;
+    let gap = 18.0 * scale;
+    let total = width * 3.0 + gap * 2.0;
+    let x = (screen.x - total) * 0.5;
+    let y = screen.y * 0.835;
+    std::array::from_fn(|index| UiRect {
+        x: x + index as f32 * (width + gap), y, w: width, h: height,
+    })
+}
+
+fn title_difficulty_rects(screen: mq::Vec2) -> [UiRect; 3] {
+    let scale = ui_scale(screen);
+    let width = 190.0 * scale;
+    let gap = 10.0 * scale;
+    let total = width * 3.0 + gap * 2.0;
+    let x = screen.x * 0.58;
+    let y = screen.y * 0.45;
+    std::array::from_fn(|index| UiRect { x: x + index as f32 * (width + gap), y, w: width, h: 42.0 * scale })
+}
+
+fn title_mutator_rect(screen: mq::Vec2) -> UiRect {
+    let scale = ui_scale(screen);
+    UiRect { x: screen.x * 0.58, y: screen.y * 0.52, w: screen.x * 0.34, h: 62.0 * scale }
+}
+
+fn settings_rects(screen: mq::Vec2) -> [UiRect; 9] {
+    let scale = ui_scale(screen);
+    let x = screen.x * 0.22;
+    let width = screen.x * 0.56;
+    let row_h = 52.0 * scale;
+    let gap = 8.0 * scale;
+    let top = screen.y * 0.245;
     std::array::from_fn(|index| {
-        let col = index % 4;
-        let row = index / 4;
-        let row_count = if row == 0 { 4.0 } else { 3.0 };
-        let total = card_width * row_count + gap * (row_count - 1.0);
-        let start_x = (screen.x - total) / 2.0;
-        UiRect {
-            x: start_x + col as f32 * (card_width + gap),
-            y: start_y + row as f32 * (card_height + 10.0 * ui_scale(screen)),
-            w: card_width,
-            h: card_height,
+        if index < 7 {
+            UiRect { x, y: top + index as f32 * (row_h + gap), w: width, h: row_h }
+        } else {
+            let button_w = (width - 16.0 * scale) * 0.5;
+            UiRect { x: x + (index - 7) as f32 * (button_w + 16.0 * scale), y: screen.y * 0.82, w: button_w, h: 52.0 * scale }
         }
     })
 }
 
-fn title_action_rects(screen: mq::Vec2) -> [UiRect; 6] {
+fn confirmation_rects(screen: mq::Vec2) -> [UiRect; 2] {
     let scale = ui_scale(screen);
-    let width = 132.0 * scale;
-    let height = 38.0 * scale;
-    let gap = 10.0 * scale;
-    let total = width * 6.0 + gap * 5.0;
-    let x = (screen.x - total) / 2.0;
-    // Anchor controls to the two-row hero grid so the 4K composition does not
-    // inherit a huge empty gap from a fixed percentage of the desktop height.
-    let (_, card_height, _) = hero_card_size(screen);
-    let y = screen.y * 0.17 + (card_height + 10.0 * scale) * 2.0 + 145.0 * scale;
-    std::array::from_fn(|index| UiRect {
-        x: x + index as f32 * (width + gap),
-        y,
-        w: width,
-        h: height,
+    let width = 230.0 * scale;
+    let gap = 20.0 * scale;
+    let x = (screen.x - width * 2.0 - gap) * 0.5;
+    let y = screen.y * 0.57;
+    [UiRect {x,y,w:width,h:56.0*scale}, UiRect{x:x+width+gap,y,w:width,h:56.0*scale}]
+}
+
+fn settings_rects(screen: mq::Vec2) -> [UiRect; 9] {
+    let scale = ui_scale(screen);
+    let x = screen.x * 0.22;
+    let width = screen.x * 0.56;
+    let row_h = 52.0 * scale;
+    let gap = 8.0 * scale;
+    let top = screen.y * 0.245;
+    std::array::from_fn(|index| {
+        if index < 7 {
+            UiRect { x, y: top + index as f32 * (row_h + gap), w: width, h: row_h }
+        } else {
+            let button_w = (width - 16.0 * scale) * 0.5;
+            UiRect { x: x + (index - 7) as f32 * (button_w + 16.0 * scale), y: screen.y * 0.82, w: button_w, h: 52.0 * scale }
+        }
     })
+}
+
+fn confirmation_rects(screen: mq::Vec2) -> [UiRect; 2] {
+    let scale = ui_scale(screen);
+    let width = 230.0 * scale;
+    let gap = 20.0 * scale;
+    let x = (screen.x - width * 2.0 - gap) * 0.5;
+    let y = screen.y * 0.57;
+    [UiRect {x,y,w:width,h:56.0*scale}, UiRect{x:x+width+gap,y,w:width,h:56.0*scale}]
 }
 
 fn draw_gear_preview(kind: GearKind, center: Vec2, size: f32, time: f32) {
@@ -2920,208 +3024,41 @@ fn draw_menu_background(screen: mq::Vec2, time: f32) {
     mq::draw_circle(cx, cy, 4.0, mq::Color::new(0.45, 0.95, 0.85, 0.7));
 }
 
-fn draw_main_menu(meta: &MetaProgress, selected: usize, screen: mq::Vec2) {
-    let scale = ui_scale(screen);
-    let time = mq::get_time() as f32;
-    draw_menu_background(screen, time);
-    let summary = ProfileSummary::from_meta(meta);
-    let accent = mq::Color::new(0.35, 0.92, 0.82, 1.0);
-
-    mq::draw_text(
-        "ARENA SURVIVOR",
-        screen.x * 0.075,
-        screen.y * 0.17,
-        58.0 * scale,
-        mq::WHITE,
-    );
-    mq::draw_text(
-        "ВХОД В ПРОФИЛЬ",
-        screen.x * 0.078,
-        screen.y * 0.17 + 34.0 * scale,
-        20.0 * scale,
-        accent,
-    );
-    mq::draw_text(
-        "процедурная арена • шесть героев • бесконечные волны",
-        screen.x * 0.078,
-        screen.y * 0.17 + 60.0 * scale,
-        15.0 * scale,
-        mq::Color::new(0.55, 0.64, 0.74, 1.0),
-    );
-
-    let card_x = screen.x * 0.075;
-    let card_w = 430.0 * scale;
-    let button_h = 58.0 * scale;
-    let gap = 12.0 * scale;
-    let buttons_y = screen.y * 0.36;
-    let button_rects = main_menu_rects(screen);
-    panel(
-        card_x - 16.0 * scale,
-        buttons_y - 20.0 * scale,
-        card_w + 32.0 * scale,
-        button_h * 4.0 + gap * 3.0 + 40.0 * scale,
-        mq::Color::new(0.25, 0.35, 0.42, 1.0),
-    );
-    mq::draw_text(
-        "ГЛАВНОЕ МЕНЮ",
-        card_x,
-        buttons_y - 4.0 * scale,
-        14.0 * scale,
-        mq::Color::new(0.62, 0.72, 0.80, 1.0),
-    );
-
-    for (index, option) in menu::MAIN_MENU_OPTIONS.iter().enumerate() {
-        let y = button_rects[index].y;
-        let hot = pointer_hover(button_rects[index]);
-        let active = index == selected;
-        let fill = if active || hot {
-            mq::Color::new(0.10, 0.24, 0.26, 1.0)
-        } else {
-            mq::Color::new(0.07, 0.10, 0.14, 1.0)
-        };
-        mq::draw_rectangle(card_x, y, card_w, button_h, fill);
-        mq::draw_rectangle_lines(
-            card_x,
-            y,
-            card_w,
-            button_h,
-            if active { 2.5 * scale } else { 1.2 * scale },
-            if active {
-                accent
-            } else {
-                mq::Color::new(0.22, 0.28, 0.34, 1.0)
-            },
-        );
-        if active {
-            mq::draw_rectangle(card_x, y, 6.0 * scale, button_h, accent);
-            let pulse = (time * 3.0).sin() * 0.5 + 0.5;
-            mq::draw_rectangle_lines(
-                card_x - 3.0 * scale,
-                y - 3.0 * scale,
-                card_w + 6.0 * scale,
-                button_h + 6.0 * scale,
-                1.5 * scale,
-                fade(accent, 0.18 + pulse * 0.16),
-            );
+fn draw_main_menu(meta: &MetaProgress, selected: usize, checkpoint_available: bool, screen: mq::Vec2) {
+    let scale=ui_scale(screen);
+    let time=if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32};
+    draw_menu_background(screen,time);
+    let summary=ProfileSummary::from_meta(meta);
+    let accent=mq::Color::new(0.34,0.91,0.82,1.0);
+    mq::draw_text("ARENA",screen.x*0.065,screen.y*0.17,64.0*scale,mq::WHITE);
+    mq::draw_text("SURVIVOR  /  DOMINION",screen.x*0.065,screen.y*0.215,22.0*scale,accent);
+    mq::draw_text("АРЕНА. ВЫБОР. ВЫЖИВАНИЕ.",screen.x*0.067,screen.y*0.245,14.0*scale,mq::Color::new(0.56,0.67,0.78,1.0));
+    let rects=main_menu_rects(screen);
+    panel(rects[0].x-16.0*scale,rects[0].y-28.0*scale,rects[0].w+32.0*scale,rects[6].y+rects[6].h-rects[0].y+48.0*scale,accent);
+    mq::draw_text("ГЛАВНЫЙ МАРШРУТ",rects[0].x+14.0*scale,rects[0].y-8.0*scale,13.0*scale,mq::Color::new(0.59,0.72,0.82,1.0));
+    for (index,label) in menu::MAIN_MENU_OPTIONS.iter().enumerate(){
+        let enabled=index!=1 || checkpoint_available;
+        let tint=if index==6{mq::Color::new(0.85,0.48,0.48,1.0)}else{accent};
+        let hot=index==selected || pointer_hover(rects[index]);
+        draw_action_button(rects[index],label,tint,hot && enabled);
+        if !enabled {
+            mq::draw_rectangle(rects[index].x,rects[index].y,rects[index].w,rects[index].h,fade(mq::BLACK,0.28));
+            mq::draw_text("НЕТ КОНТРОЛЬНОЙ ТОЧКИ",rects[index].x+rects[index].w-208.0*scale,rects[index].y+34.0*scale,10.5*scale,mq::Color::new(0.49,0.56,0.65,1.0));
         }
-        mq::draw_text(
-            format!("{}", index + 1),
-            card_x + 20.0 * scale,
-            y + button_h * 0.5 + 7.0 * scale,
-            18.0 * scale,
-            if active {
-                accent
-            } else {
-                mq::Color::new(0.45, 0.52, 0.60, 1.0)
-            },
-        );
-        mq::draw_text(
-            *option,
-            card_x + 58.0 * scale,
-            y + button_h * 0.5 + 8.0 * scale,
-            24.0 * scale,
-            if active {
-                mq::WHITE
-            } else {
-                mq::Color::new(0.70, 0.76, 0.84, 1.0)
-            },
-        );
-        if *option == "ВЫХОД" {
-            mq::draw_text(
-                "закрыть игру",
-                card_x + card_w - 132.0 * scale,
-                y + button_h * 0.5 + 6.0 * scale,
-                13.0 * scale,
-                mq::Color::new(0.55, 0.58, 0.64, 1.0),
-            );
-        }
+        mq::draw_text(format!("{:02}",index+1),rects[index].x+16.0*scale,rects[index].y+35.0*scale,12.0*scale,fade(tint,0.8));
     }
-
-    // Мини-карточка профиля справа.
-    let info_x = screen.x * 0.56;
-    let info_y = screen.y * 0.26;
-    let info_w = screen.x * 0.36;
-    panel(
-        info_x,
-        info_y,
-        info_w,
-        250.0 * scale,
-        mq::Color::new(0.30, 0.42, 0.50, 1.0),
-    );
-    mq::draw_text(
-        "ПРОФИЛЬ ИГРОКА",
-        info_x + 20.0,
-        info_y + 32.0,
-        18.0,
-        mq::Color::new(0.75, 0.85, 0.92, 1.0),
-    );
-    mq::draw_text(
-        format!("золото: {}", summary.gold),
-        info_x + 20.0,
-        info_y + 62.0,
-        17.0,
-        color(COLOR_COIN),
-    );
-    mq::draw_text(
-        format!("забегов: {}", summary.runs),
-        info_x + 20.0,
-        info_y + 88.0,
-        15.0,
-        mq::Color::new(0.70, 0.78, 0.86, 1.0),
-    );
-    mq::draw_text(
-        format!(
-            "рекорд: волна {} | убийств {}",
-            summary.best_wave, summary.best_kills
-        ),
-        info_x + 20.0,
-        info_y + 112.0,
-        15.0,
-        mq::Color::new(0.70, 0.78, 0.86, 1.0),
-    );
-    mq::draw_text(
-        format!(
-            "достижения: {}/{}",
-            summary.achievements, summary.achievements_total
-        ),
-        info_x + 20.0,
-        info_y + 142.0,
-        15.0,
-        mq::Color::new(0.72, 0.86, 0.80, 1.0),
-    );
-    progress_bar(
-        info_x + 20.0,
-        info_y + 152.0,
-        info_w - 40.0,
-        10.0,
-        summary.achievement_percent() as f32 / 100.0,
-        mq::Color::new(0.35, 0.86, 0.72, 1.0),
-    );
-    mq::draw_text(
-        format!(
-            "герои: {}/{} | трофеи: {}/2",
-            summary.heroes, summary.heroes_total, summary.trophies
-        ),
-        info_x + 20.0,
-        info_y + 190.0,
-        15.0,
-        mq::Color::new(0.72, 0.78, 0.90, 1.0),
-    );
-    mq::draw_text(
-        format!("версия {}", env!("CARGO_PKG_VERSION")),
-        info_x + 20.0,
-        info_y + 222.0,
-        13.0,
-        mq::Color::new(0.45, 0.52, 0.60, 1.0),
-    );
-
-    mq::draw_text(
-        "W/S или 1-4 — выбор | ENTER — войти | M — звук | F11 — полный экран",
-        screen.x * 0.075,
-        screen.y - 26.0,
-        15.0,
-        mq::Color::new(0.48, 0.56, 0.66, 1.0),
-    );
+    let right_x=screen.x*0.64;
+    let right_w=screen.x*0.30;
+    panel(right_x,screen.y*0.245,right_w,screen.y*0.48,mq::Color::new(0.35,0.70,0.76,1.0));
+    mq::draw_text("АРХИВ ЗАБЕГОВ",right_x+24.0*scale,screen.y*0.245+35.0*scale,14.0*scale,mq::Color::new(0.62,0.77,0.86,1.0));
+    draw_hero_icon(CharacterKind::ALL[0],Vec2::new(right_x+right_w*0.5,screen.y*0.245+146.0*scale),100.0*scale,time);
+    mq::draw_text(format!("ЗОЛОТО  {}",summary.gold),right_x+24.0*scale,screen.y*0.245+262.0*scale,17.0*scale,color(COLOR_COIN));
+    mq::draw_text(format!("РЕКОРД  волна {}  /  {} убийств",summary.best_wave,summary.best_kills),right_x+24.0*scale,screen.y*0.245+292.0*scale,14.0*scale,mq::WHITE);
+    mq::draw_text(format!("ДОСТИЖЕНИЯ  {}/{}",summary.achievements,summary.achievements_total),right_x+24.0*scale,screen.y*0.245+324.0*scale,14.0*scale,mq::Color::new(0.72,0.88,0.82,1.0));
+    progress_bar(right_x+24.0*scale,screen.y*0.245+334.0*scale,right_w-48.0*scale,7.0*scale,summary.achievement_percent() as f32/100.0,accent);
+    mq::draw_text(format!("ЕЖЕДНЕВНАЯ СЕРИЯ  {}",summary.daily_streak),right_x+24.0*scale,screen.y*0.245+372.0*scale,13.0*scale,mq::Color::new(0.84,0.75,0.98,1.0));
+    mq::draw_text(format!("{}  •  {}",env!("CARGO_PKG_VERSION"),if checkpoint_available{"продолжение доступно"}else{"новый забег"}),right_x+24.0*scale,screen.y*0.245+406.0*scale,11.0*scale,mq::Color::new(0.48,0.58,0.68,1.0));
+    mq::draw_text("↑/↓ или W/S  •  Tab  •  Enter / Space  •  Esc",rects[0].x,screen.y-28.0*scale,13.0*scale,mq::Color::new(0.54,0.63,0.73,1.0));
 }
 
 fn draw_weapon_glyph(kind: WeaponKind, center: Vec2, size: f32, tint: mq::Color) {
@@ -3823,261 +3760,55 @@ fn current_utc_day_key() -> u32 {
     (secs / 86_400) as u32
 }
 
-fn draw_title(
-    meta: &MetaProgress,
-    selected: usize,
-    difficulty: Difficulty,
-    mutator: RunMutator,
-    screen: mq::Vec2,
-) {
-    let scale = ui_scale(screen);
-    mq::clear_background(mq::Color::new(0.03, 0.04, 0.06, 1.0));
-    draw_background_stars(screen);
-    text_center(
-        "ARENA SURVIVOR: DOMINION",
-        screen.y * 0.085,
-        48.0 * scale,
-        mq::WHITE,
-        screen,
-    );
-    text_center(
-        "выбери героя | собери билд | покори арену",
-        screen.y * 0.085 + 32.0 * scale,
-        20.0 * scale,
-        mq::Color::new(0.55, 0.65, 0.75, 1.0),
-        screen,
-    );
-
-    let (card_width, card_height, _) = hero_card_size(screen);
-    let card_rects = hero_card_rects(screen);
-
-    for (index, character) in CharacterKind::ALL.iter().enumerate() {
-        let rect = card_rects[index];
-        let x = rect.x;
-        let y = rect.y;
-        let active = index == selected;
-        let unlocked = character.is_unlocked(meta);
-        let border = if !unlocked {
-            mq::Color::new(0.30, 0.32, 0.38, 1.0)
-        } else if active {
-            mq::Color::new(0.30, 0.85, 0.80, 1.0)
-        } else {
-            mq::Color::new(0.20, 0.24, 0.30, 1.0)
-        };
-        mq::draw_rectangle(
-            x,
-            y,
-            card_width,
-            card_height,
-            mq::Color::new(0.08, 0.10, 0.15, 1.0),
-        );
-        mq::draw_rectangle_lines(
-            x,
-            y,
-            card_width,
-            card_height,
-            if active { 3.0 * scale } else { 1.5 * scale },
-            border,
-        );
-        if active {
-            let pulse = (mq::get_time() as f32 * 3.0).sin() * 0.5 + 0.5;
-            mq::draw_rectangle_lines(
-                x - 4.0 * scale,
-                y - 4.0 * scale,
-                card_width + 8.0 * scale,
-                card_height + 8.0 * scale,
-                1.0 * scale,
-                fade(border, 0.18 + pulse * 0.18),
-            );
-            glow(
-                Vec2::new(x + card_width * 0.5, y + card_height * 0.5),
-                card_width * 0.45,
-                fade(border, 0.05),
-                3,
-            );
-        }
-        draw_hero_icon(
-            *character,
-            Vec2::new(x + card_width - 30.0 * scale, y + 24.0 * scale),
-            26.0 * scale,
-            mq::get_time() as f32 + index as f32,
-        );
-        mq::draw_text(
-            format!("{}", index + 1),
-            x + 12.0 * scale,
-            y + 26.0 * scale,
-            20.0 * scale,
-            border,
-        );
-        mq::draw_text(
-            character.name(),
-            x + 42.0 * scale,
-            y + 26.0 * scale,
-            20.0 * scale,
-            if unlocked { mq::WHITE } else { border },
-        );
-        draw_text_clipped(
-            character.tagline(),
-            x + 12.0 * scale,
-            y + 48.0 * scale,
-            14.0 * scale,
-            mq::Color::new(0.62, 0.70, 0.80, 1.0),
-            card_width - 64.0 * scale,
-        );
-        mq::draw_text(
-            format!("старт: {}", character.starting_weapon().name()),
-            x + 12.0 * scale,
-            y + 70.0 * scale,
-            15.0 * scale,
-            color(character.starting_weapon().color()),
-        );
-        let mut stats = Stats::default();
-        character.apply(&mut stats);
-        arena::hero_traits::HeroTrait::for_character(*character).apply(&mut stats);
-        mq::draw_text(
-            format!(
-                "HP {:.0} | броня {:.0} | мощь {:.0}%",
-                stats.max_hp,
-                stats.armor,
-                stats.might * 100.0
-            ),
-            x + 12.0 * scale,
-            y + 93.0 * scale,
-            13.0 * scale,
-            mq::Color::new(0.55, 0.62, 0.72, 1.0),
-        );
-        let signature = arena::hero_traits::HeroTrait::for_character(*character);
-        mq::draw_text(
-            signature.name,
-            x + 12.0 * scale,
-            y + 115.0 * scale,
-            13.0 * scale,
-            mq::Color::new(0.40, 0.88, 0.78, 1.0),
-        );
-        draw_text_clipped(
-            signature.description,
-            x + 12.0 * scale,
-            y + 133.0 * scale,
-            11.0 * scale,
-            mq::Color::new(0.62, 0.70, 0.80, 1.0),
-            card_width - 24.0 * scale,
-        );
-        if !unlocked {
-            let requirement = match character {
-                CharacterKind::Arcanist => "открытие: волна 10",
-                CharacterKind::Vanguard => "открытие: победа",
-                CharacterKind::Engineer => "открытие: 3 реликвии",
-                CharacterKind::Chronomancer => "открытие: 3 босса",
-                _ => "",
-            };
-            draw_text_clipped(
-                requirement,
-                x + 12.0 * scale,
-                y + 151.0 * scale,
-                12.0 * scale,
-                mq::Color::new(0.95, 0.68, 0.35, 1.0),
-                card_width - 24.0 * scale,
-            );
-        }
+fn draw_title(meta:&MetaProgress,selected:usize,difficulty:Difficulty,mutator:RunMutator,screen:mq::Vec2){
+    let scale=ui_scale(screen);
+    draw_menu_background(screen,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32});
+    mq::draw_text("ВЫБОР ГЕРОЯ",48.0*scale,74.0*scale,36.0*scale,mq::WHITE);
+    mq::draw_text("СОБЕРИТЕ СТРАТЕГИЮ ПЕРЕД ВЫХОДОМ НА АРЕНУ",50.0*scale,102.0*scale,13.0*scale,mq::Color::new(0.57,0.68,0.79,1.0));
+    let hero=CharacterKind::ALL[selected.min(CharacterKind::ALL.len()-1)];
+    let accent=color(hero.starting_weapon().color());
+    panel(48.0*scale,142.0*scale,screen.x*0.45,screen.y*0.42,accent);
+    draw_hero_icon(hero,Vec2::new(screen.x*0.25,screen.y*0.35),116.0*scale,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32});
+    mq::draw_text(hero.name(),screen.x*0.36,screen.y*0.22,29.0*scale,mq::WHITE);
+    draw_text_clipped(hero.tagline(),screen.x*0.36,screen.y*0.25,15.0*scale,mq::Color::new(0.68,0.77,0.86,1.0),screen.x*0.14);
+    mq::draw_text(format!("СТАРТОВОЕ ОРУЖИЕ  {}",hero.starting_weapon().name()),screen.x*0.36,screen.y*0.30,13.0*scale,accent);
+    let mut stats=Stats::default(); hero.apply(&mut stats); arena::hero_traits::HeroTrait::for_character(hero).apply(&mut stats);
+    mq::draw_text(format!("ЗДОРОВЬЕ  {:.0}",stats.max_hp),screen.x*0.36,screen.y*0.35,13.0*scale,mq::WHITE);
+    mq::draw_text(format!("БРОНЯ  {:.0}    МОЩЬ  {:.0}%",stats.armor,stats.might*100.0),screen.x*0.36,screen.y*0.38,13.0*scale,mq::Color::new(0.74,0.82,0.90,1.0));
+    let tr=arena::hero_traits::HeroTrait::for_character(hero);
+    mq::draw_text(tr.name,screen.x*0.36,screen.y*0.43,14.0*scale,mq::Color::new(0.48,0.91,0.82,1.0));
+    draw_text_clipped(tr.description,screen.x*0.36,screen.y*0.46,12.0*scale,mq::Color::new(0.64,0.73,0.82,1.0),screen.x*0.14);
+    let unlocked=hero.is_unlocked(meta);
+    if !unlocked { mq::draw_text("ГЕРОЙ ЗАКРЫТ",screen.x*0.36,screen.y*0.52,12.0*scale,mq::Color::new(1.0,0.66,0.34,1.0)); }
+    let diff_rects=title_difficulty_rects(screen);
+    for (index,diff) in Difficulty::ALL.iter().enumerate(){
+        let active=*diff==difficulty;
+        let tint=match diff{Difficulty::Normal=>mq::Color::new(0.36,0.90,0.76,1.0),Difficulty::Cursed=>mq::Color::new(0.97,0.73,0.36,1.0),Difficulty::Nightmare=>mq::Color::new(0.96,0.38,0.42,1.0)};
+        draw_action_button(diff_rects[index],diff.name(),tint,active);
     }
-
-    let start_y = screen.y * 0.17;
-    let diff_y = start_y + card_height * 2.0 + 32.0 * scale;
-    let diff_color = match difficulty {
-        Difficulty::Normal => mq::Color::new(0.30, 0.85, 0.80, 1.0),
-        Difficulty::Cursed => mq::Color::new(0.98, 0.75, 0.30, 1.0),
-        Difficulty::Nightmare => mq::Color::new(0.95, 0.35, 0.35, 1.0),
-    };
-    text_center(
-        &format!(
-            "сложность: {} (Q / E) - {} | режим (V): {} ({})",
-            difficulty.name(),
-            difficulty.description(),
-            mutator.name(),
-            mutator.description()
-        ),
-        diff_y,
-        16.0 * scale,
-        diff_color,
-        screen,
-    );
-    let day = current_utc_day_key();
-    let (daily_hero, daily_diff, _) = Game::daily_params(day);
-    let daily_status = if meta.last_daily_day == day {
-        "награда получена"
-    } else {
-        "+150 зол. за победу"
-    };
-    text_center(
-        &format!(
-            "D — ежедневный забег: {}, {}, {}",
-            daily_hero.name(),
-            daily_diff.name(),
-            daily_status
-        ),
-        diff_y + 28.0 * scale,
-        16.0 * scale,
-        mq::WHITE,
-        screen,
-    );
-    text_center(
-        &format!(
-            "золото: {} | достижения: {}/{}",
-            meta.gold,
-            meta.unlocked_count(),
-            Achievement::ALL.len()
-        ),
-        diff_y + 52.0 * scale,
-        16.0 * scale,
-        color(COLOR_COIN),
-        screen,
-    );
-    if meta.records.runs > 0 {
-        text_center(
-            &format!(
-                "рекорд: волна {} | убийств {} | забегов {}",
-                meta.records.best_wave, meta.records.best_kills, meta.records.runs
-            ),
-            diff_y + 75.0 * scale,
-            14.0 * scale,
-            mq::Color::new(0.62, 0.68, 0.78, 1.0),
-            screen,
-        );
+    let mr=title_mutator_rect(screen);
+    panel(mr.x,mr.y,mr.w,mr.h,mq::Color::new(0.72,0.55,0.92,1.0));
+    mq::draw_text(format!("МУТАТОР  {}  [V]",mutator.name()),mr.x+16.0*scale,mr.y+23.0*scale,14.0*scale,mq::Color::new(0.91,0.82,1.0,1.0));
+    draw_text_clipped(mutator.description(),mr.x+16.0*scale,mr.y+43.0*scale,11.5*scale,mq::Color::new(0.68,0.70,0.83,1.0),mr.w-32.0*scale);
+    let day=current_utc_day_key();
+    let (daily_hero,daily_diff,_)=Game::daily_params(day);
+    let daily_state=if meta.last_daily_day==day{"НАГРАДА ПОЛУЧЕНА"}else{"+150 ЗОЛОТА ЗА ПОБЕДУ"};
+    mq::draw_text(format!("ЕЖЕДНЕВНЫЙ ЗАБЕГ  {}  •  {}  •  {}",daily_hero.name(),daily_diff.name(),daily_state),screen.x*0.58,screen.y*0.62,11.5*scale,color(COLOR_COIN));
+    let cards=hero_card_rects(screen);
+    for (index,character) in CharacterKind::ALL.iter().enumerate(){
+        let rect=cards[index]; let active=index==selected; let open=character.is_unlocked(meta);
+        let tint=if active{accent}else if open{mq::Color::new(0.32,0.52,0.63,1.0)}else{mq::Color::new(0.28,0.30,0.36,1.0)};
+        panel(rect.x,rect.y,rect.w,rect.h,tint);
+        if active{mq::draw_rectangle(rect.x,rect.y,5.0*scale,rect.h,accent);}
+        draw_hero_icon(*character,Vec2::new(rect.x+rect.w-24.0*scale,rect.y+26.0*scale),18.0*scale,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32+index as f32});
+        draw_text_clipped(&format!("{}  {}",index+1,character.name()),rect.x+12.0*scale,rect.y+25.0*scale,14.0*scale,if open{mq::WHITE}else{tint},rect.w-44.0*scale);
+        draw_text_clipped(character.tagline(),rect.x+12.0*scale,rect.y+47.0*scale,10.5*scale,mq::Color::new(0.62,0.71,0.80,1.0),rect.w-24.0*scale);
+        mq::draw_text(if open{"ОТКРЫТ"}else{"ЗАКРЫТ"},rect.x+12.0*scale,rect.y+rect.h-14.0*scale,10.5*scale,if open{mq::Color::new(0.40,0.90,0.74,1.0)}else{mq::Color::new(0.94,0.66,0.36,1.0)});
     }
-    text_center(
-        "долгие цели: слияния • легендарные находки • Кошмар • 10 забегов",
-        diff_y + 96.0 * scale,
-        12.0 * scale,
-        mq::Color::new(0.72, 0.62, 0.88, 1.0),
-        screen,
-    );
-    let actions = title_action_rects(screen);
-    let labels = [
-        "ИГРАТЬ",
-        "ЕЖЕДНЕВНО",
-        "ПРОФИЛЬ",
-        "МАСТЕРСКАЯ",
-        "ЭКИПИРОВКА",
-        "НАЗАД",
-    ];
-    let tints = [
-        mq::Color::new(0.35, 0.92, 0.82, 1.0),
-        mq::Color::new(0.98, 0.62, 0.35, 1.0),
-        mq::Color::new(0.55, 0.80, 1.0, 1.0),
-        mq::Color::new(0.95, 0.78, 0.40, 1.0),
-        mq::Color::new(0.55, 0.78, 1.0, 1.0),
-        mq::Color::new(0.70, 0.72, 0.80, 1.0),
-    ];
-    for (index, label) in labels.iter().enumerate() {
-        draw_action_button(actions[index], label, tints[index], false);
-    }
-    text_center(
-        "1-7 / клик — герой | Enter — старт | C — продолжить | Esc — назад",
-        actions[0].y + actions[0].h + 22.0 * scale,
-        11.0 * scale,
-        mq::Color::new(0.45, 0.52, 0.62, 1.0),
-        screen,
-    );
+    let actions=title_action_rects(screen);
+    let labels=["В БОЙ","ЭКИПИРОВКА","НАЗАД"];
+    for i in 0..3{draw_action_button(actions[i],labels[i],if i==0{accent}else{mq::Color::new(0.44,0.68,0.86,1.0)},false);}
+    mq::draw_text("1–7 / клик — герой     Q/E — сложность     V — мутатор     D — ежедневно     C — продолжить     Esc — назад",48.0*scale,screen.y-20.0*scale,11.0*scale,mq::Color::new(0.50,0.59,0.69,1.0));
 }
 
 fn draw_loadout(
@@ -4698,39 +4429,54 @@ fn draw_ui_frame_v9(screen: mq::Vec2) {
 
 #[allow(clippy::too_many_arguments)] // all screen state is passed explicitly
 fn draw_ui_screen(
-    screen: &Screen,
-    meta: &MetaProgress,
-    saved_mutator: RunMutator,
-    profile_tab: usize,
-    codex_tab: CodexTab,
-    codex_selected: usize,
-    codex_scroll: usize,
-    screen_size: mq::Vec2,
-) {
+    screen:&Screen,meta:&MetaProgress,saved_mutator:RunMutator,profile_tab:usize,
+    codex_tab:CodexTab,codex_selected:usize,codex_scroll:usize,
+    checkpoint_available:bool,screen_size:mq::Vec2,
+){
     match screen {
-        Screen::MainMenu { selected } => draw_main_menu(meta, *selected, screen_size),
-        Screen::Title {
-            selected,
-            difficulty,
-        } => draw_title(meta, *selected, *difficulty, saved_mutator, screen_size),
-        Screen::MetaShop { message, .. } => draw_meta_shop(meta, message, screen_size),
-        Screen::Loadout {
-            selected,
-            slot,
-            page,
-            gear_cursor,
-            ..
-        } => draw_loadout(meta, *selected, *slot, *page, *gear_cursor, screen_size),
-        Screen::Profile { .. } => draw_profile(
-            meta,
-            profile_tab,
-            codex_tab,
-            codex_selected,
-            codex_scroll,
-            screen_size,
-        ),
+        Screen::Splash{elapsed,has_save}=>draw_splash(screen_size,*elapsed,*has_save),
+        Screen::MainMenu{selected}=>draw_main_menu(meta,*selected,checkpoint_available,screen_size),
+        Screen::Title{selected,difficulty}=>draw_title(meta,*selected,*difficulty,saved_mutator,screen_size),
+        Screen::MetaShop{message,..}=>draw_meta_shop(meta,message,screen_size),
+        Screen::Loadout{selected,slot,page,gear_cursor,..}=>draw_loadout(meta,*selected,*slot,*page,*gear_cursor,screen_size),
+        Screen::Profile{..}=>draw_profile(meta,profile_tab,codex_tab,codex_selected,codex_scroll,screen_size),
+        Screen::Settings{selected,draft,..}=>draw_settings_screen(*draft,*selected,screen_size,false),
+        Screen::ConfirmExit{selected}=>draw_confirm_dialog(screen_size,"ВЫХОД ИЗ ИГРЫ","Закрыть Arena Survivor? Несохранённые изменения настроек будут отменены.",*selected),
+        Screen::ConfirmLeaveRun{selected}=>draw_confirm_dialog(screen_size,"ЗАВЕРШИТЬ ЗАБЕГ?","Текущий забег будет завершён, заработанное золото будет зачислено в профиль.",*selected),
     }
-    draw_ui_frame_v9(screen_size);
+    if !matches!(screen,Screen::Splash{..}) {draw_ui_frame_v9(screen_size);}
+}
+
+fn draw_settings_screen(draft:SettingsDraft,selected:usize,screen:mq::Vec2,overlay:bool){
+    let scale=ui_scale(screen);
+    if overlay {mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.008,0.012,0.025,0.88));}
+    else {draw_menu_background(screen,if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{mq::get_time() as f32});}
+    let width=screen.x*0.62; let x=(screen.x-width)*0.5; let top=screen.y*0.14;
+    panel(x,top,width,screen.y*0.76,mq::Color::new(0.35,0.82,0.80,1.0));
+    mq::draw_text("НАСТРОЙКИ",x+28.0*scale,top+42.0*scale,34.0*scale,mq::WHITE);
+    mq::draw_text("ИЗОБРАЖЕНИЕ  •  ЗВУК  •  УДОБСТВО",x+30.0*scale,top+68.0*scale,12.0*scale,mq::Color::new(0.58,0.70,0.80,1.0));
+    let rows=settings_rects(screen);
+    let resolution=["1920 × 1080","2560 × 1440","3840 × 2160"][draft.resolution_index.min(2) as usize];
+    let entries=[
+        ("МУЗЫКА",if draft.music_enabled{"ВКЛЮЧЕНА"}else{"ВЫКЛЮЧЕНА"}),
+        ("ЗВУКОВЫЕ ЭФФЕКТЫ",if draft.muted{"ВЫКЛЮЧЕНЫ"}else{"ВКЛЮЧЕНЫ"}),
+        ("КАЧЕСТВО ГРАФИКИ",arena::visual::Quality::from_index(draft.quality as usize).label()),
+        ("ПОЛНЫЙ ЭКРАН",if draft.fullscreen{"ВКЛЮЧЁН"}else{"ОКОННЫЙ РЕЖИМ"}),
+        ("РАЗРЕШЕНИЕ",resolution),
+        ("ТРЯСКА КАМЕРЫ",if draft.camera_shake{"ВКЛЮЧЕНА"}else{"ВЫКЛЮЧЕНА"}),
+        ("УМЕНЬШИТЬ АНИМАЦИИ",if draft.reduced_motion{"ВКЛЮЧЕНО"}else{"ВЫКЛЮЧЕНО"}),
+    ];
+    for (i,(label,value)) in entries.iter().enumerate(){
+        let r=rows[i]; let active=i==selected;
+        panel(r.x,r.y,r.w,r.h,if active{mq::Color::new(0.38,0.90,0.82,1.0)}else{mq::Color::new(0.28,0.42,0.53,1.0)});
+        mq::draw_text(*label,r.x+18.0*scale,r.y+32.0*scale,13.0*scale,mq::Color::new(0.68,0.77,0.85,1.0));
+        let m=mq::measure_text(value,None,(15.0*scale) as u16,1.0);
+        mq::draw_text(*value,r.x+r.w-m.width-24.0*scale,r.y+33.0*scale,15.0*scale,if active{mq::WHITE}else{mq::Color::new(0.42,0.91,0.82,1.0)});
+    }
+    draw_action_button(rows[7],"ПРИМЕНИТЬ",mq::Color::new(0.34,0.92,0.80,1.0),selected==7);
+    draw_action_button(rows[8],"ОТМЕНА",mq::Color::new(0.52,0.68,0.84,1.0),selected==8);
+    mq::draw_text("↑/↓ или Tab — фокус   ←/→ / Enter — изменить   Esc — отменить   F11 — полный экран",x+28.0*scale,screen.y*0.92,11.0*scale,mq::Color::new(0.54,0.63,0.72,1.0));
+    mq::draw_text("Язык интерфейса: Русский   •   Управление: WASD / стрелки, Enter, Space, Esc, Tab",x+28.0*scale,top+screen.y*0.70,10.5*scale,mq::Color::new(0.50,0.60,0.70,1.0));
 }
 
 fn draw_run(
@@ -5102,6 +4848,18 @@ fn draw_pause_screen(screen: mq::Vec2) {
         13.0 * scale,
         mq::Color::new(0.62, 0.70, 0.78, 1.0),
     );
+}
+
+fn draw_confirm_dialog(screen:mq::Vec2,title:&str,body:&str,selected:usize){
+    let scale=ui_scale(screen);
+    mq::draw_rectangle(0.0,0.0,screen.x,screen.y,mq::Color::new(0.008,0.012,0.022,0.76));
+    let w=620.0*scale; let h=290.0*scale; let x=(screen.x-w)*0.5; let y=(screen.y-h)*0.5;
+    panel(x,y,w,h,mq::Color::new(0.92,0.57,0.38,1.0));
+    mq::draw_text(title,x+32.0*scale,y+58.0*scale,28.0*scale,mq::WHITE);
+    draw_text_clipped(body,x+32.0*scale,y+104.0*scale,15.0*scale,mq::Color::new(0.72,0.80,0.88,1.0),w-64.0*scale);
+    let rects=confirmation_rects(screen);
+    draw_action_button(rects[0],"ПОДТВЕРДИТЬ",mq::Color::new(0.92,0.52,0.40,1.0),selected==0);
+    draw_action_button(rects[1],"ОСТАТЬСЯ",mq::Color::new(0.40,0.83,0.78,1.0),selected==1);
 }
 
 fn draw_toasts(toasts: &[(String, f32)], screen: mq::Vec2) {
@@ -11439,4 +11197,20 @@ mod tests {
         let pending = merge_edges(pending, &InputState::default());
         assert_eq!(pending.choose_upgrade, Some(2));
     }
+}fn draw_splash(screen:mq::Vec2,elapsed:f32,has_save:bool){
+    let t=if REDUCED_MOTION.load(Ordering::Relaxed){0.0}else{elapsed};
+    mq::clear_background(mq::Color::new(0.015,0.022,0.036,1.0));
+    draw_background_stars(screen);
+    let cx=screen.x*0.5; let cy=screen.y*0.44;
+    for i in 0..4{
+        let r=(80.0+i as f32*46.0)*(1.0+(t*1.5).sin()*0.02);
+        mq::draw_circle_lines(cx,cy,r,1.4,fade(mq::Color::new(0.30,0.87,0.80,1.0),0.22-i as f32*0.035));
+    }
+    mq::draw_text("ARENA SURVIVOR",cx-285.0,cy+10.0,52.0,mq::WHITE);
+    mq::draw_text("DOMINION  /  9.1.0",cx-126.0,cy+48.0,16.0,mq::Color::new(0.40,0.91,0.82,1.0));
+    let progress=(elapsed/1.05).clamp(0.0,1.0);
+    progress_bar(cx-160.0,cy+112.0,320.0,5.0,progress,mq::Color::new(0.34,0.92,0.82,1.0));
+    mq::draw_text(if has_save{"ВОССТАНОВЛЕНИЕ ПРОФИЛЯ…"}else{"ПОДГОТОВКА НОВОГО ПРОФИЛЯ…"},cx-105.0,cy+145.0,12.0,mq::Color::new(0.58,0.68,0.78,1.0));
 }
+
+
