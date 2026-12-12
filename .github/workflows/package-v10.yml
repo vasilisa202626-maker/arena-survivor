@@ -42,7 +42,6 @@ jobs:
             echo "characters.rs must remain unchanged." >&2
             exit 1
           fi
-          git branch --force "$DELIVERY_BRANCH" "$GITHUB_SHA"
 
       - name: Build ZIP, bundle and checksums
         shell: bash
