@@ -975,6 +975,7 @@ pub fn gear_set_preview(gear: &[GearKind]) -> Option<GearSetPreview> {
 }
 
 
+
 /// Side-by-side start-of-run stats with and without the selected starter gear.
 /// Mirrors Game::recompute_stats for the initial hero, meta upgrades and starting
 /// weapon; future passives, relics, boss rewards and in-run upgrades are excluded.
@@ -1001,12 +1002,7 @@ pub fn loadout_stat_preview(
         item.apply(&mut equipped);
     }
     let set_name = apply_gear_set(&items, &mut equipped);
-    apply_gear_affinities(
-        &items,
-        &[character.starting_weapon()],
-        &[],
-        &mut equipped,
-    );
+    apply_gear_affinities(&items, &[character.starting_weapon()], &[], &mut equipped);
 
     LoadoutStatPreview {
         base,
@@ -1198,11 +1194,8 @@ mod tests {
             slots: [Some(GearKind::WarDrum), Some(GearKind::PrismLens)],
         };
 
-        let preview = loadout_stat_preview(
-            CharacterKind::Ranger,
-            &MetaProgress::default(),
-            &loadout,
-        );
+        let preview =
+            loadout_stat_preview(CharacterKind::Ranger, &MetaProgress::default(), &loadout);
 
         assert_eq!(preview.set_name, Some("АРСЕНАЛЬНЫЙ КОМПЛЕКТ"));
         assert!((preview.base.might - 1.0).abs() < 0.001);
@@ -1214,11 +1207,8 @@ mod tests {
     #[test]
     fn empty_loadout_preview_matches_hero_start_stats() {
         for character in CharacterKind::ALL {
-            let preview = loadout_stat_preview(
-                character,
-                &MetaProgress::default(),
-                &GearLoadout::default(),
-            );
+            let preview =
+                loadout_stat_preview(character, &MetaProgress::default(), &GearLoadout::default());
             assert!((preview.base.max_hp - preview.equipped.max_hp).abs() < 0.001);
             assert!((preview.base.armor - preview.equipped.armor).abs() < 0.001);
             assert!((preview.base.might - preview.equipped.might).abs() < 0.001);

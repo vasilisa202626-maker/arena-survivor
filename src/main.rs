@@ -3179,7 +3179,7 @@ fn loadout_slot_rects(screen: mq::Vec2) -> [mq::Rect; 2] {
 fn loadout_item_rects(screen: mq::Vec2) -> Vec<mq::Rect> {
     let scale = ui_scale(screen);
     let start_x = screen.x * 0.07;
-    let start_y = screen.y * 0.33;
+    let start_y = screen.y * 0.355;
     let gap_x = 12.0 * scale;
     let gap_y = 7.0 * scale;
     let width = (screen.x * 0.415 - gap_x).max(180.0 * scale);
@@ -3343,6 +3343,17 @@ fn draw_loadout(
         equipped.regen,
         equipped.regen - base.regen,
     );
+    let line_three = format!(
+        "МАГНИТ {:.0}% → {:.0}%  |  УДАЧА {:.0}% → {:.0}%  |  ЗОЛОТО {:.0}% → {:.0}%  |  ОПЫТ {:.0}% → {:.0}%",
+        base.magnet * 100.0,
+        equipped.magnet * 100.0,
+        base.luck * 100.0,
+        equipped.luck * 100.0,
+        base.greed * 100.0,
+        equipped.greed * 100.0,
+        base.growth * 100.0,
+        equipped.growth * 100.0,
+    );
     mq::draw_text(
         "СРАВНЕНИЕ СТАРТОВЫХ ХАРАКТЕРИСТИК: БЕЗ ЭКИПИРОВКИ → С ЭКИПИРОВКОЙ",
         screen.x * 0.07,
@@ -3361,6 +3372,13 @@ fn draw_loadout(
         &line_two,
         screen.x * 0.07,
         screen.y * 0.316,
+        10.0 * scale,
+        mq::Color::new(0.76, 0.88, 0.94, 1.0),
+    );
+    mq::draw_text(
+        &line_three,
+        screen.x * 0.07,
+        screen.y * 0.336,
         10.0 * scale,
         mq::Color::new(0.76, 0.88, 0.94, 1.0),
     );
