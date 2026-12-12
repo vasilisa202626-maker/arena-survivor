@@ -6873,6 +6873,119 @@ fn draw_hero_model_v9(
     head
 }
 
+
+fn draw_weapon_discharge_v9(
+    center: Vec2,
+    muzzle: Vec2,
+    aim: Vec2,
+    radius: f32,
+    scale: f32,
+    weapon: WeaponKind,
+    strength: f32,
+    time: f32,
+    quality: arena::visual::Quality,
+) {
+    let strength=strength.clamp(0.0,1.0);
+    if strength<=0.01 { return; }
+    let side=Vec2::new(-aim.y,aim.x);
+    let tint=color(weapon.color());
+    let bright=shade(tint,1.55,1.0);
+    let detail=match quality {
+        arena::visual::Quality::Low=>2,
+        arena::visual::Quality::Medium=>3,
+        arena::visual::Quality::High=>5,
+        arena::visual::Quality::Ultra=>7,
+    };
+    match weapon {
+        WeaponKind::Pistol => {
+            let end=muzzle+aim*radius*(2.1+strength*0.8);
+            glow_line(muzzle,end,fade(bright,0.48*strength),2.1*scale);
+            mq::draw_circle(end.x,end.y,radius*0.11*strength,bright);
+            mq::draw_circle_lines(muzzle.x,muzzle.y,radius*(0.25+strength*0.10),1.0,fade(mq::WHITE,0.5*strength));
+        }
+        WeaponKind::Shotgun => {
+            for i in 0..detail {
+                let t=i as f32/(detail-1).max(1) as f32;
+                let spread=(t-0.5)*0.72;
+                let ray=safe_dir(aim+side*spread);
+                let end=muzzle+ray*radius*(2.0+strength*1.1);
+                glow_line(muzzle+side*spread*radius*0.10,end,fade(tint,0.42*strength),1.4*scale);
+                mq::draw_circle(end.x,end.y,radius*0.055*strength,bright);
+            }
+            mq::draw_circle_lines(muzzle.x,muzzle.y,radius*(0.52+strength*0.12),1.5,fade(bright,0.44*strength));
+        }
+        WeaponKind::Orbit => {
+            for s in [-1.0f32,1.0] {
+                let orb=center+side*s*radius*(0.72+0.12*(time*3.0).sin());
+                mq::draw_circle(orb.x,orb.y,radius*0.18,fade(bright,0.78*strength));
+                mq::draw_circle_lines(orb.x,orb.y,radius*0.28,1.2,fade(tint,0.7*strength));
+                glow_line(center,orb,fade(tint,0.15*strength),1.0);
+            }
+            mq::draw_circle_lines(center.x,center.y,radius*(1.15+strength*0.12),1.2,fade(tint,0.30*strength));
+        }
+        WeaponKind::Aura => {
+            for ring in 0..detail {
+                let rr=radius*(0.88+ring as f32*0.22+strength*0.16);
+                mq::draw_circle_lines(center.x,center.y,rr,1.3*scale,fade(tint,0.40*strength/(ring as f32+1.0)));
+            }
+            for i in 0..detail*2 {
+                let a=time*0.5+i as f32*std::f32::consts::TAU/(detail*2) as f32;
+                let p=center+Vec2::from_angle(a)*radius*(1.12+strength*0.18);
+                mq::draw_circle(p.x,p.y,radius*0.045*strength,bright);
+            }
+        }
+        WeaponKind::Knife => {
+            let sweep=0.68+strength*0.34;
+            let left=Vec2::from_angle(aim.y.atan2(aim.x)-sweep)*radius*1.25;
+            let right=Vec2::from_angle(aim.y.atan2(aim.x)+sweep)*radius*1.25;
+            let a=center+left;
+            let b=center+right;
+            mq::draw_circle_lines(center.x,center.y,radius*1.18,2.4*scale,fade(bright,0.40*strength));
+            glow_line(a,center+aim*radius*0.70,fade(tint,0.48*strength),1.6*scale);
+            glow_line(center+aim*radius*0.70,b,fade(bright,0.48*strength),1.6*scale);
+        }
+        WeaponKind::Lightning => {
+            let mut last=muzzle;
+            for i in 0..detail+2 {
+                let t=(i+1) as f32/(detail+2) as f32;
+                let p=muzzle+aim*radius*(0.25+t*2.35)
+                    +side*((time*13.0+i as f32*1.7).sin()*radius*0.20*strength);
+                glow_line(last,p,fade(bright,0.72*strength),1.7*scale);
+                last=p;
+            }
+            for s in [-1.0f32,1.0] {
+                let split=last+side*s*radius*0.34;
+                glow_line(last,split,fade(tint,0.50*strength),1.0*scale);
+                mq::draw_circle(split.x,split.y,radius*0.06*strength,bright);
+            }
+        }
+        WeaponKind::Boomerang => {
+            let angle=aim.y.atan2(aim.x)+time*0.45;
+            let mut last=center+Vec2::from_angle(angle)*radius*0.50;
+            for i in 1..=detail*2 {
+                let t=i as f32/(detail*2) as f32;
+                let a=angle+t*std::f32::consts::PI*1.45;
+                let p=center+Vec2::from_angle(a)*radius*(0.55+t*0.65);
+                glow_line(last,p,fade(tint,0.52*strength),1.7*scale);
+                last=p;
+            }
+            mq::draw_circle(last.x,last.y,radius*0.08*strength,bright);
+        }
+        WeaponKind::Mine => {
+            mq::draw_circle(center.x,center.y,radius*(0.34+strength*0.20),fade(tint,0.12*strength));
+            for ring in 0..detail {
+                let rr=radius*(0.54+ring as f32*0.20+strength*0.12);
+                mq::draw_circle_lines(center.x,center.y,rr,1.5*scale,fade(tint,0.58*strength/(ring as f32+1.0)));
+            }
+            for i in 0..detail*2 {
+                let a=i as f32*std::f32::consts::TAU/(detail*2) as f32;
+                let d=Vec2::from_angle(a);
+                glow_line(center+d*radius*0.45,center+d*radius*(0.88+strength*0.38),fade(bright,0.62*strength),1.2*scale);
+            }
+        }
+    }
+}
+
 fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
     let scale = game.camera.scale(screen);
     let pos = screen_pos(&game.camera, game.player.pos, screen);
@@ -7307,6 +7420,15 @@ fn draw_player(game: &Game, screen: Vec2, quality: arena::visual::Quality) {
             fade(mq::WHITE, game.muzzle_flash * 0.6),
         );
     }
+    // Eight weapon families keep their own discharge language.
+    if game.shooting || game.muzzle_flash > 0.02 {
+        draw_weapon_discharge_v9(
+            pos, muzzle, weapon_aim, radius, scale, weapon,
+            game.muzzle_flash.max(if game.shooting { 0.42 } else { 0.0 }),
+            time, quality,
+        );
+    }
+
     // Пульс готовности рывка вокруг игрока.
     if game.ability_ready() {
         let pulse = (time * 3.0).sin() * 0.5 + 0.5;
