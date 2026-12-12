@@ -22,7 +22,7 @@ use arena::run_save::RunCheckpoint;
 use arena::time::FixedTimestep;
 use arena::tutorial::TutorialState;
 use arena::ui::{BackStack, UiMetrics};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use macroquad::audio::{load_sound_from_bytes, play_sound, stop_sound, PlaySoundParams, Sound};
 use macroquad::prelude as mq;
@@ -32,6 +32,8 @@ use std::io::Write;
 const STEP: f32 = 1.0 / 60.0;
 static CAMERA_SHAKE_ENABLED: AtomicBool = AtomicBool::new(true);
 static REDUCED_MOTION: AtomicBool = AtomicBool::new(false);
+static LEVEL_UP_FOCUS: AtomicUsize = AtomicUsize::new(0);
+static SHOP_FOCUS: AtomicUsize = AtomicUsize::new(0);
 
 fn window_conf() -> mq::Conf {
     let fullscreen = std::env::var("ARENA_FULLSCREEN")
@@ -1846,89 +1848,97 @@ fn merge_edges(pending: InputState, input: &InputState) -> InputState {
     }
 }
 
-fn read_run_input(game: &Game, screen: mq::Vec2) -> InputState {
-    let mut move_dir = Vec2::ZERO;
-    if mq::is_key_down(mq::KeyCode::A) || mq::is_key_down(mq::KeyCode::Left) {
-        move_dir.x -= 1.0;
-    }
-    if mq::is_key_down(mq::KeyCode::D) || mq::is_key_down(mq::KeyCode::Right) {
-        move_dir.x += 1.0;
-    }
-    if mq::is_key_down(mq::KeyCode::W) || mq::is_key_down(mq::KeyCode::Up) {
-        move_dir.y -= 1.0;
-    }
-    if mq::is_key_down(mq::KeyCode::S) || mq::is_key_down(mq::KeyCode::Down) {
-        move_dir.y += 1.0;
-    }
-
-    let mouse = mq::vec2(mq::mouse_position().0, mq::mouse_position().1);
+fn read_run_input(game:&Game,screen:mq::Vec2)->InputState{
+    let mut move_dir=Vec2::ZERO;
+    if mq::is_key_down(mq::KeyCode::A)||mq::is_key_down(mq::KeyCode::Left){move_dir.x-=1.0;}
+    if mq::is_key_down(mq::KeyCode::D)||mq::is_key_down(mq::KeyCode::Right){move_dir.x+=1.0;}
+    if mq::is_key_down(mq::KeyCode::W)||mq::is_key_down(mq::KeyCode::Up){move_dir.y-=1.0;}
+    if mq::is_key_down(mq::KeyCode::S)||mq::is_key_down(mq::KeyCode::Down){move_dir.y+=1.0;}
+    let mouse=mq::vec2(mq::mouse_position().0,mq::mouse_position().1);
     let mut aim_screen=to_math(mouse);
-    if !CAMERA_SHAKE_ENABLED.load(Ordering::Relaxed) {
-        aim_screen += game.camera.shake.offset;
-    }
-    let aim = game.camera.screen_to_world(aim_screen, to_math(screen));
-
-    let mut choose_upgrade = None;
-    if mq::is_key_pressed(mq::KeyCode::Key1) {
-        choose_upgrade = Some(0);
-    }
-    if mq::is_key_pressed(mq::KeyCode::Key2) {
-        choose_upgrade = Some(1);
-    }
-    if mq::is_key_pressed(mq::KeyCode::Key3) {
-        choose_upgrade = Some(2);
-    }
-    if mq::is_key_pressed(mq::KeyCode::Key4) {
-        choose_upgrade = Some(3);
-    }
-    if choose_upgrade.is_none() {
-        if let Some(pointer) = pointer_click() {
-            match &game.state {
-                State::LevelUp(choices) => {
-                    for (index, rect) in level_up_card_rects(screen, choices.len())
-                        .iter()
-                        .enumerate()
-                    {
-                        if rect.contains(pointer) {
-                            choose_upgrade = Some(index);
-                            break;
-                        }
-                    }
+    if !CAMERA_SHAKE_ENABLED.load(Ordering::Relaxed){aim_screen+=game.camera.shake.offset;}
+    let aim=game.camera.screen_to_world(aim_screen,to_math(screen));
+    let mut choose_upgrade=None;
+    let mut reroll=mq::is_key_pressed(mq::KeyCode::R);
+    let mut skip=mq::is_key_pressed(mq::KeyCode::S);
+    match &game.state{
+        State::LevelUp(choices)=>{
+            let len=choices.len().max(1);
+            let mut focus=LEVEL_UP_FOCUS.load(Ordering::Relaxed)%len;
+            if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Up)||(mq::is_key_pressed(mq::KeyCode::Tab)&&mq::is_key_down(mq::KeyCode::LeftShift)){
+                focus=(focus+len-1)%len;
+            }else if mq::is_key_pressed(mq::KeyCode::Right)||mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::Tab){
+                focus=(focus+1)%len;
+            }
+            if let Some(pointer)=pointer_click(){
+                for(index,rect)in level_up_card_rects(screen,choices.len()).iter().enumerate(){
+                    if rect.contains(pointer){focus=index;choose_upgrade=Some(index);break;}
                 }
-                State::Shop => {
-                    if let Some(shop) = &game.shop {
-                        for (index, rect) in intermission_shop_card_rects(screen, shop.offers.len())
-                            .iter()
-                            .enumerate()
-                        {
-                            if rect.contains(pointer) {
-                                choose_upgrade = Some(index);
-                                break;
-                            }
-                        }
-                    }
+                let actions=level_up_action_rects(screen);
+                if actions[0].contains(pointer){reroll=true;}
+                if actions[1].contains(pointer){skip=true;}
+            }else{
+                for(index,rect)in level_up_card_rects(screen,choices.len()).iter().enumerate(){
+                    if pointer_hover(*rect){focus=index;}
                 }
-                _ => {}
+            }
+            LEVEL_UP_FOCUS.store(focus,Ordering::Relaxed);
+            if choose_upgrade.is_none(){
+                for(index,key)in [mq::KeyCode::Key1,mq::KeyCode::Key2,mq::KeyCode::Key3].iter().enumerate(){
+                    if mq::is_key_pressed(*key){choose_upgrade=Some(index);}
+                }
+            }
+            if choose_upgrade.is_none()&&(pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space)){
+                choose_upgrade=Some(focus);
             }
         }
+        State::Shop=>{
+            let count=game.shop.as_ref().map(|shop|shop.offers.len()).unwrap_or(1).max(1);
+            let mut focus=SHOP_FOCUS.load(Ordering::Relaxed)%count;
+            if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Up)||(mq::is_key_pressed(mq::KeyCode::Tab)&&mq::is_key_down(mq::KeyCode::LeftShift)){
+                focus=(focus+count-1)%count;
+            }else if mq::is_key_pressed(mq::KeyCode::Right)||mq::is_key_pressed(mq::KeyCode::Down)||mq::is_key_pressed(mq::KeyCode::Tab){
+                focus=(focus+1)%count;
+            }
+            if let Some(pointer)=pointer_click(){
+                if let Some(shop)=&game.shop{
+                    for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().enumerate(){
+                        if rect.contains(pointer){focus=index;choose_upgrade=Some(index);break;}
+                    }
+                }
+                let actions=shop_action_rects(screen);
+                if actions[0].contains(pointer){reroll=true;}
+                if actions[1].contains(pointer){skip=true;}
+            }else if let Some(shop)=&game.shop{
+                for(index,rect)in intermission_shop_card_rects(screen,shop.offers.len()).iter().enumerate(){
+                    if pointer_hover(*rect){focus=index;}
+                }
+            }
+            SHOP_FOCUS.store(focus,Ordering::Relaxed);
+            if choose_upgrade.is_none(){
+                for(index,key)in [mq::KeyCode::Key1,mq::KeyCode::Key2,mq::KeyCode::Key3,mq::KeyCode::Key4].iter().enumerate(){
+                    if mq::is_key_pressed(*key){choose_upgrade=Some(index);}
+                }
+            }
+            if choose_upgrade.is_none()&&(pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space)){
+                choose_upgrade=Some(focus);
+            }
+        }
+        _=>{
+            if mq::is_key_pressed(mq::KeyCode::Key1){choose_upgrade=Some(0);}
+            if mq::is_key_pressed(mq::KeyCode::Key2){choose_upgrade=Some(1);}
+            if mq::is_key_pressed(mq::KeyCode::Key3){choose_upgrade=Some(2);}
+            if mq::is_key_pressed(mq::KeyCode::Key4){choose_upgrade=Some(3);}
+        }
     }
-
-    InputState {
-        move_dir,
-        aim,
-        choose_upgrade,
-        reroll: mq::is_key_pressed(mq::KeyCode::R),
-        skip: mq::is_key_pressed(mq::KeyCode::S),
-        restart: mq::is_key_pressed(mq::KeyCode::R),
-        toggle_pause: mq::is_key_pressed(mq::KeyCode::Escape) || mq::is_key_pressed(mq::KeyCode::P),
-        ability: mq::is_key_pressed(mq::KeyCode::Space),
-        shoot: mq::is_mouse_button_down(mq::MouseButton::Left),
+    InputState{
+        move_dir,aim,choose_upgrade,reroll,skip,
+        restart:mq::is_key_pressed(mq::KeyCode::R),
+        toggle_pause:mq::is_key_pressed(mq::KeyCode::Escape)||mq::is_key_pressed(mq::KeyCode::P),
+        ability:mq::is_key_pressed(mq::KeyCode::Space),
+        shoot:mq::is_mouse_button_down(mq::MouseButton::Left),
     }
 }
-
-// -------------------------------------------------------------- титул/мета
-
-// ---------------------------------------------------------- меню и профиль
 
 fn panel(x: f32, y: f32, w: f32, h: f32, accent: mq::Color) {
     // Layered enamel plate: shadow, recessed face, double bevel and corner rivets.
@@ -4521,6 +4531,24 @@ fn meta_shop_row_rects(screen:mq::Vec2)->Vec<UiRect>{
 fn meta_shop_back_rect(screen:mq::Vec2)->UiRect{
     let scale=ui_scale(screen);
     UiRect{x:screen.x*0.08,y:screen.y*0.875,w:180.0*scale,h:42.0*scale}
+}
+
+fn level_up_action_rects(screen:mq::Vec2)->[UiRect;2]{
+    let scale=ui_scale(screen);
+    let width=210.0*scale;
+    let gap=16.0*scale;
+    let x=(screen.x-width*2.0-gap)*0.5;
+    let y=screen.y*0.72;
+    [UiRect{x,y,w:width,h:44.0*scale},UiRect{x:x+width+gap,y,w:width,h:44.0*scale}]
+}
+
+fn shop_action_rects(screen:mq::Vec2)->[UiRect;2]{
+    let scale=ui_scale(screen);
+    let width=260.0*scale;
+    let gap=18.0*scale;
+    let x=(screen.x-width*2.0-gap)*0.5;
+    let y=screen.y*0.72;
+    [UiRect{x,y,w:width,h:48.0*scale},UiRect{x:x+width+gap,y,w:width,h:48.0*scale}]
 }
 
 fn intermission_shop_card_rects(screen: mq::Vec2, count: usize) -> Vec<UiRect> {
