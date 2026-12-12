@@ -651,6 +651,7 @@ async fn main() {
 
         let mut next_screen: Option<Screen> = None;
         let mut back_navigation = false;
+        let mut confirm_leave_requested=false;
         match &mut screen {
             Screen::Splash { elapsed, .. } => {
                 *elapsed += frame_dt as f32;
@@ -659,167 +660,288 @@ async fn main() {
                     back_navigation = true;
                 }
             }
-            Screen::MainMenu { selected } => {
+Screen::MainMenu { selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen = Some(Screen::ConfirmExit { selected: 1 });
+                }
                 if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
                     *selected = menu::step_selection(*selected, -1, menu::MAIN_MENU_OPTIONS.len());
                 }
                 if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) {
                     *selected = menu::step_selection(*selected, 1, menu::MAIN_MENU_OPTIONS.len());
                 }
-                for (index, key) in [
-                    mq::KeyCode::Key1,
-                    mq::KeyCode::Key2,
-                    mq::KeyCode::Key3,
-                    mq::KeyCode::Key4,
-                ]
-                .iter()
-                .enumerate()
-                {
-                    if mq::is_key_pressed(*key) {
-                        *selected = index;
-                    }
+                if let Some(digit) = pressed_digit() {
+                    if digit < menu::MAIN_MENU_OPTIONS.len() { *selected = digit; }
                 }
-                let mut activate = pressed_enter();
+                let mut activate = pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space);
                 if let Some(pointer) = pointer_click() {
                     for (index, rect) in main_menu_rects(screen_size).iter().enumerate() {
                         if rect.contains(pointer) {
                             *selected = index;
                             activate = true;
-                        }
-                    }
-                }
-                if activate {
-                    match *selected {
-                        0 => {
-                            screen = Screen::Title {
-                                selected: 0,
-                                difficulty: saved_difficulty,
-                            };
-                        }
-                        1 => {
-                            screen = Screen::Profile {
-                                origin: MenuOrigin::Main,
-                            };
-                        }
-                        2 => {
-                            screen = Screen::MetaShop {
-                                message: String::new(),
-                                origin: MenuOrigin::Main,
-                            };
-                        }
-                        _ => {
-                            save_meta(&meta, save_path.as_deref());
                             break;
                         }
                     }
                 }
-            }
-            Screen::Title {
-                selected,
-                difficulty,
-            } => {
+                if activate && next_screen.is_none() {
+                    match *selected {
+                        0 => next_screen = Some(Screen::Title { selected: 0, difficulty: saved_difficulty }),
+                        1 => {
+                            if let Some(saved) = checkpoint.take() {
+                                run = Some(saved.restore(&meta));
+                                run_banked = false;
+                                checkpoint_saved_wave = None;
+                                clock = FixedTimestep::new(STEP as f64, 5);
+                                navigation.clear();
+                            } else {
+                                toasts.push(("Нет сохранённой контрольной точки".to_string(), 1.8));
+                            }
+                        }
+                        2 => {
+                            run = Some(Game::new_daily(current_utc_day_key(), &meta));
+                            run_banked = false;
+                            checkpoint = None;
+                            checkpoint_saved_wave = None;
+                            navigation.clear();
+                            if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                        }
+                        3 => {
+                            profile_tab = 0;
+                            next_screen = Some(Screen::Profile { origin: MenuOrigin::Main });
+                        }
+                        4 => next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Main }),
+                        5 => next_screen = Some(Screen::Settings {
+                            selected: 0,
+                            draft: SettingsDraft::from_meta(&meta, fullscreen),
+                            origin: SettingsOrigin::Main,
+                        }),
+                        _ => next_screen = Some(Screen::ConfirmExit { selected: 1 }),
+                    }
+                }
+            },
+            Screen::Title { selected, difficulty } => {
                 if mq::is_key_pressed(mq::KeyCode::Escape) {
-                    screen = Screen::MainMenu { selected: 0 };
+                    next_screen = Some(navigation.pop().unwrap_or(Screen::MainMenu { selected: 0 }));
+                    back_navigation = true;
                 } else {
                     if let Some(digit) = pressed_digit() {
-                        if digit < CharacterKind::ALL.len()
-                            && CharacterKind::ALL[digit].is_unlocked(&meta)
-                        {
+                        if digit < CharacterKind::ALL.len() && CharacterKind::ALL[digit].is_unlocked(&meta) {
                             *selected = digit;
                         }
                     }
-                    if mq::is_key_pressed(mq::KeyCode::Q) {
-                        *difficulty = Difficulty::from_index(
-                            (difficulty.index() + Difficulty::ALL.len() - 1)
-                                % Difficulty::ALL.len(),
-                        );
+                    if mq::is_key_pressed(mq::KeyCode::Left) || mq::is_key_pressed(mq::KeyCode::Q) {
+                        *difficulty = Difficulty::from_index((difficulty.index() + Difficulty::ALL.len() - 1) % Difficulty::ALL.len());
                         saved_difficulty = *difficulty;
                         meta.difficulty = difficulty.index() as u8;
                         save_meta(&meta, save_path.as_deref());
                     }
-                    if mq::is_key_pressed(mq::KeyCode::E) {
-                        *difficulty = Difficulty::from_index(
-                            (difficulty.index() + 1) % Difficulty::ALL.len(),
-                        );
+                    if mq::is_key_pressed(mq::KeyCode::Right) || mq::is_key_pressed(mq::KeyCode::E) {
+                        *difficulty = Difficulty::from_index((difficulty.index() + 1) % Difficulty::ALL.len());
                         saved_difficulty = *difficulty;
                         meta.difficulty = difficulty.index() as u8;
                         save_meta(&meta, save_path.as_deref());
                     }
                     if mq::is_key_pressed(mq::KeyCode::V) {
-                        saved_mutator = RunMutator::from_index(
-                            (saved_mutator.index() + 1) % RunMutator::ALL.len(),
-                        );
+                        saved_mutator = RunMutator::from_index((saved_mutator.index() + 1) % RunMutator::ALL.len());
                     }
-                    if mq::is_key_pressed(mq::KeyCode::D) && run.is_none() {
+                    let mut clicked_action = None;
+                    if let Some(pointer) = pointer_click() {
+                        for (index, rect) in hero_card_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) && CharacterKind::ALL[index].is_unlocked(&meta) {
+                                *selected = index;
+                                break;
+                            }
+                        }
+                        for (index, rect) in title_difficulty_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) { *difficulty = Difficulty::from_index(index); }
+                        }
+                        if title_mutator_rect(screen_size).contains(pointer) {
+                            saved_mutator = RunMutator::from_index((saved_mutator.index()+1)%RunMutator::ALL.len());
+                        }
+                        for (index, rect) in title_action_rects(screen_size).iter().enumerate() {
+                            if rect.contains(pointer) { clicked_action = Some(index); break; }
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::D) {
                         run = Some(Game::new_daily(current_utc_day_key(), &meta));
                         run_banked = false;
                         checkpoint = None;
                         checkpoint_saved_wave = None;
-                        if let Some(path) = run_save_path.as_ref() {
-                            RunCheckpoint::clear(path);
-                        }
-                    }
-                    if mq::is_key_pressed(mq::KeyCode::C) {
+                        navigation.clear();
+                        if let Some(path) = run_save_path.as_ref() { RunCheckpoint::clear(path); }
+                    } else if mq::is_key_pressed(mq::KeyCode::C) {
                         if let Some(saved) = checkpoint.take() {
                             run = Some(saved.restore(&meta));
                             run_banked = false;
                             checkpoint_saved_wave = None;
+                            navigation.clear();
                         }
-                    }
-                    let mut clicked_action: Option<usize> = None;
-                    if let Some(pointer) = pointer_click() {
-                        for (index, rect) in hero_card_rects(screen_size).iter().enumerate() {
-                            if rect.contains(pointer)
-                                && CharacterKind::ALL[index].is_unlocked(&meta)
-                            {
-                                *selected = index;
-                            }
-                        }
-                        for (index, rect) in title_action_rects(screen_size).iter().enumerate() {
-                            if rect.contains(pointer) {
-                                clicked_action = Some(index);
-                            }
-                        }
+                    } else if mq::is_key_pressed(mq::KeyCode::P) {
+                        profile_tab = 0;
+                        next_screen = Some(Screen::Profile { origin: MenuOrigin::Title });
+                    } else if mq::is_key_pressed(mq::KeyCode::Tab) {
+                        next_screen = Some(Screen::MetaShop { message: String::new(), origin: MenuOrigin::Title });
+                    } else if mq::is_key_pressed(mq::KeyCode::O) {
+                        next_screen = Some(Screen::Settings { selected: 0, draft: SettingsDraft::from_meta(&meta, fullscreen), origin: SettingsOrigin::Title });
                     }
                     match clicked_action {
                         Some(0) if run.is_none() => {
-                            let character = CharacterKind::ALL[*selected];
-                            run = Some(Game::new_with_mutator(
-                                character,
-                                &meta,
-                                *difficulty,
-                                saved_mutator,
-                                next_seed(),
-                            ));
-                            run_banked = false;
-                            checkpoint = None;
-                            checkpoint_saved_wave = None;
-                            if let Some(path) = run_save_path.as_ref() {
-                                RunCheckpoint::clear(path);
-                            }
+                            let hero=CharacterKind::ALL[*selected];
+                            if hero.is_unlocked(&meta) {
+                                run=Some(Game::new_with_mutator(hero,&meta,*difficulty,saved_mutator,next_seed()));
+                                run_banked=false; checkpoint=None; checkpoint_saved_wave=None; navigation.clear();
+                                if let Some(path)=run_save_path.as_ref(){RunCheckpoint::clear(path);}
+                            } else { toasts.push(("Этот герой ещё не открыт".to_string(),2.0)); }
                         }
-                        Some(1) if run.is_none() => {
-                            run = Some(Game::new_daily(current_utc_day_key(), &meta));
-                            run_banked = false;
-                            checkpoint = None;
-                            checkpoint_saved_wave = None;
-                            if let Some(path) = run_save_path.as_ref() {
-                                RunCheckpoint::clear(path);
-                            }
-                        }
+                        Some(1) => next_screen=Some(Screen::Loadout{selected:*selected,slot:0,page:0,gear_cursor:0,difficulty:*difficulty,origin:MenuOrigin::Title}),
                         Some(2) => {
-                            next_screen = Some(Screen::Profile {
-                                origin: MenuOrigin::Title,
-                            });
+                            next_screen=Some(navigation.pop().unwrap_or(Screen::MainMenu{selected:0}));
+                            back_navigation=true;
                         }
-                        Some(3) => {
-                            next_screen = Some(Screen::MetaShop {
-                                message: String::new(),
-                                origin: MenuOrigin::Title,
-                            });
+                        _ => {}
+                    }
+                    if pressed_enter() && run.is_none() && next_screen.is_none() {
+                        let hero=CharacterKind::ALL[*selected];
+                        if hero.is_unlocked(&meta) {
+                            run=Some(Game::new_with_mutator(hero,&meta,*difficulty,saved_mutator,next_seed()));
+                            run_banked=false; checkpoint=None; checkpoint_saved_wave=None; navigation.clear();
+                            if let Some(path)=run_save_path.as_ref(){RunCheckpoint::clear(path);}
                         }
-                        Some(4) => {
-                            next_screen = Some(Screen::Loadout {
+                    }
+                }
+            },
+Screen::Settings { selected, draft, origin } => {
+                if mq::is_key_pressed(mq::KeyCode::Escape) {
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin {
+                        SettingsOrigin::Main=>Screen::MainMenu{selected:5},
+                        SettingsOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                        SettingsOrigin::Pause=>Screen::MainMenu{selected:0},
+                    }));
+                    back_navigation=true;
+                } else {
+                    if mq::is_key_pressed(mq::KeyCode::Up) || mq::is_key_pressed(mq::KeyCode::W) {
+                        *selected=(*selected+8)%9;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Down) || mq::is_key_pressed(mq::KeyCode::S) || mq::is_key_pressed(mq::KeyCode::Tab) {
+                        *selected=(*selected+1)%9;
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Left) {
+                        match *selected {
+                            0=>draft.music_enabled=!draft.music_enabled,
+                            1=>draft.muted=!draft.muted,
+                            2=>draft.quality=(draft.quality+3)%4,
+                            3=>draft.fullscreen=!draft.fullscreen,
+                            4=>draft.resolution_index=(draft.resolution_index+2)%3,
+                            5=>draft.camera_shake=!draft.camera_shake,
+                            6=>draft.reduced_motion=!draft.reduced_motion,
+                            _=>{}
+                        }
+                    }
+                    if mq::is_key_pressed(mq::KeyCode::Right) {
+                        match *selected {
+                            0=>draft.music_enabled=!draft.music_enabled,
+                            1=>draft.muted=!draft.muted,
+                            2=>draft.quality=(draft.quality+1)%4,
+                            3=>draft.fullscreen=!draft.fullscreen,
+                            4=>draft.resolution_index=(draft.resolution_index+1)%3,
+                            5=>draft.camera_shake=!draft.camera_shake,
+                            6=>draft.reduced_motion=!draft.reduced_motion,
+                            _=>{}
+                        }
+                    }
+                    let mut clicked=None;
+                    if let Some(pointer)=pointer_click(){
+                        for (index,rect) in settings_rects(screen_size).iter().enumerate(){
+                            if rect.contains(pointer){clicked=Some(index);break;}
+                        }
+                    }
+                    if let Some(index)=clicked {
+                        *selected=index;
+                        if index<7 {
+                            match index {
+                                0=>draft.music_enabled=!draft.music_enabled,
+                                1=>draft.muted=!draft.muted,
+                                2=>draft.quality=(draft.quality+1)%4,
+                                3=>draft.fullscreen=!draft.fullscreen,
+                                4=>draft.resolution_index=(draft.resolution_index+1)%3,
+                                5=>draft.camera_shake=!draft.camera_shake,
+                                6=>draft.reduced_motion=!draft.reduced_motion,
+                                _=>{}
+                            }
+                        } else if index==7 { *selected=7; }
+                        else { *selected=8; }
+                    }
+                    let activate=pressed_enter() || mq::is_key_pressed(mq::KeyCode::Space);
+                    if activate && *selected<7 {
+                        match *selected {
+                            0=>draft.music_enabled=!draft.music_enabled,
+                            1=>draft.muted=!draft.muted,
+                            2=>draft.quality=(draft.quality+1)%4,
+                            3=>draft.fullscreen=!draft.fullscreen,
+                            4=>draft.resolution_index=(draft.resolution_index+1)%3,
+                            5=>draft.camera_shake=!draft.camera_shake,
+                            6=>draft.reduced_motion=!draft.reduced_motion,
+                            _=>{}
+                        }
+                    } else if *selected==7 && activate {
+                        meta.music_enabled=draft.music_enabled;
+                        meta.muted=draft.muted;
+                        meta.visual_quality=draft.quality.min(3);
+                        meta.fullscreen=draft.fullscreen;
+                        meta.resolution_index=draft.resolution_index.min(2);
+                        meta.camera_shake=draft.camera_shake;
+                        meta.reduced_motion=draft.reduced_motion;
+                        muted=draft.muted;
+                        music_on=draft.music_enabled;
+                        visual_quality=arena::visual::Quality::from_index(draft.quality as usize);
+                        fullscreen=draft.fullscreen;
+                        CAMERA_SHAKE_ENABLED.store(draft.camera_shake,Ordering::Relaxed);
+                        REDUCED_MOTION.store(draft.reduced_motion,Ordering::Relaxed);
+                        mq::set_fullscreen(fullscreen);
+                        if offscreen.is_none(){
+                            let sizes=[(1920.0,1080.0),(2560.0,1440.0),(3840.0,2160.0)];
+                            let (w,h)=sizes[draft.resolution_index.min(2) as usize];
+                            mq::request_new_screen_size(w,h);
+                        }
+                        bank.restart_music(muted,music_on);
+                        save_meta(&meta,save_path.as_deref());
+                        next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                            SettingsOrigin::Main=>Screen::MainMenu{selected:5},
+                            SettingsOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                            SettingsOrigin::Pause=>Screen::MainMenu{selected:0},
+                        }));
+                        back_navigation=true;
+                    } else if (*selected==8 && activate) || (clicked==Some(8)) {
+                        next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                            SettingsOrigin::Main=>Screen::MainMenu{selected:5},
+                            SettingsOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                            SettingsOrigin::Pause=>Screen::MainMenu{selected:0},
+                        }));
+                        back_navigation=true;
+                    }
+                }
+            },
+            Screen::ConfirmExit { selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Right){*selected=1-*selected;}
+                if mq::is_key_pressed(mq::KeyCode::Escape){next_screen=Some(navigation.pop().unwrap_or(Screen::MainMenu{selected:0}));back_navigation=true;}
+                let mut activate=pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer)=pointer_click(){for(index,rect) in confirmation_rects(screen_size).iter().enumerate(){if rect.contains(pointer){*selected=index;activate=true;}}}
+                if activate {
+                    if *selected==0 {save_meta(&meta,save_path.as_deref());break;}
+                    next_screen=Some(navigation.pop().unwrap_or(Screen::MainMenu{selected:0}));back_navigation=true;
+                }
+            },
+            Screen::ConfirmLeaveRun { selected } => {
+                if mq::is_key_pressed(mq::KeyCode::Left)||mq::is_key_pressed(mq::KeyCode::Right){*selected=1-*selected;}
+                if mq::is_key_pressed(mq::KeyCode::Escape){next_screen=Some(navigation.pop().unwrap_or(Screen::MainMenu{selected:0}));back_navigation=true;}
+                let mut activate=pressed_enter()||mq::is_key_pressed(mq::KeyCode::Space);
+                if let Some(pointer)=pointer_click(){for(index,rect) in confirmation_rects(screen_size).iter().enumerate(){if rect.contains(pointer){*selected=index;activate=true;}}}
+                if activate {
+                    if *selected==0 {confirm_leave_requested=true;}
+                    else {next_screen=Some(navigation.pop().unwrap_or(Screen::MainMenu{selected:0}));back_navigation=true;}
+                }
+            },
+            Screen::Loadout {
                                 selected: *selected,
                                 slot: 0,
                                 page: 0,
@@ -869,13 +991,11 @@ async fn main() {
                 origin,
             } => {
                 if mq::is_key_pressed(mq::KeyCode::Escape) {
-                    screen = match *origin {
-                        MenuOrigin::Main => Screen::MainMenu { selected: 1 },
-                        MenuOrigin::Title => Screen::Title {
-                            selected: *selected,
-                            difficulty: *difficulty,
-                        },
-                    };
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin {
+                        MenuOrigin::Main=>Screen::MainMenu{selected:4},
+                        MenuOrigin::Title=>Screen::Title{selected:*selected,difficulty:*difficulty},
+                    }));
+                    back_navigation=true;
                 } else {
                     if let Some(digit) = pressed_digit() {
                         if digit < CharacterKind::ALL.len() {
@@ -1024,17 +1144,12 @@ async fn main() {
                         };
                     }
                 }
-                if mq::is_key_pressed(mq::KeyCode::Tab)
-                    || mq::is_key_pressed(mq::KeyCode::Escape)
-                    || pressed_enter()
-                {
-                    screen = match *origin {
-                        MenuOrigin::Main => Screen::MainMenu { selected: 2 },
-                        MenuOrigin::Title => Screen::Title {
-                            selected: 0,
-                            difficulty: saved_difficulty,
-                        },
-                    };
+                if mq::is_key_pressed(mq::KeyCode::Tab)||mq::is_key_pressed(mq::KeyCode::Escape)||pressed_enter(){
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                        MenuOrigin::Main=>Screen::MainMenu{selected:4},
+                        MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                    }));
+                    back_navigation=true;
                 }
             }
             Screen::Profile { origin } => {
@@ -1174,18 +1289,13 @@ async fn main() {
                     }
                 }
                 if mq::is_key_pressed(mq::KeyCode::Escape) || pressed_enter() {
-                    screen = match *origin {
-                        MenuOrigin::Main => Screen::MainMenu { selected: 1 },
-                        MenuOrigin::Title => Screen::Title {
-                            selected: 0,
-                            difficulty: saved_difficulty,
-                        },
-                    };
+                    next_screen=Some(navigation.pop().unwrap_or(match *origin{
+                        MenuOrigin::Main=>Screen::MainMenu{selected:3},
+                        MenuOrigin::Title=>Screen::Title{selected:0,difficulty:saved_difficulty},
+                    }));
+                    back_navigation=true;
                 } else if mq::is_key_pressed(mq::KeyCode::Tab) {
-                    screen = Screen::MetaShop {
-                        message: String::new(),
-                        origin: MenuOrigin::Main,
-                    };
+                    next_screen=Some(Screen::MetaShop{message:String::new(),origin:MenuOrigin::Main});
                 }
             }
         }
@@ -1201,6 +1311,15 @@ async fn main() {
 
         let mut leave_run: Option<(usize, Difficulty, LeaveTarget)> = None;
         let mut restart_run: Option<(CharacterKind, Difficulty)> = None;
+        if confirm_leave_requested {
+            if let Some(game)=run.as_ref() {
+                meta.gold+=game.gold_earned();
+                meta.unlock_secret_bosses(game.secret_boss_mask);
+                save_meta(&meta,save_path.as_deref());
+                run_banked=true;
+                leave_run=Some((game.character.index(),game.difficulty,LeaveTarget::Menu));
+            }
+        }
         if let Some(game) = run.as_mut() {
             let input = if matches!(screen, Screen::Settings { .. } | Screen::ConfirmLeaveRun { .. }) {
                 InputState::default()
